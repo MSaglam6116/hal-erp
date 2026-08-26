@@ -1,0 +1,12 @@
+package com.halerp.backend.financial.domain;
+
+public enum FinancialMovementType {
+    CUSTOMER_SALE,
+    CUSTOMER_COLLECTION,
+    CUSTOMER_SALE_REVERSAL,
+    CUSTOMER_COLLECTION_REVERSAL,
+    PRODUCER_PURCHASE,
+    PRODUCER_PAYMENT,
+    PRODUCER_PURCHASE_REVERSAL,
+    PRODUCER_PAYMENT_REVERSAL
+}

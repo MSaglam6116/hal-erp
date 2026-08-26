@@ -1,5 +1,9 @@
 package com.halerp.backend.receiving.application;
 
+import com.halerp.backend.financial.application.FinancialLedgerService;
+import com.halerp.backend.financial.application.MissingPurchaseCostException;
+import com.halerp.backend.financial.domain.FinancialMovementType;
+import com.halerp.backend.financial.domain.FinancialPartyType;
 import com.halerp.backend.inventory.domain.InventoryMovement;
 import com.halerp.backend.inventory.domain.InventoryMovementType;
 import com.halerp.backend.inventory.domain.Lot;
@@ -26,6 +30,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -42,6 +48,7 @@ public class GoodsReceiptService {
     private final LotRepository lotRepository;
     private final LotNumberRepository lotNumberRepository;
     private final InventoryMovementRepository movementRepository;
+    private final FinancialLedgerService financialLedgerService;
 
     public GoodsReceiptService(GoodsReceiptRepository receiptRepository,
                                GoodsReceiptItemRepository itemRepository,
@@ -50,7 +57,8 @@ public class GoodsReceiptService {
                                ProductRepository productRepository,
                                LotRepository lotRepository,
                                LotNumberRepository lotNumberRepository,
-                               InventoryMovementRepository movementRepository) {
+                               InventoryMovementRepository movementRepository,
+                               FinancialLedgerService financialLedgerService) {
         this.receiptRepository = receiptRepository;
         this.itemRepository = itemRepository;
         this.branchRepository = branchRepository;
@@ -59,6 +67,7 @@ public class GoodsReceiptService {
         this.lotRepository = lotRepository;
         this.lotNumberRepository = lotNumberRepository;
         this.movementRepository = movementRepository;
+        this.financialLedgerService = financialLedgerService;
     }
 
     @Transactional
@@ -134,6 +143,7 @@ public class GoodsReceiptService {
         if (items.isEmpty()) {
             throw new InvalidGoodsReceiptStateException("A goods receipt without items cannot be completed");
         }
+        BigDecimal purchaseTotal = calculatePurchaseTotal(items);
 
         try {
             Instant occurredAt = Instant.now();
@@ -148,6 +158,10 @@ public class GoodsReceiptService {
                             lot.getGoodsReceiptItem().getId(), occurredAt))
                     .toList();
             movementRepository.saveAll(movements);
+            financialLedgerService.recordMovement(receipt.getOrganization().getId(), FinancialPartyType.PRODUCER,
+                    receipt.getProducer().getId(), FinancialMovementType.PRODUCER_PURCHASE, purchaseTotal,
+                    receipt.getReceiptDate(), "GOODS_RECEIPT", receipt.getId(),
+                    "Producer purchase " + receipt.getReceiptNumber());
             receipt.complete();
             receiptRepository.saveAndFlush(receipt);
             return toResponse(receipt, items);
@@ -219,6 +233,17 @@ public class GoodsReceiptService {
                 throw new InvalidWeightException("Net weight must equal gross weight minus tare weight");
             }
         }
+    }
+
+    private static BigDecimal calculatePurchaseTotal(List<GoodsReceiptItem> items) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (GoodsReceiptItem item : items) {
+            if (item.getUnitCost() == null) throw new MissingPurchaseCostException(item.getId());
+            BigDecimal lineTotal = item.getQuantity().multiply(item.getUnitCost())
+                    .setScale(2, RoundingMode.HALF_UP);
+            total = total.add(lineTotal);
+        }
+        return FinancialLedgerService.normalizeAmount(total);
     }
 
     private static void requireSameOrganization(String resource, UUID actual, UUID expected) {

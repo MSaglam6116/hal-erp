@@ -3,6 +3,9 @@ package com.halerp.backend.sale.application;
 import com.halerp.backend.customer.application.CustomerNotFoundException;
 import com.halerp.backend.customer.domain.Customer;
 import com.halerp.backend.customer.persistence.CustomerRepository;
+import com.halerp.backend.financial.application.FinancialLedgerService;
+import com.halerp.backend.financial.domain.FinancialMovementType;
+import com.halerp.backend.financial.domain.FinancialPartyType;
 import com.halerp.backend.inventory.domain.*;
 import com.halerp.backend.inventory.persistence.*;
 import com.halerp.backend.organization.application.BranchNotFoundException;
@@ -40,11 +43,13 @@ public class SaleService {
     private final ProductRepository productRepository;
     private final LotRepository lotRepository;
     private final InventoryMovementRepository movementRepository;
+    private final FinancialLedgerService financialLedgerService;
 
     public SaleService(SaleRepository saleRepository, SaleItemRepository itemRepository,
                        SaleItemLotAllocationRepository allocationRepository, BranchRepository branchRepository,
                        CustomerRepository customerRepository, ProductRepository productRepository,
-                       LotRepository lotRepository, InventoryMovementRepository movementRepository) {
+                       LotRepository lotRepository, InventoryMovementRepository movementRepository,
+                       FinancialLedgerService financialLedgerService) {
         this.saleRepository = saleRepository;
         this.itemRepository = itemRepository;
         this.allocationRepository = allocationRepository;
@@ -53,6 +58,7 @@ public class SaleService {
         this.productRepository = productRepository;
         this.lotRepository = lotRepository;
         this.movementRepository = movementRepository;
+        this.financialLedgerService = financialLedgerService;
     }
 
     @Transactional
@@ -139,6 +145,9 @@ public class SaleService {
                             allocation.getQuantity().negate(), ALLOCATION_REFERENCE, allocation.getId(), occurredAt))
                     .toList();
             movementRepository.saveAll(movements);
+            financialLedgerService.recordMovement(sale.getOrganization().getId(), FinancialPartyType.CUSTOMER,
+                    sale.getCustomer().getId(), FinancialMovementType.CUSTOMER_SALE, sale.getTotalAmount(),
+                    sale.getSaleDate(), "SALE", sale.getId(), "Customer sale " + sale.getSaleNumber());
             sale.complete();
             saleRepository.saveAndFlush(sale);
             return toResponse(sale, items, groupAllocations(allocations));
@@ -180,6 +189,10 @@ public class SaleService {
                             original.getQuantity().negate(), REVERSAL_REFERENCE, original.getId(), occurredAt))
                     .toList();
             movementRepository.saveAll(reversals);
+            financialLedgerService.reverseMovement(sale.getOrganization().getId(), FinancialPartyType.CUSTOMER,
+                    sale.getCustomer().getId(), FinancialMovementType.CUSTOMER_SALE,
+                    FinancialMovementType.CUSTOMER_SALE_REVERSAL, "SALE", sale.getId(),
+                    sale.getSaleDate(), "Customer sale cancellation " + sale.getSaleNumber());
             sale.cancel();
             saleRepository.saveAndFlush(sale);
             return toResponse(sale, items, groupAllocations(allocations));

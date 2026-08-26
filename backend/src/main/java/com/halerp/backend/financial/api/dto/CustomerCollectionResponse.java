@@ -1,0 +1,10 @@
+package com.halerp.backend.financial.api.dto;
+
+import com.halerp.backend.financial.domain.*;
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.UUID;
+
+public record CustomerCollectionResponse(UUID id, UUID organizationId, UUID companyId, UUID branchId,
+        UUID customerId, BigDecimal amount, LocalDate collectionDate, PaymentMethod paymentMethod,
+        String referenceNumber, String notes, FinancialTransactionStatus status, Instant createdAt, Instant updatedAt) {}

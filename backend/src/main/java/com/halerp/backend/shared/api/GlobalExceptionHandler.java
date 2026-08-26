@@ -1,6 +1,7 @@
 package com.halerp.backend.shared.api;
 
 import com.halerp.backend.customer.application.CustomerNotFoundException;
+import com.halerp.backend.financial.application.*;
 import com.halerp.backend.organization.application.BranchNotFoundException;
 import com.halerp.backend.organization.application.CompanyNotFoundException;
 import com.halerp.backend.organization.application.DuplicateBranchCodeException;
@@ -40,6 +41,8 @@ public class GlobalExceptionHandler {
             CompanyNotFoundException.class,
             BranchNotFoundException.class,
             CustomerNotFoundException.class,
+            CollectionNotFoundException.class,
+            ProducerPaymentNotFoundException.class,
             ProducerNotFoundException.class,
             ProductNotFoundException.class,
             GoodsReceiptNotFoundException.class,
@@ -70,11 +73,23 @@ public class GlobalExceptionHandler {
             InactiveSaleMasterDataException.class,
             SaleCompletionConflictException.class,
             SaleCancellationConflictException.class,
-            InvalidSaleAmountException.class
+            InvalidSaleAmountException.class,
+            DuplicateFinancialMovementException.class,
+            FinancialReversalConflictException.class,
+            FinancialAmountException.class,
+            MissingPurchaseCostException.class,
+            InvalidFinancialTransactionStateException.class,
+            InactiveFinancialMasterDataException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {
         return response(HttpStatus.CONFLICT, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(FinancialTenantBoundaryException.class)
+    public ResponseEntity<ApiErrorResponse> handleFinancialTenantBoundary(FinancialTenantBoundaryException exception,
+                                                                           HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
     }
 
     @ExceptionHandler(SaleTenantBoundaryViolationException.class)

@@ -1,0 +1,57 @@
+package com.halerp.backend.financial.api;
+
+import com.halerp.backend.financial.api.dto.*;
+import com.halerp.backend.financial.application.*;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.net.URI;
+import java.util.*;
+
+@RestController
+@RequestMapping("/api")
+public class FinancialController {
+    private final FinancialTransactionService transactionService;
+    private final FinancialQueryService queryService;
+    public FinancialController(FinancialTransactionService transactionService, FinancialQueryService queryService) {
+        this.transactionService = transactionService; this.queryService = queryService;
+    }
+
+    @PostMapping("/customers/{customerId}/collections")
+    public ResponseEntity<CustomerCollectionResponse> createCollection(@PathVariable UUID customerId,
+            @Valid @RequestBody CreateCustomerCollectionRequest request) {
+        CustomerCollectionResponse response = transactionService.createCollection(customerId, request);
+        return ResponseEntity.created(URI.create("/api/collections/" + response.id())).body(response);
+    }
+    @PostMapping("/collections/{id}/cancel")
+    public CustomerCollectionResponse cancelCollection(@PathVariable UUID id) {
+        return transactionService.cancelCollection(id);
+    }
+    @PostMapping("/producers/{producerId}/payments")
+    public ResponseEntity<ProducerPaymentResponse> createPayment(@PathVariable UUID producerId,
+            @Valid @RequestBody CreateProducerPaymentRequest request) {
+        ProducerPaymentResponse response = transactionService.createPayment(producerId, request);
+        return ResponseEntity.created(URI.create("/api/producer-payments/" + response.id())).body(response);
+    }
+    @PostMapping("/producer-payments/{id}/cancel")
+    public ProducerPaymentResponse cancelPayment(@PathVariable UUID id) {
+        return transactionService.cancelPayment(id);
+    }
+    @GetMapping("/customers/{customerId}/balance")
+    public FinancialBalanceResponse customerBalance(@PathVariable UUID customerId) {
+        return queryService.customerBalance(customerId);
+    }
+    @GetMapping("/customers/{customerId}/financial-movements")
+    public List<FinancialMovementResponse> customerMovements(@PathVariable UUID customerId) {
+        return queryService.customerMovements(customerId);
+    }
+    @GetMapping("/producers/{producerId}/balance")
+    public FinancialBalanceResponse producerBalance(@PathVariable UUID producerId) {
+        return queryService.producerBalance(producerId);
+    }
+    @GetMapping("/producers/{producerId}/financial-movements")
+    public List<FinancialMovementResponse> producerMovements(@PathVariable UUID producerId) {
+        return queryService.producerMovements(producerId);
+    }
+}
