@@ -11,7 +11,12 @@ import com.halerp.backend.product.application.DuplicateProductCodeException;
 import com.halerp.backend.product.application.ProductNotFoundException;
 import com.halerp.backend.receiving.application.DuplicateReceiptNumberException;
 import com.halerp.backend.receiving.application.GoodsReceiptNotFoundException;
+import com.halerp.backend.receiving.application.InactiveMasterDataException;
+import com.halerp.backend.receiving.application.DuplicateReceiptItemException;
 import com.halerp.backend.receiving.application.InvalidGoodsReceiptStateException;
+import com.halerp.backend.receiving.application.InvalidWeightException;
+import com.halerp.backend.receiving.application.ProductUnitMismatchException;
+import com.halerp.backend.receiving.application.ReceiptCompletionConflictException;
 import com.halerp.backend.receiving.application.TenantBoundaryViolationException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -47,7 +52,12 @@ public class GlobalExceptionHandler {
             DuplicateBranchCodeException.class,
             DuplicateProductCodeException.class,
             DuplicateReceiptNumberException.class,
-            InvalidGoodsReceiptStateException.class
+            InvalidGoodsReceiptStateException.class,
+            InactiveMasterDataException.class,
+            DuplicateReceiptItemException.class,
+            InvalidWeightException.class,
+            ProductUnitMismatchException.class,
+            ReceiptCompletionConflictException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {

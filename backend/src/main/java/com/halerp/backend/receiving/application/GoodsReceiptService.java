@@ -4,6 +4,7 @@ import com.halerp.backend.inventory.domain.InventoryMovement;
 import com.halerp.backend.inventory.domain.InventoryMovementType;
 import com.halerp.backend.inventory.domain.Lot;
 import com.halerp.backend.inventory.persistence.InventoryMovementRepository;
+import com.halerp.backend.inventory.persistence.LotNumberRepository;
 import com.halerp.backend.inventory.persistence.LotRepository;
 import com.halerp.backend.organization.application.BranchNotFoundException;
 import com.halerp.backend.organization.domain.Branch;
@@ -39,6 +40,7 @@ public class GoodsReceiptService {
     private final ProducerRepository producerRepository;
     private final ProductRepository productRepository;
     private final LotRepository lotRepository;
+    private final LotNumberRepository lotNumberRepository;
     private final InventoryMovementRepository movementRepository;
 
     public GoodsReceiptService(GoodsReceiptRepository receiptRepository,
@@ -47,6 +49,7 @@ public class GoodsReceiptService {
                                ProducerRepository producerRepository,
                                ProductRepository productRepository,
                                LotRepository lotRepository,
+                               LotNumberRepository lotNumberRepository,
                                InventoryMovementRepository movementRepository) {
         this.receiptRepository = receiptRepository;
         this.itemRepository = itemRepository;
@@ -54,6 +57,7 @@ public class GoodsReceiptService {
         this.producerRepository = producerRepository;
         this.productRepository = productRepository;
         this.lotRepository = lotRepository;
+        this.lotNumberRepository = lotNumberRepository;
         this.movementRepository = movementRepository;
     }
 
@@ -64,13 +68,19 @@ public class GoodsReceiptService {
         Company company = branch.getCompany();
         Organization organization = company.getOrganization();
         UUID organizationId = organization.getId();
+        requireActive("Branch", branch.getId(), branch.isActive());
+        requireActive("Company", company.getId(), company.isActive());
+        requireActive("Organization", organizationId, organization.isActive());
 
         Producer producer = producerRepository.findById(request.producerId())
                 .orElseThrow(() -> new ProducerNotFoundException(request.producerId()));
         requireSameOrganization("Producer", producer.getOrganization().getId(), organizationId);
+        requireActive("Producer", producer.getId(), producer.isActive());
 
+        validateDistinctItems(request);
         Map<UUID, Product> products = loadAndValidateProducts(request, organizationId);
-        String receiptNumber = request.receiptNumber().trim();
+        validateItems(request, products);
+        String receiptNumber = normalizeReceiptNumber(request.receiptNumber());
         if (receiptRepository.existsByBranchIdAndReceiptNumber(branchId, receiptNumber)) {
             throw new DuplicateReceiptNumberException(branchId, receiptNumber);
         }
@@ -125,21 +135,25 @@ public class GoodsReceiptService {
             throw new InvalidGoodsReceiptStateException("A goods receipt without items cannot be completed");
         }
 
-        Instant occurredAt = Instant.now();
-        List<Lot> lots = items.stream()
-                .map(item -> new Lot(receipt, item, generateLotNumber(item), occurredAt))
-                .toList();
-        lots = lotRepository.saveAllAndFlush(lots);
+        try {
+            Instant occurredAt = Instant.now();
+            List<Lot> lots = items.stream()
+                    .map(item -> new Lot(receipt, item, generateLotNumber(receipt), occurredAt))
+                    .toList();
+            lots = lotRepository.saveAllAndFlush(lots);
 
-        List<InventoryMovement> movements = lots.stream()
-                .map(lot -> new InventoryMovement(lot, InventoryMovementType.GOODS_RECEIPT,
-                        lot.getReceivedQuantity(), GOODS_RECEIPT_ITEM_REFERENCE,
-                        lot.getGoodsReceiptItem().getId(), occurredAt))
-                .toList();
-        movementRepository.saveAll(movements);
-        receipt.complete();
-        receiptRepository.saveAndFlush(receipt);
-        return toResponse(receipt, items);
+            List<InventoryMovement> movements = lots.stream()
+                    .map(lot -> new InventoryMovement(lot, InventoryMovementType.GOODS_RECEIPT,
+                            lot.getReceivedQuantity(), GOODS_RECEIPT_ITEM_REFERENCE,
+                            lot.getGoodsReceiptItem().getId(), occurredAt))
+                    .toList();
+            movementRepository.saveAll(movements);
+            receipt.complete();
+            receiptRepository.saveAndFlush(receipt);
+            return toResponse(receipt, items);
+        } catch (DataIntegrityViolationException exception) {
+            throw new ReceiptCompletionConflictException();
+        }
     }
 
     @Transactional
@@ -171,8 +185,40 @@ public class GoodsReceiptService {
             Product product = products.get(productId);
             if (product == null) throw new ProductNotFoundException(productId);
             requireSameOrganization("Product", product.getOrganization().getId(), organizationId);
+            requireActive("Product", product.getId(), product.isActive());
         }
         return products;
+    }
+
+    private static void validateDistinctItems(CreateGoodsReceiptRequest request) {
+        Set<ReceiptItemKey> keys = new HashSet<>();
+        for (CreateGoodsReceiptItemRequest item : request.items()) {
+            ReceiptItemKey key = new ReceiptItemKey(item.productId(), item.unit());
+            if (!keys.add(key)) throw new DuplicateReceiptItemException(item.productId(), item.unit());
+        }
+    }
+
+    private static void validateItems(CreateGoodsReceiptRequest request, Map<UUID, Product> products) {
+        for (CreateGoodsReceiptItemRequest item : request.items()) {
+            Product product = products.get(item.productId());
+            if (product.getDefaultUnit() != item.unit()) {
+                throw new ProductUnitMismatchException(product.getId(), product.getDefaultUnit(), item.unit());
+            }
+            validateWeights(item);
+        }
+    }
+
+    private static void validateWeights(CreateGoodsReceiptItemRequest item) {
+        if (item.grossWeightKg() == null || item.tareWeightKg() == null) return;
+        if (item.tareWeightKg().compareTo(item.grossWeightKg()) > 0) {
+            throw new InvalidWeightException("Tare weight must not exceed gross weight");
+        }
+        if (item.netWeightKg() != null) {
+            var expectedNet = item.grossWeightKg().subtract(item.tareWeightKg());
+            if (item.netWeightKg().compareTo(expectedNet) != 0) {
+                throw new InvalidWeightException("Net weight must equal gross weight minus tare weight");
+            }
+        }
     }
 
     private static void requireSameOrganization(String resource, UUID actual, UUID expected) {
@@ -181,8 +227,17 @@ public class GoodsReceiptService {
         }
     }
 
-    private static String generateLotNumber(GoodsReceiptItem item) {
-        return "LOT-" + item.getId().toString().toUpperCase(Locale.ROOT);
+    private static void requireActive(String resourceType, UUID id, boolean active) {
+        if (!active) throw new InactiveMasterDataException(resourceType, id);
+    }
+
+    private String generateLotNumber(GoodsReceipt receipt) {
+        return String.format(Locale.ROOT, "%04d-%s-%06d", receipt.getReceiptDate().getYear(),
+                receipt.getBranch().getCode().trim().toUpperCase(Locale.ROOT), lotNumberRepository.nextValue());
+    }
+
+    private static String normalizeReceiptNumber(String receiptNumber) {
+        return receiptNumber.trim().toUpperCase(Locale.ROOT);
     }
 
     private static GoodsReceiptResponse toResponse(GoodsReceipt receipt, List<GoodsReceiptItem> items) {
@@ -199,4 +254,6 @@ public class GoodsReceiptService {
     }
 
     private static String trimToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
+
+    private record ReceiptItemKey(UUID productId, com.halerp.backend.shared.domain.UnitOfMeasure unit) {}
 }
