@@ -1,0 +1,35 @@
+package com.halerp.backend.customer.api;
+
+import com.halerp.backend.customer.api.dto.*;
+import com.halerp.backend.customer.application.CustomerService;
+import com.halerp.backend.organization.api.dto.UpdateActiveRequest;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.net.URI;
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api")
+public class CustomerController {
+    private final CustomerService customerService;
+    public CustomerController(CustomerService customerService) { this.customerService = customerService; }
+    @PostMapping("/organizations/{organizationId}/customers")
+    public ResponseEntity<CustomerResponse> create(@PathVariable UUID organizationId,
+                                                   @Valid @RequestBody CreateCustomerRequest request) {
+        CustomerResponse response = customerService.create(organizationId, request);
+        return ResponseEntity.created(URI.create("/api/customers/" + response.id())).body(response);
+    }
+    @GetMapping("/organizations/{organizationId}/customers")
+    public List<CustomerResponse> findByOrganization(@PathVariable UUID organizationId) {
+        return customerService.findByOrganization(organizationId);
+    }
+    @GetMapping("/customers/{id}")
+    public CustomerResponse findById(@PathVariable UUID id) { return customerService.findById(id); }
+    @PatchMapping("/customers/{id}/active")
+    public CustomerResponse updateActive(@PathVariable UUID id, @Valid @RequestBody UpdateActiveRequest request) {
+        return customerService.updateActive(id, request.active());
+    }
+}

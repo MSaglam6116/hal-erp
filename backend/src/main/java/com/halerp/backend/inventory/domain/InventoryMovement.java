@@ -59,6 +59,11 @@ public class InventoryMovement {
     }
     @PrePersist void onCreate() { createdAt = Instant.now(); }
     public UUID getId() { return id; }
+    public Lot getLot() { return lot; }
+    public InventoryMovementType getMovementType() { return movementType; }
+    public BigDecimal getQuantity() { return quantity; }
+    public String getReferenceType() { return referenceType; }
+    public UUID getReferenceId() { return referenceId; }
 
     private static void validateQuantitySign(InventoryMovementType type, BigDecimal quantity) {
         boolean incoming = type == InventoryMovementType.GOODS_RECEIPT

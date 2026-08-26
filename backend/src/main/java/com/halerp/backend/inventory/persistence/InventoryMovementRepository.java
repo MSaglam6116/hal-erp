@@ -1,11 +1,14 @@
 package com.halerp.backend.inventory.persistence;
 
 import com.halerp.backend.inventory.domain.InventoryMovement;
+import com.halerp.backend.inventory.domain.InventoryMovementType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Collection;
 import java.util.UUID;
 
 public interface InventoryMovementRepository extends JpaRepository<InventoryMovement, UUID> {
@@ -28,4 +31,17 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
             where movement.lot.id = :lotId
             """)
     LotInventoryProjection summarizeByLot(@Param("lotId") UUID lotId);
+
+    @Query("""
+            select movement.lot.id as lotId, sum(movement.quantity) as remainingQuantity
+            from InventoryMovement movement
+            where movement.lot.id in :lotIds
+            group by movement.lot.id
+            """)
+    List<LotRemainingProjection> summarizeRemainingByLotIds(@Param("lotIds") Collection<UUID> lotIds);
+
+    @EntityGraph(attributePaths = {"lot", "lot.organization", "lot.company", "lot.branch", "lot.product"})
+    List<InventoryMovement> findAllByMovementTypeAndReferenceTypeAndReferenceIdIn(
+            InventoryMovementType movementType, String referenceType, Collection<UUID> referenceIds);
+
 }

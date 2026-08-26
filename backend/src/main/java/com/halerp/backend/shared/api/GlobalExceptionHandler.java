@@ -1,5 +1,6 @@
 package com.halerp.backend.shared.api;
 
+import com.halerp.backend.customer.application.CustomerNotFoundException;
 import com.halerp.backend.organization.application.BranchNotFoundException;
 import com.halerp.backend.organization.application.CompanyNotFoundException;
 import com.halerp.backend.organization.application.DuplicateBranchCodeException;
@@ -18,6 +19,7 @@ import com.halerp.backend.receiving.application.InvalidWeightException;
 import com.halerp.backend.receiving.application.ProductUnitMismatchException;
 import com.halerp.backend.receiving.application.ReceiptCompletionConflictException;
 import com.halerp.backend.receiving.application.TenantBoundaryViolationException;
+import com.halerp.backend.sale.application.*;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -37,10 +39,12 @@ public class GlobalExceptionHandler {
             OrganizationNotFoundException.class,
             CompanyNotFoundException.class,
             BranchNotFoundException.class,
+            CustomerNotFoundException.class,
             ProducerNotFoundException.class,
             ProductNotFoundException.class,
             GoodsReceiptNotFoundException.class,
-            LotNotFoundException.class
+            LotNotFoundException.class,
+            SaleNotFoundException.class
     })
     public ResponseEntity<ApiErrorResponse> handleNotFound(RuntimeException exception,
                                                             HttpServletRequest request) {
@@ -57,11 +61,26 @@ public class GlobalExceptionHandler {
             DuplicateReceiptItemException.class,
             InvalidWeightException.class,
             ProductUnitMismatchException.class,
-            ReceiptCompletionConflictException.class
+            ReceiptCompletionConflictException.class,
+            DuplicateSaleNumberException.class,
+            InvalidSaleStateException.class,
+            InsufficientStockException.class,
+            SaleProductUnitMismatchException.class,
+            DuplicateSaleItemException.class,
+            InactiveSaleMasterDataException.class,
+            SaleCompletionConflictException.class,
+            SaleCancellationConflictException.class,
+            InvalidSaleAmountException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {
         return response(HttpStatus.CONFLICT, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(SaleTenantBoundaryViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleSaleTenantBoundary(SaleTenantBoundaryViolationException exception,
+                                                                      HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
     }
 
     @ExceptionHandler(TenantBoundaryViolationException.class)

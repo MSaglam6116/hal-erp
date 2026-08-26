@@ -1,0 +1,325 @@
+package com.halerp.backend.sale.application;
+
+import com.halerp.backend.customer.application.CustomerNotFoundException;
+import com.halerp.backend.customer.domain.Customer;
+import com.halerp.backend.customer.persistence.CustomerRepository;
+import com.halerp.backend.inventory.domain.*;
+import com.halerp.backend.inventory.persistence.*;
+import com.halerp.backend.organization.application.BranchNotFoundException;
+import com.halerp.backend.organization.domain.*;
+import com.halerp.backend.organization.persistence.BranchRepository;
+import com.halerp.backend.product.application.ProductNotFoundException;
+import com.halerp.backend.product.domain.Product;
+import com.halerp.backend.product.persistence.ProductRepository;
+import com.halerp.backend.sale.api.dto.*;
+import com.halerp.backend.sale.domain.*;
+import com.halerp.backend.sale.persistence.*;
+import com.halerp.backend.shared.domain.UnitOfMeasure;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.*;
+import java.time.Instant;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Service
+public class SaleService {
+    private static final String ALLOCATION_REFERENCE = "SALE_ITEM_ALLOCATION";
+    private static final String REVERSAL_REFERENCE = "SALE_MOVEMENT_REVERSAL";
+    private static final BigDecimal ZERO_QUANTITY = new BigDecimal("0.000");
+
+    private final SaleRepository saleRepository;
+    private final SaleItemRepository itemRepository;
+    private final SaleItemLotAllocationRepository allocationRepository;
+    private final BranchRepository branchRepository;
+    private final CustomerRepository customerRepository;
+    private final ProductRepository productRepository;
+    private final LotRepository lotRepository;
+    private final InventoryMovementRepository movementRepository;
+
+    public SaleService(SaleRepository saleRepository, SaleItemRepository itemRepository,
+                       SaleItemLotAllocationRepository allocationRepository, BranchRepository branchRepository,
+                       CustomerRepository customerRepository, ProductRepository productRepository,
+                       LotRepository lotRepository, InventoryMovementRepository movementRepository) {
+        this.saleRepository = saleRepository;
+        this.itemRepository = itemRepository;
+        this.allocationRepository = allocationRepository;
+        this.branchRepository = branchRepository;
+        this.customerRepository = customerRepository;
+        this.productRepository = productRepository;
+        this.lotRepository = lotRepository;
+        this.movementRepository = movementRepository;
+    }
+
+    @Transactional
+    public SaleResponse create(UUID branchId, CreateSaleRequest request) {
+        Branch branch = branchRepository.findById(branchId).orElseThrow(() -> new BranchNotFoundException(branchId));
+        Company company = branch.getCompany();
+        Organization organization = company.getOrganization();
+        validateActiveHierarchy(branch, company, organization);
+
+        Customer customer = customerRepository.findById(request.customerId())
+                .orElseThrow(() -> new CustomerNotFoundException(request.customerId()));
+        requireOrganization("Customer", customer.getOrganization().getId(), organization.getId());
+        requireActive("Customer", customer.getId(), customer.isActive());
+
+        validateDistinctItems(request.items());
+        Map<UUID, Product> products = loadProducts(request.items(), organization.getId(), true);
+        List<CalculatedItem> calculatedItems = request.items().stream()
+                .map(item -> calculateItem(item, products.get(item.productId())))
+                .toList();
+        BigDecimal subtotal = calculatedItems.stream().map(CalculatedItem::lineTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+        ensureMoneyFits(subtotal);
+
+        String saleNumber = normalizeNumber(request.saleNumber());
+        if (saleRepository.existsByBranchIdAndSaleNumber(branchId, saleNumber)) {
+            throw new DuplicateSaleNumberException(branchId, saleNumber);
+        }
+        Sale sale = new Sale(organization, company, branch, customer, saleNumber, request.saleDate(),
+                trimToNull(request.notes()), subtotal, subtotal);
+        try {
+            saleRepository.saveAndFlush(sale);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateSaleNumberException(branchId, saleNumber);
+        }
+
+        List<SaleItem> items = calculatedItems.stream()
+                .map(item -> new SaleItem(sale, item.product(), item.request().quantity(), item.request().unit(),
+                        item.request().unitPrice(), item.lineTotal(), trimToNull(item.request().notes())))
+                .toList();
+        itemRepository.saveAll(items);
+        return toResponse(sale, items, Map.of());
+    }
+
+    @Transactional(readOnly = true)
+    public List<SaleResponse> findByBranch(UUID branchId) {
+        if (!branchRepository.existsById(branchId)) throw new BranchNotFoundException(branchId);
+        return loadResponses(saleRepository.findAllByBranchIdOrderBySaleDateDescCreatedAtDesc(branchId));
+    }
+
+    @Transactional(readOnly = true)
+    public SaleResponse findById(UUID id) {
+        Sale sale = saleRepository.findById(id).orElseThrow(() -> new SaleNotFoundException(id));
+        return loadResponses(List.of(sale)).getFirst();
+    }
+
+    @Transactional
+    public SaleResponse complete(UUID id) {
+        Sale sale = getForUpdate(id);
+        if (sale.getStatus() != SaleStatus.DRAFT) {
+            throw new InvalidSaleStateException("Only a DRAFT sale can be completed; current status is " + sale.getStatus());
+        }
+        validateActiveHierarchy(sale.getBranch(), sale.getCompany(), sale.getOrganization());
+        requireOrganization("Customer", sale.getCustomer().getOrganization().getId(), sale.getOrganization().getId());
+        requireActive("Customer", sale.getCustomer().getId(), sale.getCustomer().isActive());
+
+        List<SaleItem> items = itemRepository.findAllBySaleIdOrderById(id);
+        if (items.isEmpty()) throw new InvalidSaleStateException("A sale without items cannot be completed");
+        Map<UUID, Product> products = loadProductsFromItems(items, sale.getOrganization().getId());
+        List<SaleItem> sortedItems = items.stream()
+                .sorted(Comparator.comparing(item -> item.getProduct().getId()))
+                .toList();
+
+        try {
+            List<SaleItemLotAllocation> allocations = new ArrayList<>();
+            for (SaleItem item : sortedItems) {
+                Product product = products.get(item.getProduct().getId());
+                validateProductForItem(product, item.getUnit());
+                allocations.addAll(allocateItem(sale, item, product));
+            }
+            allocationRepository.saveAllAndFlush(allocations);
+            Instant occurredAt = Instant.now();
+            List<InventoryMovement> movements = allocations.stream()
+                    .map(allocation -> new InventoryMovement(allocation.getLot(), InventoryMovementType.SALE,
+                            allocation.getQuantity().negate(), ALLOCATION_REFERENCE, allocation.getId(), occurredAt))
+                    .toList();
+            movementRepository.saveAll(movements);
+            sale.complete();
+            saleRepository.saveAndFlush(sale);
+            return toResponse(sale, items, groupAllocations(allocations));
+        } catch (DataIntegrityViolationException | PessimisticLockingFailureException exception) {
+            throw new SaleCompletionConflictException();
+        }
+    }
+
+    @Transactional
+    public SaleResponse cancel(UUID id) {
+        Sale sale = getForUpdate(id);
+        if (sale.getStatus() == SaleStatus.CANCELLED) {
+            throw new InvalidSaleStateException("Sale is already CANCELLED");
+        }
+        List<SaleItem> items = itemRepository.findAllBySaleIdOrderById(id);
+        if (sale.getStatus() == SaleStatus.DRAFT) {
+            sale.cancel();
+            saleRepository.saveAndFlush(sale);
+            return toResponse(sale, items, Map.of());
+        }
+
+        List<SaleItemLotAllocation> allocations = loadAllocations(items);
+        if (allocations.isEmpty()) throw new SaleCancellationConflictException();
+        Set<UUID> allocationIds = allocations.stream().map(SaleItemLotAllocation::getId).collect(Collectors.toSet());
+        List<InventoryMovement> saleMovements = movementRepository
+                .findAllByMovementTypeAndReferenceTypeAndReferenceIdIn(
+                        InventoryMovementType.SALE, ALLOCATION_REFERENCE, allocationIds);
+        if (saleMovements.size() != allocations.size()) throw new SaleCancellationConflictException();
+        Set<UUID> movementIds = saleMovements.stream().map(InventoryMovement::getId).collect(Collectors.toSet());
+        if (!movementRepository.findAllByMovementTypeAndReferenceTypeAndReferenceIdIn(
+                InventoryMovementType.SALE_RETURN, REVERSAL_REFERENCE, movementIds).isEmpty()) {
+            throw new SaleCancellationConflictException();
+        }
+
+        try {
+            Instant occurredAt = Instant.now();
+            List<InventoryMovement> reversals = saleMovements.stream()
+                    .map(original -> new InventoryMovement(original.getLot(), InventoryMovementType.SALE_RETURN,
+                            original.getQuantity().negate(), REVERSAL_REFERENCE, original.getId(), occurredAt))
+                    .toList();
+            movementRepository.saveAll(reversals);
+            sale.cancel();
+            saleRepository.saveAndFlush(sale);
+            return toResponse(sale, items, groupAllocations(allocations));
+        } catch (DataIntegrityViolationException | PessimisticLockingFailureException exception) {
+            throw new SaleCancellationConflictException();
+        }
+    }
+
+    private List<SaleItemLotAllocation> allocateItem(Sale sale, SaleItem item, Product product) {
+        List<Lot> lots = lotRepository.findActiveForAllocation(sale.getBranch().getId(), product.getId(), item.getUnit());
+        for (Lot lot : lots) validateLotBoundary(sale, item, lot);
+        Map<UUID, BigDecimal> remaining = movementRepository.summarizeRemainingByLotIds(
+                        lots.stream().map(Lot::getId).toList()).stream()
+                .collect(Collectors.toMap(LotRemainingProjection::getLotId, LotRemainingProjection::getRemainingQuantity));
+        BigDecimal available = lots.stream().map(lot -> positive(remaining.getOrDefault(lot.getId(), ZERO_QUANTITY)))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (available.compareTo(item.getQuantity()) < 0) {
+            throw new InsufficientStockException(product.getId(), product.getCode(), item.getQuantity(), available);
+        }
+        BigDecimal needed = item.getQuantity();
+        List<SaleItemLotAllocation> allocations = new ArrayList<>();
+        for (Lot lot : lots) {
+            BigDecimal lotRemaining = positive(remaining.getOrDefault(lot.getId(), ZERO_QUANTITY));
+            if (lotRemaining.signum() == 0) continue;
+            BigDecimal allocated = needed.min(lotRemaining);
+            allocations.add(new SaleItemLotAllocation(item, lot, allocated));
+            needed = needed.subtract(allocated);
+            if (needed.signum() == 0) break;
+        }
+        if (needed.signum() != 0) throw new SaleCompletionConflictException();
+        return allocations;
+    }
+
+    private List<SaleResponse> loadResponses(List<Sale> sales) {
+        if (sales.isEmpty()) return List.of();
+        List<SaleItem> items = itemRepository.findAllBySaleIdIn(sales.stream().map(Sale::getId).toList());
+        Map<UUID, List<SaleItem>> itemsBySale = items.stream()
+                .collect(Collectors.groupingBy(item -> item.getSale().getId()));
+        Map<UUID, List<SaleItemLotAllocation>> allocations = groupAllocations(loadAllocations(items));
+        return sales.stream().map(sale -> toResponse(sale,
+                itemsBySale.getOrDefault(sale.getId(), List.of()), allocations)).toList();
+    }
+
+    private List<SaleItemLotAllocation> loadAllocations(List<SaleItem> items) {
+        if (items.isEmpty()) return List.of();
+        return allocationRepository.findAllBySaleItemIdIn(items.stream().map(SaleItem::getId).toList());
+    }
+
+    private static Map<UUID, List<SaleItemLotAllocation>> groupAllocations(List<SaleItemLotAllocation> allocations) {
+        return allocations.stream().collect(Collectors.groupingBy(a -> a.getSaleItem().getId()));
+    }
+
+    private Map<UUID, Product> loadProducts(List<CreateSaleItemRequest> items, UUID organizationId, boolean active) {
+        Set<UUID> ids = items.stream().map(CreateSaleItemRequest::productId).collect(Collectors.toSet());
+        Map<UUID, Product> products = productRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
+        for (UUID id : ids) {
+            Product product = products.get(id);
+            if (product == null) throw new ProductNotFoundException(id);
+            requireOrganization("Product", product.getOrganization().getId(), organizationId);
+            if (active) requireActive("Product", id, product.isActive());
+        }
+        return products;
+    }
+
+    private Map<UUID, Product> loadProductsFromItems(List<SaleItem> items, UUID organizationId) {
+        List<CreateSaleItemRequest> references = items.stream()
+                .map(item -> new CreateSaleItemRequest(item.getProduct().getId(), item.getQuantity(),
+                        item.getUnit(), item.getUnitPrice(), item.getNotes())).toList();
+        return loadProducts(references, organizationId, true);
+    }
+
+    private static CalculatedItem calculateItem(CreateSaleItemRequest item, Product product) {
+        validateProductForItem(product, item.unit());
+        BigDecimal total = item.quantity().multiply(item.unitPrice()).setScale(2, RoundingMode.HALF_UP);
+        ensureMoneyFits(total);
+        return new CalculatedItem(item, product, total);
+    }
+
+    private static void validateDistinctItems(List<CreateSaleItemRequest> items) {
+        Set<ItemKey> keys = new HashSet<>();
+        for (CreateSaleItemRequest item : items) {
+            if (!keys.add(new ItemKey(item.productId(), item.unit()))) {
+                throw new DuplicateSaleItemException(item.productId(), item.unit());
+            }
+        }
+    }
+
+    private static void validateProductForItem(Product product, UnitOfMeasure unit) {
+        requireActive("Product", product.getId(), product.isActive());
+        if (product.getDefaultUnit() != unit) {
+            throw new SaleProductUnitMismatchException(product.getId(), product.getDefaultUnit(), unit);
+        }
+    }
+
+    private static void validateActiveHierarchy(Branch branch, Company company, Organization organization) {
+        requireActive("Branch", branch.getId(), branch.isActive());
+        requireActive("Company", company.getId(), company.isActive());
+        requireActive("Organization", organization.getId(), organization.isActive());
+    }
+
+    private static void validateLotBoundary(Sale sale, SaleItem item, Lot lot) {
+        if (!lot.getOrganization().getId().equals(sale.getOrganization().getId())
+                || !lot.getCompany().getId().equals(sale.getCompany().getId())
+                || !lot.getBranch().getId().equals(sale.getBranch().getId())
+                || !lot.getProduct().getId().equals(item.getProduct().getId())) {
+            throw new SaleTenantBoundaryViolationException("Allocated lot does not belong to the sale stock scope");
+        }
+    }
+
+    private Sale getForUpdate(UUID id) {
+        return saleRepository.findByIdForUpdate(id).orElseThrow(() -> new SaleNotFoundException(id));
+    }
+
+    private static void requireOrganization(String type, UUID actual, UUID expected) {
+        if (!actual.equals(expected)) throw new SaleTenantBoundaryViolationException(type + " belongs to another organization");
+    }
+    private static void requireActive(String type, UUID id, boolean active) {
+        if (!active) throw new InactiveSaleMasterDataException(type, id);
+    }
+    private static BigDecimal positive(BigDecimal value) { return value.signum() > 0 ? value : ZERO_QUANTITY; }
+    private static void ensureMoneyFits(BigDecimal amount) {
+        if (amount.precision() - amount.scale() > 17) throw new InvalidSaleAmountException();
+    }
+    private static String normalizeNumber(String value) { return value.trim().toUpperCase(Locale.ROOT); }
+    private static String trimToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
+
+    private static SaleResponse toResponse(Sale sale, List<SaleItem> items,
+                                           Map<UUID, List<SaleItemLotAllocation>> allocations) {
+        List<SaleItemResponse> itemResponses = items.stream().map(item -> new SaleItemResponse(
+                item.getId(), item.getProduct().getId(), item.getQuantity(), item.getUnit(), item.getUnitPrice(),
+                item.getLineTotal(), item.getNotes(), allocations.getOrDefault(item.getId(), List.of()).stream()
+                .map(a -> new SaleAllocationResponse(a.getId(), a.getLot().getId(), a.getLot().getLotNumber(), a.getQuantity()))
+                .toList())).toList();
+        return new SaleResponse(sale.getId(), sale.getOrganization().getId(), sale.getCompany().getId(),
+                sale.getBranch().getId(), sale.getCustomer().getId(), sale.getSaleNumber(), sale.getSaleDate(),
+                sale.getStatus(), sale.getNotes(), sale.getSubtotal(), sale.getTotalAmount(), sale.getCreatedAt(),
+                sale.getUpdatedAt(), itemResponses);
+    }
+
+    private record ItemKey(UUID productId, UnitOfMeasure unit) {}
+    private record CalculatedItem(CreateSaleItemRequest request, Product product, BigDecimal lineTotal) {}
+}

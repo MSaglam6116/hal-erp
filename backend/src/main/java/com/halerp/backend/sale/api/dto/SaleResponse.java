@@ -1,0 +1,14 @@
+package com.halerp.backend.sale.api.dto;
+
+import com.halerp.backend.sale.domain.SaleStatus;
+
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+
+public record SaleResponse(
+        UUID id, UUID organizationId, UUID companyId, UUID branchId, UUID customerId,
+        String saleNumber, LocalDate saleDate, SaleStatus status, String notes,
+        BigDecimal subtotal, BigDecimal totalAmount, Instant createdAt, Instant updatedAt,
+        List<SaleItemResponse> items
+) {}
