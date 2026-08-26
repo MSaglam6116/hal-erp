@@ -6,6 +6,7 @@ import com.halerp.backend.organization.domain.Organization;
 import com.halerp.backend.producer.domain.Producer;
 import jakarta.persistence.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -37,6 +38,8 @@ public class GoodsReceipt {
     private GoodsReceiptStatus status;
     @Column(length = 1000)
     private String notes;
+    @Column(name = "purchase_subtotal", precision = 19, scale = 2)
+    private BigDecimal purchaseSubtotal;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
     @Column(name = "updated_at", nullable = false)
@@ -56,7 +59,10 @@ public class GoodsReceipt {
     }
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
     @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
-    public void complete() { status = GoodsReceiptStatus.COMPLETED; }
+    public void complete(BigDecimal purchaseSubtotal) {
+        this.purchaseSubtotal = purchaseSubtotal;
+        status = GoodsReceiptStatus.COMPLETED;
+    }
     public void cancel() { status = GoodsReceiptStatus.CANCELLED; }
     public UUID getId() { return id; }
     public Organization getOrganization() { return organization; }
@@ -67,6 +73,7 @@ public class GoodsReceipt {
     public LocalDate getReceiptDate() { return receiptDate; }
     public GoodsReceiptStatus getStatus() { return status; }
     public String getNotes() { return notes; }
+    public BigDecimal getPurchaseSubtotal() { return purchaseSubtotal; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

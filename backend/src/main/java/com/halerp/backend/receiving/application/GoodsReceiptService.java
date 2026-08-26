@@ -162,7 +162,7 @@ public class GoodsReceiptService {
                     receipt.getProducer().getId(), FinancialMovementType.PRODUCER_PURCHASE, purchaseTotal,
                     receipt.getReceiptDate(), "GOODS_RECEIPT", receipt.getId(),
                     "Producer purchase " + receipt.getReceiptNumber());
-            receipt.complete();
+            receipt.complete(purchaseTotal);
             receiptRepository.saveAndFlush(receipt);
             return toResponse(receipt, items);
         } catch (DataIntegrityViolationException exception) {
@@ -269,7 +269,8 @@ public class GoodsReceiptService {
         return new GoodsReceiptResponse(receipt.getId(), receipt.getOrganization().getId(),
                 receipt.getCompany().getId(), receipt.getBranch().getId(), receipt.getProducer().getId(),
                 receipt.getReceiptNumber(), receipt.getReceiptDate(), receipt.getStatus(), receipt.getNotes(),
-                receipt.getCreatedAt(), receipt.getUpdatedAt(), items.stream().map(GoodsReceiptService::toItemResponse).toList());
+                receipt.getPurchaseSubtotal(), receipt.getCreatedAt(), receipt.getUpdatedAt(),
+                items.stream().map(GoodsReceiptService::toItemResponse).toList());
     }
 
     private static GoodsReceiptItemResponse toItemResponse(GoodsReceiptItem item) {

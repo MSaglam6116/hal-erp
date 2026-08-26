@@ -33,6 +33,8 @@ public class Sale {
     private String notes;
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal subtotal;
+    @Column(name = "charge_total", nullable = false, precision = 19, scale = 2)
+    private BigDecimal chargeTotal;
     @Column(name = "total_amount", nullable = false, precision = 19, scale = 2)
     private BigDecimal totalAmount;
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -51,6 +53,7 @@ public class Sale {
         this.saleDate = saleDate;
         this.notes = notes;
         this.subtotal = subtotal;
+        this.chargeTotal = new BigDecimal("0.00");
         this.totalAmount = totalAmount;
         this.status = SaleStatus.DRAFT;
     }
@@ -68,6 +71,7 @@ public class Sale {
     public SaleStatus getStatus() { return status; }
     public String getNotes() { return notes; }
     public BigDecimal getSubtotal() { return subtotal; }
+    public BigDecimal getChargeTotal() { return chargeTotal; }
     public BigDecimal getTotalAmount() { return totalAmount; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

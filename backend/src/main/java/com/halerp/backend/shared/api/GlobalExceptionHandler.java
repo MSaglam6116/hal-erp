@@ -1,5 +1,6 @@
 package com.halerp.backend.shared.api;
 
+import com.halerp.backend.commercial.application.*;
 import com.halerp.backend.customer.application.CustomerNotFoundException;
 import com.halerp.backend.financial.application.*;
 import com.halerp.backend.organization.application.BranchNotFoundException;
@@ -47,7 +48,8 @@ public class GlobalExceptionHandler {
             ProductNotFoundException.class,
             GoodsReceiptNotFoundException.class,
             LotNotFoundException.class,
-            SaleNotFoundException.class
+            SaleNotFoundException.class,
+            CommercialChargeDefinitionNotFoundException.class
     })
     public ResponseEntity<ApiErrorResponse> handleNotFound(RuntimeException exception,
                                                             HttpServletRequest request) {
@@ -79,11 +81,26 @@ public class GlobalExceptionHandler {
             FinancialAmountException.class,
             MissingPurchaseCostException.class,
             InvalidFinancialTransactionStateException.class,
-            InactiveFinancialMasterDataException.class
+            InactiveFinancialMasterDataException.class,
+            DuplicateCommercialChargeCodeException.class,
+            InactiveCommercialOrganizationException.class,
+            InactiveCommercialChargeException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {
         return response(HttpStatus.CONFLICT, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(InvalidCommercialChargeConfigurationException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidCommercialConfiguration(RuntimeException exception,
+                                                                                  HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(CommercialChargeTenantBoundaryException.class)
+    public ResponseEntity<ApiErrorResponse> handleCommercialTenantBoundary(RuntimeException exception,
+                                                                           HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
     }
 
     @ExceptionHandler(FinancialTenantBoundaryException.class)

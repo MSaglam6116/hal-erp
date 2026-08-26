@@ -1,5 +1,8 @@
 package com.halerp.backend.sale.application;
 
+import com.halerp.backend.commercial.api.dto.SaleChargeResponse;
+import com.halerp.backend.commercial.domain.SaleCharge;
+import com.halerp.backend.commercial.persistence.SaleChargeRepository;
 import com.halerp.backend.customer.application.CustomerNotFoundException;
 import com.halerp.backend.customer.domain.Customer;
 import com.halerp.backend.customer.persistence.CustomerRepository;
@@ -43,13 +46,14 @@ public class SaleService {
     private final ProductRepository productRepository;
     private final LotRepository lotRepository;
     private final InventoryMovementRepository movementRepository;
+    private final SaleChargeRepository saleChargeRepository;
     private final FinancialLedgerService financialLedgerService;
 
     public SaleService(SaleRepository saleRepository, SaleItemRepository itemRepository,
                        SaleItemLotAllocationRepository allocationRepository, BranchRepository branchRepository,
                        CustomerRepository customerRepository, ProductRepository productRepository,
                        LotRepository lotRepository, InventoryMovementRepository movementRepository,
-                       FinancialLedgerService financialLedgerService) {
+                       SaleChargeRepository saleChargeRepository, FinancialLedgerService financialLedgerService) {
         this.saleRepository = saleRepository;
         this.itemRepository = itemRepository;
         this.allocationRepository = allocationRepository;
@@ -58,6 +62,7 @@ public class SaleService {
         this.productRepository = productRepository;
         this.lotRepository = lotRepository;
         this.movementRepository = movementRepository;
+        this.saleChargeRepository = saleChargeRepository;
         this.financialLedgerService = financialLedgerService;
     }
 
@@ -99,7 +104,7 @@ public class SaleService {
                         item.request().unitPrice(), item.lineTotal(), trimToNull(item.request().notes())))
                 .toList();
         itemRepository.saveAll(items);
-        return toResponse(sale, items, Map.of());
+        return toResponse(sale, items, Map.of(), Map.of());
     }
 
     @Transactional(readOnly = true)
@@ -150,7 +155,7 @@ public class SaleService {
                     sale.getSaleDate(), "SALE", sale.getId(), "Customer sale " + sale.getSaleNumber());
             sale.complete();
             saleRepository.saveAndFlush(sale);
-            return toResponse(sale, items, groupAllocations(allocations));
+            return toResponse(sale, items, groupAllocations(allocations), loadChargesBySale(List.of(sale.getId())));
         } catch (DataIntegrityViolationException | PessimisticLockingFailureException exception) {
             throw new SaleCompletionConflictException();
         }
@@ -166,7 +171,7 @@ public class SaleService {
         if (sale.getStatus() == SaleStatus.DRAFT) {
             sale.cancel();
             saleRepository.saveAndFlush(sale);
-            return toResponse(sale, items, Map.of());
+            return toResponse(sale, items, Map.of(), loadChargesBySale(List.of(sale.getId())));
         }
 
         List<SaleItemLotAllocation> allocations = loadAllocations(items);
@@ -195,7 +200,7 @@ public class SaleService {
                     sale.getSaleDate(), "Customer sale cancellation " + sale.getSaleNumber());
             sale.cancel();
             saleRepository.saveAndFlush(sale);
-            return toResponse(sale, items, groupAllocations(allocations));
+            return toResponse(sale, items, groupAllocations(allocations), loadChargesBySale(List.of(sale.getId())));
         } catch (DataIntegrityViolationException | PessimisticLockingFailureException exception) {
             throw new SaleCancellationConflictException();
         }
@@ -232,8 +237,14 @@ public class SaleService {
         Map<UUID, List<SaleItem>> itemsBySale = items.stream()
                 .collect(Collectors.groupingBy(item -> item.getSale().getId()));
         Map<UUID, List<SaleItemLotAllocation>> allocations = groupAllocations(loadAllocations(items));
+        Map<UUID, List<SaleCharge>> charges = loadChargesBySale(sales.stream().map(Sale::getId).toList());
         return sales.stream().map(sale -> toResponse(sale,
-                itemsBySale.getOrDefault(sale.getId(), List.of()), allocations)).toList();
+                itemsBySale.getOrDefault(sale.getId(), List.of()), allocations, charges)).toList();
+    }
+
+    private Map<UUID, List<SaleCharge>> loadChargesBySale(Collection<UUID> saleIds) {
+        return saleChargeRepository.findAllBySaleIdInOrderByCreatedAtAscIdAsc(saleIds).stream()
+                .collect(Collectors.groupingBy(charge -> charge.getSale().getId()));
     }
 
     private List<SaleItemLotAllocation> loadAllocations(List<SaleItem> items) {
@@ -321,16 +332,24 @@ public class SaleService {
     private static String trimToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
 
     private static SaleResponse toResponse(Sale sale, List<SaleItem> items,
-                                           Map<UUID, List<SaleItemLotAllocation>> allocations) {
+                                           Map<UUID, List<SaleItemLotAllocation>> allocations,
+                                           Map<UUID, List<SaleCharge>> charges) {
         List<SaleItemResponse> itemResponses = items.stream().map(item -> new SaleItemResponse(
                 item.getId(), item.getProduct().getId(), item.getQuantity(), item.getUnit(), item.getUnitPrice(),
                 item.getLineTotal(), item.getNotes(), allocations.getOrDefault(item.getId(), List.of()).stream()
                 .map(a -> new SaleAllocationResponse(a.getId(), a.getLot().getId(), a.getLot().getLotNumber(), a.getQuantity()))
                 .toList())).toList();
+        List<SaleChargeResponse> chargeResponses = charges.getOrDefault(sale.getId(), List.of()).stream()
+                .map(charge -> new SaleChargeResponse(charge.getId(),
+                        charge.getChargeDefinition() == null ? null : charge.getChargeDefinition().getId(),
+                        charge.getChargeCode(), charge.getChargeName(), charge.getChargeType(),
+                        charge.getCalculationType(), charge.getRate(), charge.getFixedAmount(),
+                        charge.getBaseAmount(), charge.getAmount(), charge.getCreatedAt()))
+                .toList();
         return new SaleResponse(sale.getId(), sale.getOrganization().getId(), sale.getCompany().getId(),
                 sale.getBranch().getId(), sale.getCustomer().getId(), sale.getSaleNumber(), sale.getSaleDate(),
-                sale.getStatus(), sale.getNotes(), sale.getSubtotal(), sale.getTotalAmount(), sale.getCreatedAt(),
-                sale.getUpdatedAt(), itemResponses);
+                sale.getStatus(), sale.getNotes(), sale.getSubtotal(), sale.getChargeTotal(), sale.getTotalAmount(),
+                sale.getCreatedAt(), sale.getUpdatedAt(), itemResponses, chargeResponses);
     }
 
     private record ItemKey(UUID productId, UnitOfMeasure unit) {}
