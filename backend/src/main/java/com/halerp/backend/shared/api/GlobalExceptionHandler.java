@@ -5,6 +5,14 @@ import com.halerp.backend.organization.application.CompanyNotFoundException;
 import com.halerp.backend.organization.application.DuplicateBranchCodeException;
 import com.halerp.backend.organization.application.DuplicateOrganizationCodeException;
 import com.halerp.backend.organization.application.OrganizationNotFoundException;
+import com.halerp.backend.inventory.application.LotNotFoundException;
+import com.halerp.backend.producer.application.ProducerNotFoundException;
+import com.halerp.backend.product.application.DuplicateProductCodeException;
+import com.halerp.backend.product.application.ProductNotFoundException;
+import com.halerp.backend.receiving.application.DuplicateReceiptNumberException;
+import com.halerp.backend.receiving.application.GoodsReceiptNotFoundException;
+import com.halerp.backend.receiving.application.InvalidGoodsReceiptStateException;
+import com.halerp.backend.receiving.application.TenantBoundaryViolationException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,7 +31,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
             OrganizationNotFoundException.class,
             CompanyNotFoundException.class,
-            BranchNotFoundException.class
+            BranchNotFoundException.class,
+            ProducerNotFoundException.class,
+            ProductNotFoundException.class,
+            GoodsReceiptNotFoundException.class,
+            LotNotFoundException.class
     })
     public ResponseEntity<ApiErrorResponse> handleNotFound(RuntimeException exception,
                                                             HttpServletRequest request) {
@@ -32,11 +44,20 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({
             DuplicateOrganizationCodeException.class,
-            DuplicateBranchCodeException.class
+            DuplicateBranchCodeException.class,
+            DuplicateProductCodeException.class,
+            DuplicateReceiptNumberException.class,
+            InvalidGoodsReceiptStateException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {
         return response(HttpStatus.CONFLICT, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(TenantBoundaryViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleTenantBoundary(TenantBoundaryViolationException exception,
+                                                                  HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

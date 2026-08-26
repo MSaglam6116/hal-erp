@@ -1,0 +1,40 @@
+package com.halerp.backend.producer.api;
+
+import com.halerp.backend.organization.api.dto.UpdateActiveRequest;
+import com.halerp.backend.producer.api.dto.CreateProducerRequest;
+import com.halerp.backend.producer.api.dto.ProducerResponse;
+import com.halerp.backend.producer.application.ProducerService;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.net.URI;
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api")
+public class ProducerController {
+    private final ProducerService producerService;
+    public ProducerController(ProducerService producerService) { this.producerService = producerService; }
+
+    @PostMapping("/organizations/{organizationId}/producers")
+    public ResponseEntity<ProducerResponse> create(@PathVariable UUID organizationId,
+                                                   @Valid @RequestBody CreateProducerRequest request) {
+        ProducerResponse response = producerService.create(organizationId, request);
+        return ResponseEntity.created(URI.create("/api/producers/" + response.id())).body(response);
+    }
+
+    @GetMapping("/organizations/{organizationId}/producers")
+    public List<ProducerResponse> findByOrganization(@PathVariable UUID organizationId) {
+        return producerService.findByOrganization(organizationId);
+    }
+
+    @GetMapping("/producers/{id}")
+    public ProducerResponse findById(@PathVariable UUID id) { return producerService.findById(id); }
+
+    @PatchMapping("/producers/{id}/active")
+    public ProducerResponse updateActive(@PathVariable UUID id, @Valid @RequestBody UpdateActiveRequest request) {
+        return producerService.updateActive(id, request.active());
+    }
+}
