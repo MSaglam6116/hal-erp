@@ -9,4 +9,5 @@ import java.util.UUID;
 public interface BranchRepository extends JpaRepository<Branch, UUID> {
     boolean existsByCompanyIdAndCode(UUID companyId, String code);
     List<Branch> findAllByCompanyIdOrderByNameAsc(UUID companyId);
+    List<Branch> findAllByCompanyOrganizationIdAndActiveTrueOrderByNameAsc(UUID organizationId);
 }

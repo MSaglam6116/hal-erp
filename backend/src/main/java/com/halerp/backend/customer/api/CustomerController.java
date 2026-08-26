@@ -5,6 +5,7 @@ import com.halerp.backend.customer.application.CustomerService;
 import com.halerp.backend.organization.api.dto.UpdateActiveRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
@@ -17,18 +18,22 @@ public class CustomerController {
     private final CustomerService customerService;
     public CustomerController(CustomerService customerService) { this.customerService = customerService; }
     @PostMapping("/organizations/{organizationId}/customers")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.organization(#organizationId)")
     public ResponseEntity<CustomerResponse> create(@PathVariable UUID organizationId,
                                                    @Valid @RequestBody CreateCustomerRequest request) {
         CustomerResponse response = customerService.create(organizationId, request);
         return ResponseEntity.created(URI.create("/api/customers/" + response.id())).body(response);
     }
     @GetMapping("/organizations/{organizationId}/customers")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','CASHIER') and @accessControl.organization(#organizationId)")
     public List<CustomerResponse> findByOrganization(@PathVariable UUID organizationId) {
         return customerService.findByOrganization(organizationId);
     }
     @GetMapping("/customers/{id}")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','CASHIER') and @accessControl.customer(#id)")
     public CustomerResponse findById(@PathVariable UUID id) { return customerService.findById(id); }
     @PatchMapping("/customers/{id}/active")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.customer(#id)")
     public CustomerResponse updateActive(@PathVariable UUID id, @Valid @RequestBody UpdateActiveRequest request) {
         return customerService.updateActive(id, request.active());
     }

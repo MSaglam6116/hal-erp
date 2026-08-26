@@ -1,5 +1,6 @@
 package com.halerp.backend.shared.api;
 
+import com.halerp.backend.auth.application.InvalidCredentialsException;
 import com.halerp.backend.commercial.application.*;
 import com.halerp.backend.customer.application.CustomerNotFoundException;
 import com.halerp.backend.financial.application.*;
@@ -22,6 +23,7 @@ import com.halerp.backend.receiving.application.ProductUnitMismatchException;
 import com.halerp.backend.receiving.application.ReceiptCompletionConflictException;
 import com.halerp.backend.receiving.application.TenantBoundaryViolationException;
 import com.halerp.backend.sale.application.*;
+import com.halerp.backend.user.application.*;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -49,7 +51,8 @@ public class GlobalExceptionHandler {
             GoodsReceiptNotFoundException.class,
             LotNotFoundException.class,
             SaleNotFoundException.class,
-            CommercialChargeDefinitionNotFoundException.class
+            CommercialChargeDefinitionNotFoundException.class,
+            UserNotFoundException.class
     })
     public ResponseEntity<ApiErrorResponse> handleNotFound(RuntimeException exception,
                                                             HttpServletRequest request) {
@@ -84,7 +87,8 @@ public class GlobalExceptionHandler {
             InactiveFinancialMasterDataException.class,
             DuplicateCommercialChargeCodeException.class,
             InactiveCommercialOrganizationException.class,
-            InactiveCommercialChargeException.class
+            InactiveCommercialChargeException.class,
+            DuplicateUsernameException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {
@@ -95,6 +99,18 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleInvalidCommercialConfiguration(RuntimeException exception,
                                                                                   HttpServletRequest request) {
         return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler({InvalidUserBranchException.class, InvalidPasswordException.class})
+    public ResponseEntity<ApiErrorResponse> handleInvalidUserRequest(RuntimeException exception,
+                                                                     HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidCredentials(RuntimeException exception,
+                                                                      HttpServletRequest request) {
+        return response(HttpStatus.UNAUTHORIZED, "Invalid credentials", request, Map.of());
     }
 
     @ExceptionHandler(CommercialChargeTenantBoundaryException.class)

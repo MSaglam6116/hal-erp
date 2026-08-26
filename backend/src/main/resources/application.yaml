@@ -25,3 +25,14 @@ management:
     web:
       exposure:
         include: health,info
+
+halerp:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:}
+      expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
+    # Opt-in first-admin bootstrap. It is ignored once the organization has any user.
+    bootstrap:
+      organization-code: ${BOOTSTRAP_ORG_CODE:}
+      admin-username: ${BOOTSTRAP_ADMIN_USERNAME:}
+      admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}

@@ -6,6 +6,7 @@ import com.halerp.backend.producer.api.dto.ProducerResponse;
 import com.halerp.backend.producer.application.ProducerService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
@@ -19,6 +20,7 @@ public class ProducerController {
     public ProducerController(ProducerService producerService) { this.producerService = producerService; }
 
     @PostMapping("/organizations/{organizationId}/producers")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.organization(#organizationId)")
     public ResponseEntity<ProducerResponse> create(@PathVariable UUID organizationId,
                                                    @Valid @RequestBody CreateProducerRequest request) {
         ProducerResponse response = producerService.create(organizationId, request);
@@ -26,14 +28,17 @@ public class ProducerController {
     }
 
     @GetMapping("/organizations/{organizationId}/producers")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING','CASHIER') and @accessControl.organization(#organizationId)")
     public List<ProducerResponse> findByOrganization(@PathVariable UUID organizationId) {
         return producerService.findByOrganization(organizationId);
     }
 
     @GetMapping("/producers/{id}")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING','CASHIER') and @accessControl.producer(#id)")
     public ProducerResponse findById(@PathVariable UUID id) { return producerService.findById(id); }
 
     @PatchMapping("/producers/{id}/active")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.producer(#id)")
     public ProducerResponse updateActive(@PathVariable UUID id, @Valid @RequestBody UpdateActiveRequest request) {
         return producerService.updateActive(id, request.active());
     }

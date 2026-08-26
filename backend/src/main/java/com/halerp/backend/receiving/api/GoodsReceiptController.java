@@ -5,6 +5,7 @@ import com.halerp.backend.receiving.api.dto.GoodsReceiptResponse;
 import com.halerp.backend.receiving.application.GoodsReceiptService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
@@ -19,19 +20,24 @@ public class GoodsReceiptController {
         this.goodsReceiptService = goodsReceiptService;
     }
     @PostMapping("/branches/{branchId}/goods-receipts")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING') and @accessControl.branch(#branchId)")
     public ResponseEntity<GoodsReceiptResponse> create(@PathVariable UUID branchId,
                                                        @Valid @RequestBody CreateGoodsReceiptRequest request) {
         GoodsReceiptResponse response = goodsReceiptService.create(branchId, request);
         return ResponseEntity.created(URI.create("/api/goods-receipts/" + response.id())).body(response);
     }
     @GetMapping("/branches/{branchId}/goods-receipts")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING') and @accessControl.branch(#branchId)")
     public List<GoodsReceiptResponse> findByBranch(@PathVariable UUID branchId) {
         return goodsReceiptService.findByBranch(branchId);
     }
     @GetMapping("/goods-receipts/{id}")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING') and @accessControl.receipt(#id)")
     public GoodsReceiptResponse findById(@PathVariable UUID id) { return goodsReceiptService.findById(id); }
     @PostMapping("/goods-receipts/{id}/complete")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING') and @accessControl.receipt(#id)")
     public GoodsReceiptResponse complete(@PathVariable UUID id) { return goodsReceiptService.complete(id); }
     @PostMapping("/goods-receipts/{id}/cancel")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING') and @accessControl.receipt(#id)")
     public GoodsReceiptResponse cancel(@PathVariable UUID id) { return goodsReceiptService.cancel(id); }
 }

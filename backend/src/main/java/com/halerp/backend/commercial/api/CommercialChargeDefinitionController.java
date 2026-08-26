@@ -5,6 +5,7 @@ import com.halerp.backend.commercial.application.CommercialChargeDefinitionServi
 import com.halerp.backend.organization.api.dto.UpdateActiveRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
@@ -18,20 +19,24 @@ public class CommercialChargeDefinitionController {
         this.definitionService = definitionService;
     }
     @PostMapping("/organizations/{organizationId}/commercial-charge-definitions")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.organization(#organizationId)")
     public ResponseEntity<CommercialChargeDefinitionResponse> create(@PathVariable UUID organizationId,
             @Valid @RequestBody CreateCommercialChargeDefinitionRequest request) {
         CommercialChargeDefinitionResponse response = definitionService.create(organizationId, request);
         return ResponseEntity.created(URI.create("/api/commercial-charge-definitions/" + response.id())).body(response);
     }
     @GetMapping("/organizations/{organizationId}/commercial-charge-definitions")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.organization(#organizationId)")
     public List<CommercialChargeDefinitionResponse> findByOrganization(@PathVariable UUID organizationId) {
         return definitionService.findByOrganization(organizationId);
     }
     @GetMapping("/commercial-charge-definitions/{id}")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.chargeDefinition(#id)")
     public CommercialChargeDefinitionResponse findById(@PathVariable UUID id) {
         return definitionService.findById(id);
     }
     @PatchMapping("/commercial-charge-definitions/{id}/active")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.chargeDefinition(#id)")
     public CommercialChargeDefinitionResponse updateActive(@PathVariable UUID id,
             @Valid @RequestBody UpdateActiveRequest request) {
         return definitionService.updateActive(id, request.active());
