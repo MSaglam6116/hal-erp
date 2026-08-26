@@ -59,7 +59,11 @@ public class Sale {
     }
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
     @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
-    public void complete() { status = SaleStatus.COMPLETED; }
+    public void complete(BigDecimal chargeTotal, BigDecimal totalAmount) {
+        this.chargeTotal = chargeTotal;
+        this.totalAmount = totalAmount;
+        status = SaleStatus.COMPLETED;
+    }
     public void cancel() { status = SaleStatus.CANCELLED; }
     public UUID getId() { return id; }
     public Organization getOrganization() { return organization; }

@@ -9,6 +9,7 @@ import java.util.UUID;
 public record SaleChargeResponse(
         UUID id, UUID chargeDefinitionId, String chargeCode, String chargeName,
         CommercialChargeType chargeType, CommercialCalculationType calculationType,
+        CommercialTransactionType transactionType, CommercialEffect effect, CommercialBaseType baseType,
         BigDecimal ratePercent, BigDecimal fixedAmount, BigDecimal baseAmount,
-        BigDecimal amount, Instant createdAt
+        BigDecimal amount, BigDecimal signedAmount, Instant createdAt
 ) {}

@@ -1,5 +1,9 @@
 package com.halerp.backend.receiving.application;
 
+import com.halerp.backend.commercial.api.dto.GoodsReceiptChargeResponse;
+import com.halerp.backend.commercial.application.*;
+import com.halerp.backend.commercial.domain.*;
+import com.halerp.backend.commercial.persistence.GoodsReceiptChargeRepository;
 import com.halerp.backend.financial.application.FinancialLedgerService;
 import com.halerp.backend.financial.application.MissingPurchaseCostException;
 import com.halerp.backend.financial.domain.FinancialMovementType;
@@ -48,6 +52,9 @@ public class GoodsReceiptService {
     private final LotRepository lotRepository;
     private final LotNumberRepository lotNumberRepository;
     private final InventoryMovementRepository movementRepository;
+    private final GoodsReceiptChargeRepository chargeRepository;
+    private final CommercialRuleResolver commercialRuleResolver;
+    private final CommercialChargeCalculationService commercialCalculationService;
     private final FinancialLedgerService financialLedgerService;
 
     public GoodsReceiptService(GoodsReceiptRepository receiptRepository,
@@ -58,6 +65,9 @@ public class GoodsReceiptService {
                                LotRepository lotRepository,
                                LotNumberRepository lotNumberRepository,
                                InventoryMovementRepository movementRepository,
+                               GoodsReceiptChargeRepository chargeRepository,
+                               CommercialRuleResolver commercialRuleResolver,
+                               CommercialChargeCalculationService commercialCalculationService,
                                FinancialLedgerService financialLedgerService) {
         this.receiptRepository = receiptRepository;
         this.itemRepository = itemRepository;
@@ -67,6 +77,9 @@ public class GoodsReceiptService {
         this.lotRepository = lotRepository;
         this.lotNumberRepository = lotNumberRepository;
         this.movementRepository = movementRepository;
+        this.chargeRepository = chargeRepository;
+        this.commercialRuleResolver = commercialRuleResolver;
+        this.commercialCalculationService = commercialCalculationService;
         this.financialLedgerService = financialLedgerService;
     }
 
@@ -108,7 +121,7 @@ public class GoodsReceiptService {
                         item.unitCost(), trimToNull(item.notes())))
                 .toList();
         itemRepository.saveAll(items);
-        return toResponse(receipt, items);
+        return toResponse(receipt, items, Map.of());
     }
 
     @Transactional(readOnly = true)
@@ -120,8 +133,11 @@ public class GoodsReceiptService {
                 receipts.stream().map(GoodsReceipt::getId).toList());
         Map<UUID, List<GoodsReceiptItem>> itemsByReceipt = items.stream()
                 .collect(Collectors.groupingBy(item -> item.getGoodsReceipt().getId()));
+        Map<UUID, List<GoodsReceiptCharge>> chargesByReceipt = loadChargesByReceipt(
+                receipts.stream().map(GoodsReceipt::getId).toList());
         return receipts.stream()
-                .map(receipt -> toResponse(receipt, itemsByReceipt.getOrDefault(receipt.getId(), List.of())))
+                .map(receipt -> toResponse(receipt, itemsByReceipt.getOrDefault(receipt.getId(), List.of()),
+                        chargesByReceipt))
                 .toList();
     }
 
@@ -129,7 +145,8 @@ public class GoodsReceiptService {
     public GoodsReceiptResponse findById(UUID id) {
         GoodsReceipt receipt = receiptRepository.findById(id)
                 .orElseThrow(() -> new GoodsReceiptNotFoundException(id));
-        return toResponse(receipt, itemRepository.findAllByGoodsReceiptIdOrderById(id));
+        return toResponse(receipt, itemRepository.findAllByGoodsReceiptIdOrderById(id),
+                loadChargesByReceipt(List.of(id)));
     }
 
     @Transactional
@@ -139,13 +156,40 @@ public class GoodsReceiptService {
             throw new InvalidGoodsReceiptStateException(
                     "Only a DRAFT goods receipt can be completed; current status is " + receipt.getStatus());
         }
+        requireActive("Branch", receipt.getBranch().getId(), receipt.getBranch().isActive());
+        requireActive("Company", receipt.getCompany().getId(), receipt.getCompany().isActive());
+        requireActive("Organization", receipt.getOrganization().getId(), receipt.getOrganization().isActive());
+        requireSameOrganization("Producer", receipt.getProducer().getOrganization().getId(),
+                receipt.getOrganization().getId());
+        requireActive("Producer", receipt.getProducer().getId(), receipt.getProducer().isActive());
         List<GoodsReceiptItem> items = itemRepository.findAllByGoodsReceiptIdOrderById(id);
         if (items.isEmpty()) {
             throw new InvalidGoodsReceiptStateException("A goods receipt without items cannot be completed");
         }
-        BigDecimal purchaseTotal = calculatePurchaseTotal(items);
+        for (GoodsReceiptItem item : items) {
+            requireSameOrganization("Product", item.getProduct().getOrganization().getId(),
+                    receipt.getOrganization().getId());
+            requireActive("Product", item.getProduct().getId(), item.getProduct().isActive());
+            if (item.getProduct().getDefaultUnit() != item.getUnit()) {
+                throw new ProductUnitMismatchException(
+                        item.getProduct().getId(), item.getProduct().getDefaultUnit(), item.getUnit());
+            }
+        }
+        BigDecimal purchaseSubtotal = calculatePurchaseTotal(items);
+        if (chargeRepository.existsByGoodsReceiptId(id)) throw new ReceiptCompletionConflictException();
+        List<GoodsReceiptCharge> commercialCharges = commercialRuleResolver.resolveAutomatic(
+                        receipt.getOrganization().getId(), CommercialTransactionType.GOODS_RECEIPT,
+                        receipt.getReceiptDate()).stream()
+                .map(definition -> new GoodsReceiptCharge(receipt, definition,
+                        commercialCalculationService.calculate(definition, purchaseSubtotal)))
+                .toList();
+        BigDecimal chargeTotal = CommercialChargeCalculationService.signedMoney(commercialCharges.stream()
+                .map(GoodsReceiptCharge::getSignedAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
+        BigDecimal producerPayableAmount = CommercialChargeCalculationService.money(
+                purchaseSubtotal.add(chargeTotal));
 
         try {
+            chargeRepository.saveAllAndFlush(commercialCharges);
             Instant occurredAt = Instant.now();
             List<Lot> lots = items.stream()
                     .map(item -> new Lot(receipt, item, generateLotNumber(receipt), occurredAt))
@@ -159,12 +203,12 @@ public class GoodsReceiptService {
                     .toList();
             movementRepository.saveAll(movements);
             financialLedgerService.recordMovement(receipt.getOrganization().getId(), FinancialPartyType.PRODUCER,
-                    receipt.getProducer().getId(), FinancialMovementType.PRODUCER_PURCHASE, purchaseTotal,
+                    receipt.getProducer().getId(), FinancialMovementType.PRODUCER_PURCHASE, producerPayableAmount,
                     receipt.getReceiptDate(), "GOODS_RECEIPT", receipt.getId(),
                     "Producer purchase " + receipt.getReceiptNumber());
-            receipt.complete(purchaseTotal);
+            receipt.complete(purchaseSubtotal, chargeTotal, producerPayableAmount);
             receiptRepository.saveAndFlush(receipt);
-            return toResponse(receipt, items);
+            return toResponse(receipt, items, loadChargesByReceipt(List.of(receipt.getId())));
         } catch (DataIntegrityViolationException exception) {
             throw new ReceiptCompletionConflictException();
         }
@@ -182,7 +226,8 @@ public class GoodsReceiptService {
         }
         receipt.cancel();
         receiptRepository.saveAndFlush(receipt);
-        return toResponse(receipt, itemRepository.findAllByGoodsReceiptIdOrderById(id));
+        return toResponse(receipt, itemRepository.findAllByGoodsReceiptIdOrderById(id),
+                loadChargesByReceipt(List.of(id)));
     }
 
     private GoodsReceipt getForUpdate(UUID id) {
@@ -265,12 +310,27 @@ public class GoodsReceiptService {
         return receiptNumber.trim().toUpperCase(Locale.ROOT);
     }
 
-    private static GoodsReceiptResponse toResponse(GoodsReceipt receipt, List<GoodsReceiptItem> items) {
+    private Map<UUID, List<GoodsReceiptCharge>> loadChargesByReceipt(Collection<UUID> receiptIds) {
+        return chargeRepository.findAllByGoodsReceiptIdInOrderByCreatedAtAscIdAsc(receiptIds).stream()
+                .collect(Collectors.groupingBy(charge -> charge.getGoodsReceipt().getId()));
+    }
+
+    private static GoodsReceiptResponse toResponse(GoodsReceipt receipt, List<GoodsReceiptItem> items,
+                                                    Map<UUID, List<GoodsReceiptCharge>> charges) {
+        List<GoodsReceiptChargeResponse> chargeResponses = charges.getOrDefault(receipt.getId(), List.of()).stream()
+                .map(charge -> new GoodsReceiptChargeResponse(charge.getId(),
+                        charge.getChargeDefinition() == null ? null : charge.getChargeDefinition().getId(),
+                        charge.getChargeCode(), charge.getChargeName(), charge.getChargeType(),
+                        charge.getCalculationType(), charge.getTransactionType(), charge.getEffect(),
+                        charge.getBaseType(), charge.getRate(), charge.getFixedAmount(), charge.getBaseAmount(),
+                        charge.getAmount(), charge.getSignedAmount(), charge.getCreatedAt()))
+                .toList();
         return new GoodsReceiptResponse(receipt.getId(), receipt.getOrganization().getId(),
                 receipt.getCompany().getId(), receipt.getBranch().getId(), receipt.getProducer().getId(),
                 receipt.getReceiptNumber(), receipt.getReceiptDate(), receipt.getStatus(), receipt.getNotes(),
-                receipt.getPurchaseSubtotal(), receipt.getCreatedAt(), receipt.getUpdatedAt(),
-                items.stream().map(GoodsReceiptService::toItemResponse).toList());
+                receipt.getPurchaseSubtotal(), receipt.getChargeTotal(), receipt.getProducerPayableAmount(),
+                receipt.getCreatedAt(), receipt.getUpdatedAt(),
+                items.stream().map(GoodsReceiptService::toItemResponse).toList(), chargeResponses);
     }
 
     private static GoodsReceiptItemResponse toItemResponse(GoodsReceiptItem item) {

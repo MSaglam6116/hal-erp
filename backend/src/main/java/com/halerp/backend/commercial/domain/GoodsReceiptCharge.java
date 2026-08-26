@@ -2,6 +2,7 @@ package com.halerp.backend.commercial.domain;
 
 import com.halerp.backend.commercial.application.CommercialChargeCalculation;
 import com.halerp.backend.commercial.application.CommercialChargeTenantBoundaryException;
+import com.halerp.backend.commercial.application.InvalidCommercialChargeConfigurationException;
 import com.halerp.backend.receiving.domain.GoodsReceipt;
 import jakarta.persistence.*;
 
@@ -29,6 +30,12 @@ public class GoodsReceiptCharge {
     private CommercialChargeType chargeType;
     @Enumerated(EnumType.STRING) @Column(name = "calculation_type", nullable = false, length = 20)
     private CommercialCalculationType calculationType;
+    @Enumerated(EnumType.STRING) @Column(name = "transaction_type", length = 30)
+    private CommercialTransactionType transactionType;
+    @Enumerated(EnumType.STRING) @Column(length = 10)
+    private CommercialEffect effect;
+    @Enumerated(EnumType.STRING) @Column(name = "base_type", length = 30)
+    private CommercialBaseType baseType;
     @Column(precision = 9, scale = 4)
     private BigDecimal rate;
     @Column(name = "fixed_amount", precision = 19, scale = 2)
@@ -37,6 +44,8 @@ public class GoodsReceiptCharge {
     private BigDecimal baseAmount;
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
+    @Column(name = "signed_amount", precision = 19, scale = 2)
+    private BigDecimal signedAmount;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -47,16 +56,25 @@ public class GoodsReceiptCharge {
         if (!goodsReceipt.getOrganization().getId().equals(definition.getOrganization().getId())) {
             throw new CommercialChargeTenantBoundaryException();
         }
+        if (definition.getTransactionType() != CommercialTransactionType.GOODS_RECEIPT
+                || definition.getBaseType() != CommercialBaseType.PURCHASE_SUBTOTAL) {
+            throw new InvalidCommercialChargeConfigurationException(
+                    "Commercial definition is not applicable to a goods receipt");
+        }
         this.goodsReceipt = goodsReceipt;
         this.chargeDefinition = definition;
         this.chargeCode = definition.getCode();
         this.chargeName = definition.getName();
         this.chargeType = definition.getChargeType();
         this.calculationType = definition.getCalculationType();
+        this.transactionType = definition.getTransactionType();
+        this.effect = definition.getEffect();
+        this.baseType = definition.getBaseType();
         this.rate = calculation.rate();
         this.fixedAmount = calculation.fixedAmount();
         this.baseAmount = calculation.baseAmount();
         this.amount = calculation.amount();
+        this.signedAmount = calculation.signedAmount();
     }
 
     @PrePersist void onCreate() { createdAt = Instant.now(); }
@@ -67,9 +85,13 @@ public class GoodsReceiptCharge {
     public String getChargeName() { return chargeName; }
     public CommercialChargeType getChargeType() { return chargeType; }
     public CommercialCalculationType getCalculationType() { return calculationType; }
+    public CommercialTransactionType getTransactionType() { return transactionType; }
+    public CommercialEffect getEffect() { return effect; }
+    public CommercialBaseType getBaseType() { return baseType; }
     public BigDecimal getRate() { return rate; }
     public BigDecimal getFixedAmount() { return fixedAmount; }
     public BigDecimal getBaseAmount() { return baseAmount; }
     public BigDecimal getAmount() { return amount; }
+    public BigDecimal getSignedAmount() { return signedAmount; }
     public Instant getCreatedAt() { return createdAt; }
 }

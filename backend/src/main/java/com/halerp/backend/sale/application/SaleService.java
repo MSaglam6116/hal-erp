@@ -1,7 +1,8 @@
 package com.halerp.backend.sale.application;
 
 import com.halerp.backend.commercial.api.dto.SaleChargeResponse;
-import com.halerp.backend.commercial.domain.SaleCharge;
+import com.halerp.backend.commercial.application.*;
+import com.halerp.backend.commercial.domain.*;
 import com.halerp.backend.commercial.persistence.SaleChargeRepository;
 import com.halerp.backend.customer.application.CustomerNotFoundException;
 import com.halerp.backend.customer.domain.Customer;
@@ -47,13 +48,17 @@ public class SaleService {
     private final LotRepository lotRepository;
     private final InventoryMovementRepository movementRepository;
     private final SaleChargeRepository saleChargeRepository;
+    private final CommercialRuleResolver commercialRuleResolver;
+    private final CommercialChargeCalculationService commercialCalculationService;
     private final FinancialLedgerService financialLedgerService;
 
     public SaleService(SaleRepository saleRepository, SaleItemRepository itemRepository,
                        SaleItemLotAllocationRepository allocationRepository, BranchRepository branchRepository,
                        CustomerRepository customerRepository, ProductRepository productRepository,
                        LotRepository lotRepository, InventoryMovementRepository movementRepository,
-                       SaleChargeRepository saleChargeRepository, FinancialLedgerService financialLedgerService) {
+                       SaleChargeRepository saleChargeRepository, CommercialRuleResolver commercialRuleResolver,
+                       CommercialChargeCalculationService commercialCalculationService,
+                       FinancialLedgerService financialLedgerService) {
         this.saleRepository = saleRepository;
         this.itemRepository = itemRepository;
         this.allocationRepository = allocationRepository;
@@ -63,6 +68,8 @@ public class SaleService {
         this.lotRepository = lotRepository;
         this.movementRepository = movementRepository;
         this.saleChargeRepository = saleChargeRepository;
+        this.commercialRuleResolver = commercialRuleResolver;
+        this.commercialCalculationService = commercialCalculationService;
         this.financialLedgerService = financialLedgerService;
     }
 
@@ -132,11 +139,36 @@ public class SaleService {
         List<SaleItem> items = itemRepository.findAllBySaleIdOrderById(id);
         if (items.isEmpty()) throw new InvalidSaleStateException("A sale without items cannot be completed");
         Map<UUID, Product> products = loadProductsFromItems(items, sale.getOrganization().getId());
+        BigDecimal subtotalAccumulator = BigDecimal.ZERO;
+        for (SaleItem item : items) {
+            BigDecimal expectedLineTotal = item.getQuantity().multiply(item.getUnitPrice())
+                    .setScale(2, RoundingMode.HALF_UP);
+            ensureMoneyFits(expectedLineTotal);
+            if (expectedLineTotal.compareTo(item.getLineTotal()) != 0) {
+                throw new InvalidSaleStateException("Sale item total does not match quantity and unit price");
+            }
+            subtotalAccumulator = subtotalAccumulator.add(expectedLineTotal);
+        }
+        BigDecimal completionSubtotal = subtotalAccumulator.setScale(2, RoundingMode.HALF_UP);
+        ensureMoneyFits(completionSubtotal);
+        if (completionSubtotal.compareTo(sale.getSubtotal()) != 0) {
+            throw new InvalidSaleStateException("Sale subtotal does not match its persisted item totals");
+        }
+        if (saleChargeRepository.existsBySaleId(id)) throw new SaleCompletionConflictException();
+        List<SaleCharge> commercialCharges = commercialRuleResolver.resolveAutomatic(
+                        sale.getOrganization().getId(), CommercialTransactionType.SALE, sale.getSaleDate()).stream()
+                .map(definition -> new SaleCharge(sale, definition,
+                        commercialCalculationService.calculate(definition, completionSubtotal)))
+                .toList();
+        BigDecimal chargeTotal = CommercialChargeCalculationService.signedMoney(commercialCharges.stream()
+                .map(SaleCharge::getSignedAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
+        BigDecimal finalTotal = CommercialChargeCalculationService.money(completionSubtotal.add(chargeTotal));
         List<SaleItem> sortedItems = items.stream()
                 .sorted(Comparator.comparing(item -> item.getProduct().getId()))
                 .toList();
 
         try {
+            saleChargeRepository.saveAllAndFlush(commercialCharges);
             List<SaleItemLotAllocation> allocations = new ArrayList<>();
             for (SaleItem item : sortedItems) {
                 Product product = products.get(item.getProduct().getId());
@@ -151,9 +183,9 @@ public class SaleService {
                     .toList();
             movementRepository.saveAll(movements);
             financialLedgerService.recordMovement(sale.getOrganization().getId(), FinancialPartyType.CUSTOMER,
-                    sale.getCustomer().getId(), FinancialMovementType.CUSTOMER_SALE, sale.getTotalAmount(),
+                    sale.getCustomer().getId(), FinancialMovementType.CUSTOMER_SALE, finalTotal,
                     sale.getSaleDate(), "SALE", sale.getId(), "Customer sale " + sale.getSaleNumber());
-            sale.complete();
+            sale.complete(chargeTotal, finalTotal);
             saleRepository.saveAndFlush(sale);
             return toResponse(sale, items, groupAllocations(allocations), loadChargesBySale(List.of(sale.getId())));
         } catch (DataIntegrityViolationException | PessimisticLockingFailureException exception) {
@@ -343,8 +375,9 @@ public class SaleService {
                 .map(charge -> new SaleChargeResponse(charge.getId(),
                         charge.getChargeDefinition() == null ? null : charge.getChargeDefinition().getId(),
                         charge.getChargeCode(), charge.getChargeName(), charge.getChargeType(),
-                        charge.getCalculationType(), charge.getRate(), charge.getFixedAmount(),
-                        charge.getBaseAmount(), charge.getAmount(), charge.getCreatedAt()))
+                        charge.getCalculationType(), charge.getTransactionType(), charge.getEffect(),
+                        charge.getBaseType(), charge.getRate(), charge.getFixedAmount(),
+                        charge.getBaseAmount(), charge.getAmount(), charge.getSignedAmount(), charge.getCreatedAt()))
                 .toList();
         return new SaleResponse(sale.getId(), sale.getOrganization().getId(), sale.getCompany().getId(),
                 sale.getBranch().getId(), sale.getCustomer().getId(), sale.getSaleNumber(), sale.getSaleDate(),

@@ -40,6 +40,10 @@ public class GoodsReceipt {
     private String notes;
     @Column(name = "purchase_subtotal", precision = 19, scale = 2)
     private BigDecimal purchaseSubtotal;
+    @Column(name = "charge_total", nullable = false, precision = 19, scale = 2)
+    private BigDecimal chargeTotal;
+    @Column(name = "producer_payable_amount", precision = 19, scale = 2)
+    private BigDecimal producerPayableAmount;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
     @Column(name = "updated_at", nullable = false)
@@ -55,12 +59,15 @@ public class GoodsReceipt {
         this.receiptNumber = receiptNumber;
         this.receiptDate = receiptDate;
         this.notes = notes;
+        this.chargeTotal = new BigDecimal("0.00");
         this.status = GoodsReceiptStatus.DRAFT;
     }
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
     @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
-    public void complete(BigDecimal purchaseSubtotal) {
+    public void complete(BigDecimal purchaseSubtotal, BigDecimal chargeTotal, BigDecimal producerPayableAmount) {
         this.purchaseSubtotal = purchaseSubtotal;
+        this.chargeTotal = chargeTotal;
+        this.producerPayableAmount = producerPayableAmount;
         status = GoodsReceiptStatus.COMPLETED;
     }
     public void cancel() { status = GoodsReceiptStatus.CANCELLED; }
@@ -74,6 +81,8 @@ public class GoodsReceipt {
     public GoodsReceiptStatus getStatus() { return status; }
     public String getNotes() { return notes; }
     public BigDecimal getPurchaseSubtotal() { return purchaseSubtotal; }
+    public BigDecimal getChargeTotal() { return chargeTotal; }
+    public BigDecimal getProducerPayableAmount() { return producerPayableAmount; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }
