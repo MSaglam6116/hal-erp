@@ -21,7 +21,7 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
   if (init.body) headers.set('Content-Type', 'application/json')
@@ -70,9 +70,9 @@ function messageForStatus(status: number): string {
 }
 
 export const authApi = {
-  login: (payload: LoginRequest) => request<LoginResponse>('/api/auth/login', {
+  login: (payload: LoginRequest) => apiRequest<LoginResponse>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify(payload)
   }),
-  me: () => request<CurrentUser>('/api/auth/me')
+  me: () => apiRequest<CurrentUser>('/api/auth/me')
 }

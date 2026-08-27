@@ -1,0 +1,118 @@
+export type ProducerType = 'INDIVIDUAL' | 'COMPANY'
+export type UnitOfMeasure = 'KG' | 'PIECE' | 'CRATE' | 'BOX' | 'BAG'
+export type GoodsReceiptStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED'
+export type CommercialCalculationType = 'PERCENTAGE' | 'FIXED'
+export type CommercialEffect = 'ADD' | 'DEDUCT'
+
+export interface ProducerResponse {
+  id: string
+  organizationId: string
+  producerType: ProducerType
+  name: string
+  nationalId: string | null
+  taxNumber: string | null
+  taxOffice: string | null
+  phone: string | null
+  email: string | null
+  city: string | null
+  district: string | null
+  address: string | null
+  active: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ProductResponse {
+  id: string
+  organizationId: string
+  code: string
+  name: string
+  category: string | null
+  defaultUnit: UnitOfMeasure
+  active: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface GoodsReceiptItemResponse {
+  id: string
+  productId: string
+  quantity: string | number
+  unit: UnitOfMeasure
+  unitWeightKg: string | number | null
+  grossWeightKg: string | number | null
+  tareWeightKg: string | number | null
+  netWeightKg: string | number | null
+  unitCost: string | number | null
+  notes: string | null
+}
+
+export interface GoodsReceiptChargeResponse {
+  id: string
+  chargeDefinitionId: string | null
+  chargeCode: string
+  chargeName: string
+  chargeType: 'COMMISSION' | 'MARKET_FEE' | 'SERVICE_FEE' | 'OTHER'
+  calculationType: CommercialCalculationType
+  transactionType: 'GOODS_RECEIPT'
+  effect: CommercialEffect
+  baseType: 'PURCHASE_SUBTOTAL'
+  ratePercent: string | number | null
+  fixedAmount: string | number | null
+  baseAmount: string | number
+  amount: string | number
+  signedAmount: string | number
+  createdAt: string
+}
+
+export interface GoodsReceiptResponse {
+  id: string
+  organizationId: string
+  companyId: string
+  branchId: string
+  producerId: string
+  receiptNumber: string
+  receiptDate: string
+  status: GoodsReceiptStatus
+  notes: string | null
+  purchaseSubtotal: string | number | null
+  chargeTotal: string | number
+  producerPayableAmount: string | number | null
+  createdAt: string
+  updatedAt: string
+  items: GoodsReceiptItemResponse[]
+  charges: GoodsReceiptChargeResponse[]
+}
+
+export interface CreateGoodsReceiptItemRequest {
+  productId: string
+  quantity: string
+  unit: UnitOfMeasure
+  unitWeightKg: string | null
+  grossWeightKg: string | null
+  tareWeightKg: string | null
+  netWeightKg: string | null
+  unitCost: string
+  notes: string | null
+}
+
+export interface CreateGoodsReceiptRequest {
+  producerId: string
+  receiptNumber: string
+  receiptDate: string
+  notes: string | null
+  items: CreateGoodsReceiptItemRequest[]
+}
+
+export interface EditableReceiptItem {
+  key: string
+  productId: string
+  quantity: string
+  unit: UnitOfMeasure | ''
+  unitCost: string
+  unitWeightKg: string
+  grossWeightKg: string
+  tareWeightKg: string
+  netWeightKg: string
+  notes: string
+}

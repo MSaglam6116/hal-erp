@@ -1,0 +1,145 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { ApiClientError } from '../../api/client'
+import { useAuth } from '../../auth/AuthContext'
+import { receivingApi } from './api'
+import { ConfirmDialog } from './components/ConfirmDialog'
+import { ReceiptStatusBadge } from './components/ReceiptStatusBadge'
+import { formatDate, formatDateTime, formatMoney, formatQuantity, formatUnitCost } from './format'
+import type { GoodsReceiptResponse, ProducerResponse, ProductResponse } from './types'
+
+type PendingAction = 'complete' | 'cancel' | null
+
+export function GoodsReceiptDetailPage(): React.JSX.Element {
+  const { receiptId } = useParams()
+  const { currentUser, selectedBranch } = useAuth()
+  const navigate = useNavigate()
+  const [receipt, setReceipt] = useState<GoodsReceiptResponse | null>(null)
+  const [producers, setProducers] = useState<ProducerResponse[]>([])
+  const [products, setProducts] = useState<ProductResponse[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [pendingAction, setPendingAction] = useState<PendingAction>(null)
+  const [acting, setActing] = useState(false)
+
+  const load = useCallback(async () => {
+    if (!receiptId || !currentUser) return
+    setLoading(true)
+    setError(null)
+    try {
+      const [receiptData, producerData, productData] = await Promise.all([
+        receivingApi.getReceipt(receiptId),
+        receivingApi.listProducers(currentUser.organizationId),
+        receivingApi.listProducts(currentUser.organizationId)
+      ])
+      setReceipt(receiptData)
+      setProducers(producerData)
+      setProducts(productData)
+    } catch (caught) {
+      setError(detailError(caught))
+    } finally {
+      setLoading(false)
+    }
+  }, [receiptId, currentUser])
+
+  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    if (receipt && selectedBranch && receipt.branchId !== selectedBranch.id) navigate('/app/receiving', { replace: true })
+  }, [receipt, selectedBranch, navigate])
+
+  const producerName = useMemo(() => producers.find(producer => producer.id === receipt?.producerId)?.name, [producers, receipt])
+  const productMap = useMemo(() => new Map(products.map(product => [product.id, product])), [products])
+
+  if (!selectedBranch) return <Navigate to="/app/receiving" replace />
+  if (!receiptId) return <Navigate to="/app/receiving" replace />
+
+  async function executeAction(): Promise<void> {
+    if (!receipt || !pendingAction || acting) return
+    setActing(true)
+    setError(null)
+    try {
+      if (pendingAction === 'complete') await receivingApi.completeReceipt(receipt.id)
+      else await receivingApi.cancelReceipt(receipt.id)
+      setPendingAction(null)
+      await load()
+    } catch (caught) {
+      setError(actionError(caught))
+      setPendingAction(null)
+    } finally {
+      setActing(false)
+    }
+  }
+
+  if (loading && !receipt) return <div className="loading-state page-loading">Mal kabul yükleniyor…</div>
+
+  return (
+    <div className="feature-page">
+      <header className="page-header">
+        <div><p className="eyebrow">Mal Kabul Detayı</p><div className="title-with-status"><h1>{receipt?.receiptNumber ?? 'Mal Kabul'}</h1>{receipt && <ReceiptStatusBadge status={receipt.status} />}</div><p>{receipt ? formatDate(receipt.receiptDate) : 'Kayıt bilgisi yüklenemedi'}</p></div>
+        <div className="toolbar-actions">
+          <Link className="secondary-link" to="/app/receiving">Listeye dön</Link>
+          {receipt?.status === 'DRAFT' && <>
+            <button type="button" className="danger-button" onClick={() => setPendingAction('cancel')}>Taslağı İptal Et</button>
+            <button type="button" className="primary-button compact" onClick={() => setPendingAction('complete')}>Mal Kabulü Tamamla</button>
+          </>}
+        </div>
+      </header>
+      {error && <div className="page-error" role="alert">{error}</div>}
+      {receipt && <>
+        <section className="detail-grid form-card">
+          <Detail label="Üretici" value={producerName ?? 'Üretici kaydı'} />
+          <Detail label="Şube" value={`${selectedBranch.code} · ${selectedBranch.name}`} />
+          <Detail label="Fiş tarihi" value={formatDate(receipt.receiptDate)} />
+          <Detail label="Oluşturma" value={formatDateTime(receipt.createdAt)} />
+          <Detail label="Not" value={receipt.notes || '—'} wide />
+        </section>
+        <section className="table-card detail-section">
+          <div className="section-heading"><div><h2>Ürün satırları</h2><p>{receipt.items.length} satır</p></div></div>
+          <div className="table-scroll"><table className="data-table"><thead><tr><th>Ürün</th><th>Miktar</th><th>Birim maliyet</th><th>Birim ağırlık</th><th>Brüt</th><th>Dara</th><th>Net</th><th>Not</th></tr></thead>
+            <tbody>{receipt.items.map(item => {
+              const product = productMap.get(item.productId)
+              return <tr key={item.id}><td><strong>{product ? `${product.code} · ${product.name}` : 'Ürün kaydı'}</strong></td><td>{formatQuantity(item.quantity, item.unit)}</td><td>{formatUnitCost(item.unitCost)}</td><td>{formatQuantity(item.unitWeightKg, 'KG')}</td><td>{formatQuantity(item.grossWeightKg, 'KG')}</td><td>{formatQuantity(item.tareWeightKg, 'KG')}</td><td>{formatQuantity(item.netWeightKg, 'KG')}</td><td>{item.notes || '—'}</td></tr>
+            })}</tbody></table></div>
+        </section>
+        <CommercialSection receipt={receipt} />
+      </>}
+      {pendingAction === 'complete' && <ConfirmDialog title="Mal kabul tamamlansın mı?" confirmLabel="Tamamla" busy={acting} onClose={() => setPendingAction(null)} onConfirm={() => void executeAction()}>
+        <p>Bu işlem stok lotlarını oluşturur, stoğu artırır, üretici alacağını kaydeder ve aktif ticari kuralları uygular.</p>
+        <p><strong>Tamamlanan mal kabul mevcut P0 sürümünde iptal edilemez.</strong></p>
+      </ConfirmDialog>}
+      {pendingAction === 'cancel' && <ConfirmDialog title="Taslak iptal edilsin mi?" confirmLabel="Taslağı İptal Et" danger busy={acting} onClose={() => setPendingAction(null)} onConfirm={() => void executeAction()}>
+        <p>Bu taslak iptal durumuna alınacak ve artık tamamlanamayacaktır.</p>
+      </ConfirmDialog>}
+    </div>
+  )
+}
+
+function CommercialSection({ receipt }: { receipt: GoodsReceiptResponse }): React.JSX.Element {
+  if (receipt.status === 'DRAFT') return <section className="info-panel"><h2>Ticari hesaplama bekleniyor</h2><p>Alım tutarı, ticari masraflar ve üretici alacağı mal kabul tamamlandığında sunucu tarafından kesinleştirilir.</p></section>
+  return <section className="commercial-card">
+    <div className="summary-grid"><Summary label="Alım tutarı" value={formatMoney(receipt.purchaseSubtotal)} /><Summary label="Ticari düzeltmeler" value={formatMoney(receipt.chargeTotal)} /><Summary label="Üretici alacağı" value={formatMoney(receipt.producerPayableAmount)} prominent /></div>
+    {receipt.charges.length > 0 && <div className="table-scroll"><table className="data-table charge-table"><thead><tr><th>Tanım</th><th>Hesaplama</th><th>Etki</th><th>Oran / Sabit</th><th>Matrah</th><th>Tutar</th><th>Net etki</th></tr></thead>
+      <tbody>{receipt.charges.map(charge => <tr key={charge.id}><td><strong>{charge.chargeName}</strong><small>{charge.chargeCode}</small></td><td>{charge.calculationType === 'PERCENTAGE' ? 'Yüzde' : 'Sabit'}</td><td>{charge.effect === 'ADD' ? 'Ekleme' : 'Kesinti'}</td><td>{charge.calculationType === 'PERCENTAGE' ? `% ${charge.ratePercent}` : formatMoney(charge.fixedAmount)}</td><td>{formatMoney(charge.baseAmount)}</td><td>{formatMoney(charge.amount)}</td><td className={charge.effect === 'DEDUCT' ? 'negative-value' : 'positive-value'}>{formatMoney(charge.signedAmount)}</td></tr>)}</tbody></table></div>}
+    {receipt.charges.length === 0 && <p className="muted commercial-empty">Bu işleme uygulanan ticari masraf bulunmuyor.</p>}
+    {receipt.status === 'COMPLETED' && <p className="readonly-note">Tamamlanmış mal kabulleri mevcut sürümde iptal edilemez.</p>}
+  </section>
+}
+
+function Detail({ label, value, wide }: { label: string, value: string, wide?: boolean }): React.JSX.Element { return <div className={wide ? 'detail-item detail-wide' : 'detail-item'}><span>{label}</span><strong>{value}</strong></div> }
+function Summary({ label, value, prominent }: { label: string, value: string, prominent?: boolean }): React.JSX.Element { return <div className={prominent ? 'summary-item prominent' : 'summary-item'}><span>{label}</span><strong>{value}</strong></div> }
+function detailError(error: unknown): string {
+  if (error instanceof ApiClientError) {
+    if (error.details.status === 403) return 'Bu mal kabul kaydını görüntüleme yetkiniz bulunmuyor.'
+    if (error.details.status === 404) return 'Mal kabul kaydı bulunamadı.'
+    return error.details.message
+  }
+  return 'Mal kabul bilgileri yüklenemedi.'
+}
+function actionError(error: unknown): string {
+  if (error instanceof ApiClientError) {
+    if (error.details.status === 403) return 'Bu işlem için yetkiniz bulunmuyor.'
+    if (error.details.status === 400 || error.details.status === 409) return error.details.message
+    return error.details.message
+  }
+  return 'İşlem tamamlanamadı.'
+}
