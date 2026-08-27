@@ -13,7 +13,7 @@ const navigation: NavigationItem[] = [
   { label: 'Mal Kabul', path: '/app/receiving', roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING'] },
   { label: 'Satış', path: '/app/sales', roles: ['ORG_ADMIN', 'MANAGER', 'SALES'] },
   { label: 'Stok', path: '/app/inventory', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING'] },
-  { label: 'Cari', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'CASHIER'] },
+  { label: 'Cari', path: '/app/current-accounts', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'CASHIER'] },
   { label: 'Tanımlar', roles: ['ORG_ADMIN', 'MANAGER'] },
   { label: 'Kullanıcılar', roles: ['ORG_ADMIN'] }
 ]

@@ -63,4 +63,14 @@ public class FinancialController {
     public List<FinancialMovementResponse> producerMovements(@PathVariable UUID producerId) {
         return queryService.producerMovements(producerId);
     }
+    @GetMapping("/organizations/{organizationId}/customers/balances")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','CASHIER') and @accessControl.organization(#organizationId)")
+    public List<PartyBalanceResponse> customerBalances(@PathVariable UUID organizationId) {
+        return queryService.customerBalances(organizationId);
+    }
+    @GetMapping("/organizations/{organizationId}/producers/balances")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','CASHIER') and @accessControl.organization(#organizationId)")
+    public List<PartyBalanceResponse> producerBalances(@PathVariable UUID organizationId) {
+        return queryService.producerBalances(organizationId);
+    }
 }

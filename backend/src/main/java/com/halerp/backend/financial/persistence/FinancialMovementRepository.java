@@ -15,4 +15,30 @@ public interface FinancialMovementRepository extends JpaRepository<FinancialMove
     @Query("select coalesce(sum(movement.amount), 0) from FinancialMovement movement " +
             "where movement.financialAccount.id = :accountId")
     BigDecimal calculateBalance(@Param("accountId") UUID accountId);
+
+    @Query(value = """
+            select customer.id as "partyId", coalesce(sum(movement.amount), 0.00) as balance
+            from customers customer
+            left join financial_accounts account
+              on account.organization_id = customer.organization_id
+             and account.party_type = 'CUSTOMER' and account.party_id = customer.id
+            left join financial_movements movement on movement.financial_account_id = account.id
+            where customer.organization_id = :organizationId
+            group by customer.id, customer.name
+            order by customer.name, customer.id
+            """, nativeQuery = true)
+    List<PartyBalanceProjection> summarizeCustomerBalances(@Param("organizationId") UUID organizationId);
+
+    @Query(value = """
+            select producer.id as "partyId", coalesce(sum(movement.amount), 0.00) as balance
+            from producers producer
+            left join financial_accounts account
+              on account.organization_id = producer.organization_id
+             and account.party_type = 'PRODUCER' and account.party_id = producer.id
+            left join financial_movements movement on movement.financial_account_id = account.id
+            where producer.organization_id = :organizationId
+            group by producer.id, producer.name
+            order by producer.name, producer.id
+            """, nativeQuery = true)
+    List<PartyBalanceProjection> summarizeProducerBalances(@Param("organizationId") UUID organizationId);
 }

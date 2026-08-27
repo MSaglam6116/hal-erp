@@ -1,0 +1,37 @@
+export type PartyType = 'CUSTOMER' | 'PRODUCER'
+export type PaymentMethod = 'CASH' | 'BANK_TRANSFER' | 'CREDIT_CARD' | 'OTHER'
+export type FinancialMovementType = 'CUSTOMER_SALE' | 'CUSTOMER_COLLECTION' | 'CUSTOMER_SALE_REVERSAL' |
+  'CUSTOMER_COLLECTION_REVERSAL' | 'PRODUCER_PURCHASE' | 'PRODUCER_PAYMENT' |
+  'PRODUCER_PURCHASE_REVERSAL' | 'PRODUCER_PAYMENT_REVERSAL'
+
+export interface PartyBalanceResponse { partyId: string; partyType: PartyType; balance: string | number; currency: 'TRY' }
+export interface FinancialMovementResponse {
+  id: string; movementType: FinancialMovementType; amount: string | number; movementDate: string
+  referenceType: string; referenceId: string; description: string | null
+  reversalOfMovementId: string | null; createdAt: string
+}
+export interface CustomerResponse {
+  id: string; organizationId: string; customerType: 'INDIVIDUAL' | 'COMPANY'; name: string
+  nationalId: string | null; taxNumber: string | null; taxOffice: string | null
+  phone: string | null; email: string | null; city: string | null; district: string | null
+  address: string | null; active: boolean; createdAt: string; updatedAt: string
+}
+export interface ProducerResponse {
+  id: string; organizationId: string; producerType: 'INDIVIDUAL' | 'COMPANY'; name: string
+  nationalId: string | null; taxNumber: string | null; taxOffice: string | null
+  phone: string | null; email: string | null; city: string | null; district: string | null
+  address: string | null; active: boolean; createdAt: string; updatedAt: string
+}
+export interface CreateCollectionRequest {
+  branchId: string; amount: string; collectionDate: string; paymentMethod: PaymentMethod
+  referenceNumber: string | null; notes: string | null
+}
+export interface CreateProducerPaymentRequest {
+  branchId: string; amount: string; paymentDate: string; paymentMethod: PaymentMethod
+  referenceNumber: string | null; notes: string | null
+}
+export interface FinancialTransactionResponse {
+  id: string; organizationId: string; companyId: string; branchId: string; amount: string | number
+  paymentMethod: PaymentMethod; referenceNumber: string | null; notes: string | null
+  status: 'COMPLETED' | 'CANCELLED'; createdAt: string; updatedAt: string
+}

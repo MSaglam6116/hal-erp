@@ -11,6 +11,11 @@ import { SalesListPage } from './features/sales/SalesListPage'
 import { InventoryListPage } from './features/inventory/InventoryListPage'
 import { InventoryProductDetailPage } from './features/inventory/InventoryProductDetailPage'
 import { LotDetailPage } from './features/inventory/LotDetailPage'
+import { CurrentAccountsPage } from './features/currentAccounts/CurrentAccountsPage'
+import { CustomerAccountsPage } from './features/currentAccounts/CustomerAccountsPage'
+import { CustomerAccountDetailPage } from './features/currentAccounts/CustomerAccountDetailPage'
+import { ProducerAccountsPage } from './features/currentAccounts/ProducerAccountsPage'
+import { ProducerAccountDetailPage } from './features/currentAccounts/ProducerAccountDetailPage'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -29,6 +34,11 @@ export default function App(): React.JSX.Element {
         <Route path="inventory" element={<InventoryListPage />} />
         <Route path="inventory/products/:productId" element={<InventoryProductDetailPage />} />
         <Route path="inventory/lots/:lotId" element={<LotDetailPage />} />
+        <Route path="current-accounts" element={<CurrentAccountsPage />} />
+        <Route path="current-accounts/customers" element={<CustomerAccountsPage />} />
+        <Route path="current-accounts/customers/:customerId" element={<CustomerAccountDetailPage />} />
+        <Route path="current-accounts/producers" element={<ProducerAccountsPage />} />
+        <Route path="current-accounts/producers/:producerId" element={<ProducerAccountDetailPage />} />
       </Route>
       <Route path="*" element={<Navigate to={authenticated ? '/app' : '/login'} replace />} />
     </Routes>

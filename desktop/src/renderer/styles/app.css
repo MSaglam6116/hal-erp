@@ -141,6 +141,34 @@ button { cursor: pointer; }
 .lot-balance-card strong { font-size: 22px; }
 .lot-balance-card .prominent { color: #1d583e; background: #f0f7f3; }
 
+.account-choice { display: grid; grid-template-columns: repeat(2, minmax(280px, 1fr)); gap: 16px; }
+.account-choice a { display: grid; gap: 8px; padding: 22px; border: 1px solid #d9e2dd; border-radius: 12px; color: #253b30; background: white; text-decoration: none; }
+.account-choice a:hover { border-color: #7ca58f; box-shadow: 0 4px 14px rgba(29,52,41,.06); }
+.account-choice strong { font-size: 18px; }
+.account-choice span { color: #6a7770; font-size: 13px; }
+.account-tabs { display: flex; gap: 4px; border-bottom: 1px solid #dce3df; }
+.account-tabs a { padding: 10px 14px; border-bottom: 3px solid transparent; color: #657169; font-weight: 700; text-decoration: none; }
+.account-tabs a.active { border-color: #286047; color: #20533c; }
+.balance-card { display: grid; gap: 7px; padding: 24px; border: 1px solid #d9e2dd; border-left-width: 5px; border-radius: 12px; background: white; }
+.balance-card span { color: #748078; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+.balance-card strong { font-size: 30px; }
+.balance-card p { margin: 0; font-weight: 700; }
+.balance-open { border-left-color: #397c5d; }
+.balance-credit { border-left-color: #b26c3e; }
+.balance-closed { border-left-color: #929d97; }
+.organization-notice { padding: 12px 15px; border-radius: 8px; color: #4f665a; background: #edf5f1; font-size: 12px; }
+.movement-badge { display: inline-flex; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 750; }
+.movement-positive { color: #276047; background: #e2f2e9; }
+.movement-negative { color: #86503a; background: #f6e9e2; }
+.reference-summary { color: #68756e; font-size: 12px; }
+.table-action { padding: 5px 7px; border: 0; background: transparent; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.success-message { padding: 13px 16px; border: 1px solid #a9d0bb; border-radius: 9px; color: #255f43; background: #e9f7ef; }
+.transaction-dialog { width: min(620px, 100%); padding: 24px; border-radius: 13px; background: white; box-shadow: 0 24px 70px rgba(0,0,0,.22); }
+.transaction-dialog h2 { margin: 0 0 7px; font-size: 24px; }
+.branch-posting { margin: 0; color: #5d6a63; font-size: 13px; }
+.transaction-form { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 20px; }
+.overpayment-warning { margin-top: 15px; padding: 11px 13px; border-radius: 8px; color: #80502f; background: #fff2df; font-size: 12px; }
+
 .detail-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; padding: 20px; }
 .detail-item { display: grid; gap: 6px; }
 .detail-item span, .summary-item span { color: #77827c; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
