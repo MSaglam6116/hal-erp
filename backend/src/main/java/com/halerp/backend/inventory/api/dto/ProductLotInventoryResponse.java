@@ -1,0 +1,14 @@
+package com.halerp.backend.inventory.api.dto;
+
+import com.halerp.backend.shared.domain.UnitOfMeasure;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+
+public record ProductLotInventoryResponse(
+        UUID lotId, String lotNumber, UUID productId, UUID branchId,
+        UUID goodsReceiptId, UUID goodsReceiptItemId, UnitOfMeasure unit,
+        Instant receivedAt, boolean active, BigDecimal totalReceived,
+        BigDecimal totalOutgoing, BigDecimal remainingQuantity
+) {}

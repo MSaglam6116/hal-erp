@@ -2,6 +2,7 @@ package com.halerp.backend.inventory.persistence;
 
 import com.halerp.backend.inventory.domain.InventoryMovement;
 import com.halerp.backend.inventory.domain.InventoryMovementType;
+import com.halerp.backend.shared.domain.UnitOfMeasure;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Query;
@@ -31,6 +32,30 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
             where movement.lot.id = :lotId
             """)
     LotInventoryProjection summarizeByLot(@Param("lotId") UUID lotId);
+
+    @Query("""
+            select movement.lot.id as lotId, movement.lot.lotNumber as lotNumber,
+                   movement.product.id as productId, movement.branch.id as branchId,
+                   movement.lot.goodsReceipt.id as goodsReceiptId,
+                   movement.lot.goodsReceiptItem.id as goodsReceiptItemId,
+                   movement.unit as unit, movement.lot.receivedAt as receivedAt,
+                   movement.lot.active as active,
+                   sum(case when movement.quantity > 0 then movement.quantity else 0 end) as totalReceived,
+                   sum(case when movement.quantity < 0 then -movement.quantity else 0 end) as totalOutgoing,
+                   sum(movement.quantity) as remainingQuantity
+            from InventoryMovement movement
+            where movement.branch.id = :branchId and movement.product.id = :productId
+              and (:unit is null or movement.unit = :unit)
+            group by movement.lot.id, movement.lot.lotNumber, movement.product.id,
+                     movement.branch.id, movement.lot.goodsReceipt.id,
+                     movement.lot.goodsReceiptItem.id, movement.unit,
+                     movement.lot.receivedAt, movement.lot.active
+            having sum(movement.quantity) > 0
+            order by movement.lot.receivedAt asc, movement.lot.id asc
+            """)
+    List<ProductLotInventoryProjection> summarizePositiveLots(
+            @Param("branchId") UUID branchId, @Param("productId") UUID productId,
+            @Param("unit") UnitOfMeasure unit);
 
     @Query("""
             select movement.lot.id as lotId, sum(movement.quantity) as remainingQuantity

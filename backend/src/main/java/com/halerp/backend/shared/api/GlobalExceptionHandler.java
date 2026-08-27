@@ -10,6 +10,7 @@ import com.halerp.backend.organization.application.DuplicateBranchCodeException;
 import com.halerp.backend.organization.application.DuplicateOrganizationCodeException;
 import com.halerp.backend.organization.application.OrganizationNotFoundException;
 import com.halerp.backend.inventory.application.LotNotFoundException;
+import com.halerp.backend.inventory.application.InventoryTenantBoundaryException;
 import com.halerp.backend.producer.application.ProducerNotFoundException;
 import com.halerp.backend.product.application.DuplicateProductCodeException;
 import com.halerp.backend.product.application.ProductNotFoundException;
@@ -135,6 +136,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleTenantBoundary(TenantBoundaryViolationException exception,
                                                                   HttpServletRequest request) {
         return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(InventoryTenantBoundaryException.class)
+    public ResponseEntity<ApiErrorResponse> handleInventoryTenantBoundary(
+            InventoryTenantBoundaryException exception, HttpServletRequest request) {
+        return response(HttpStatus.FORBIDDEN, exception.getMessage(), request, Map.of());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

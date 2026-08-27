@@ -120,6 +120,27 @@ button { cursor: pointer; }
 .allocation-list > div { display: flex; justify-content: space-between; gap: 24px; font-size: 12px; }
 .receivable-note { padding: 15px 18px; border: 1px solid #bcd7c9; border-radius: 10px; color: #315b47; background: #eaf5ef; }
 
+.inventory-summary { display: grid; grid-template-columns: 150px 150px 1fr; overflow: hidden; border: 1px solid #dce4df; border-radius: 12px; background: white; }
+.inventory-summary > div { display: grid; gap: 5px; padding: 18px 20px; border-right: 1px solid #e3e8e5; }
+.inventory-summary span, .lot-balance-card span { color: #77827c; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+.inventory-summary strong { font-size: 22px; color: #23583f; }
+.inventory-summary p { align-self: center; margin: 0; padding: 18px 22px; color: #617068; font-size: 13px; }
+.inventory-toolbar { display: flex; justify-content: flex-end; }
+.search-field { display: grid; gap: 6px; width: min(360px, 100%); color: #657169; font-size: 11px; font-weight: 700; }
+.search-field input { height: 40px; padding: 0 12px; border: 1px solid #ccd5d0; border-radius: 8px; outline: none; }
+.search-field input:focus { border-color: #36735a; box-shadow: 0 0 0 3px rgba(54,115,90,.11); }
+.stock-level-badge { display: inline-flex; padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 750; }
+.stock-available { color: #226044; background: #dff2e8; }
+.stock-empty { color: #6b6254; background: #eeeae3; }
+.quantity-value { color: #174f36 !important; font-weight: 800; }
+.fifo-position { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #326149; background: #e3f0e9; font-size: 11px; font-weight: 800; }
+.lot-detail-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; padding: 20px; }
+.lot-balance-card { display: grid; grid-template-columns: repeat(3, 1fr); overflow: hidden; border: 1px solid #dce4df; border-radius: 12px; background: white; }
+.lot-balance-card > div { display: grid; gap: 8px; padding: 22px; border-right: 1px solid #e3e8e5; }
+.lot-balance-card > div:last-child { border: 0; }
+.lot-balance-card strong { font-size: 22px; }
+.lot-balance-card .prominent { color: #1d583e; background: #f0f7f3; }
+
 .detail-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; padding: 20px; }
 .detail-item { display: grid; gap: 6px; }
 .detail-item span, .summary-item span { color: #77827c; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }

@@ -8,6 +8,9 @@ import { ReceivingListPage } from './features/receiving/ReceivingListPage'
 import { NewSalePage } from './features/sales/NewSalePage'
 import { SaleDetailPage } from './features/sales/SaleDetailPage'
 import { SalesListPage } from './features/sales/SalesListPage'
+import { InventoryListPage } from './features/inventory/InventoryListPage'
+import { InventoryProductDetailPage } from './features/inventory/InventoryProductDetailPage'
+import { LotDetailPage } from './features/inventory/LotDetailPage'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -23,6 +26,9 @@ export default function App(): React.JSX.Element {
         <Route path="sales" element={<SalesListPage />} />
         <Route path="sales/new" element={<NewSalePage />} />
         <Route path="sales/:saleId" element={<SaleDetailPage />} />
+        <Route path="inventory" element={<InventoryListPage />} />
+        <Route path="inventory/products/:productId" element={<InventoryProductDetailPage />} />
+        <Route path="inventory/lots/:lotId" element={<LotDetailPage />} />
       </Route>
       <Route path="*" element={<Navigate to={authenticated ? '/app' : '/login'} replace />} />
     </Routes>

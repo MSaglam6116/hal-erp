@@ -12,7 +12,7 @@ const navigation: NavigationItem[] = [
   { label: 'Dashboard', path: '/app' },
   { label: 'Mal Kabul', path: '/app/receiving', roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING'] },
   { label: 'Satış', path: '/app/sales', roles: ['ORG_ADMIN', 'MANAGER', 'SALES'] },
-  { label: 'Stok', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING'] },
+  { label: 'Stok', path: '/app/inventory', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING'] },
   { label: 'Cari', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'CASHIER'] },
   { label: 'Tanımlar', roles: ['ORG_ADMIN', 'MANAGER'] },
   { label: 'Kullanıcılar', roles: ['ORG_ADMIN'] }
@@ -55,6 +55,7 @@ export function AppShell(): React.JSX.Element {
                   selectBranch(event.target.value)
                   if (location.pathname.startsWith('/app/receiving')) navigate('/app/receiving')
                   if (location.pathname.startsWith('/app/sales')) navigate('/app/sales')
+                  if (location.pathname.startsWith('/app/inventory')) navigate('/app/inventory')
                 }}>
                   {currentUser.accessibleBranches.map(branch => (
                     <option value={branch.id} key={branch.id}>{branch.code} · {branch.name}</option>
