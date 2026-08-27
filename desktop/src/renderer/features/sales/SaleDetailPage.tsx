@@ -1,0 +1,119 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ApiClientError } from '../../api/client'
+import { useAuth } from '../../auth/AuthContext'
+import { ConfirmDialog } from '../../shared/ConfirmDialog'
+import { formatDate, formatDateTime, formatMoney, formatQuantity, formatUnitPrice } from '../../shared/format'
+import { salesApi } from './api'
+import { SaleStatusBadge } from './components/SaleStatusBadge'
+import type { CustomerResponse, ProductResponse, SaleResponse } from './types'
+
+type PendingAction = 'complete' | 'cancel' | null
+
+export function SaleDetailPage(): React.JSX.Element {
+  const { saleId } = useParams()
+  const { currentUser, selectedBranch } = useAuth()
+  const navigate = useNavigate()
+  const [sale, setSale] = useState<SaleResponse | null>(null)
+  const [customers, setCustomers] = useState<CustomerResponse[]>([])
+  const [products, setProducts] = useState<ProductResponse[]>([])
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [pendingAction, setPendingAction] = useState<PendingAction>(null)
+
+  const load = useCallback(async () => {
+    if (!saleId || !currentUser || !selectedBranch) return
+    setLoading(true); setError(null)
+    try {
+      const [saleResponse, customerRows, productRows] = await Promise.all([
+        salesApi.getSale(saleId), salesApi.listCustomers(currentUser.organizationId), salesApi.listProducts(currentUser.organizationId)
+      ])
+      if (saleResponse.branchId !== selectedBranch.id) { navigate('/app/sales', { replace: true }); return }
+      setSale(saleResponse); setCustomers(customerRows); setProducts(productRows)
+    } catch (caught) { setError(errorMessage(caught, 'Satış yüklenemedi.')) }
+    finally { setLoading(false) }
+  }, [saleId, currentUser, selectedBranch, navigate])
+
+  useEffect(() => { void load() }, [load])
+  const customerNames = useMemo(() => new Map(customers.map(row => [row.id, row.name])), [customers])
+  const productNames = useMemo(() => new Map(products.map(row => [row.id, `${row.code} · ${row.name}`])), [products])
+
+  async function runAction(): Promise<void> {
+    if (!saleId || !pendingAction) return
+    setBusy(true); setError(null)
+    try {
+      if (pendingAction === 'complete') await salesApi.completeSale(saleId)
+      else await salesApi.cancelSale(saleId)
+      setPendingAction(null)
+      await load()
+    } catch (caught) { setError(errorMessage(caught, 'İşlem tamamlanamadı.')) }
+    finally { setBusy(false) }
+  }
+
+  if (!selectedBranch) return <div className="feature-page"><div className="empty-state table-card"><strong>Satış için erişilebilir şube bulunmuyor.</strong></div></div>
+  if (loading && !sale) return <div className="feature-page"><div className="loading-state page-loading">Satış yükleniyor…</div></div>
+  if (!sale) return <div className="feature-page"><header className="page-header"><div><h1>Satış</h1></div><Link className="secondary-link" to="/app/sales">Listeye Dön</Link></header>{error && <div className="page-error">{error}</div>}</div>
+
+  return (
+    <div className="feature-page">
+      <header className="page-header">
+        <div><p className="eyebrow">Satış Detayı</p><div className="title-with-status"><h1>{sale.saleNumber}</h1><SaleStatusBadge status={sale.status} /></div></div>
+        <div className="toolbar-actions"><Link className="secondary-link" to="/app/sales">Listeye Dön</Link>
+          {sale.status === 'DRAFT' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Taslağı İptal Et</button>}
+          {sale.status === 'COMPLETED' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Satışı İptal Et</button>}
+          {sale.status === 'DRAFT' && <button className="primary-button compact" type="button" onClick={() => setPendingAction('complete')}>Satışı Tamamla</button>}
+        </div>
+      </header>
+      {error && <div className="page-error" role="alert">{error}</div>}
+      <section className="form-card detail-grid">
+        <div className="detail-item"><span>Satış No</span><strong>{sale.saleNumber}</strong></div>
+        <div className="detail-item"><span>Satış Tarihi</span><strong>{formatDate(sale.saleDate)}</strong></div>
+        <div className="detail-item"><span>Müşteri</span><strong>{customerNames.get(sale.customerId) ?? 'Bilinmeyen müşteri'}</strong></div>
+        <div className="detail-item"><span>Şube</span><strong>{selectedBranch.code} · {selectedBranch.name}</strong></div>
+        <div className="detail-item"><span>Oluşturma</span><strong>{formatDateTime(sale.createdAt)}</strong></div>
+        <div className="detail-item"><span>Son Güncelleme</span><strong>{formatDateTime(sale.updatedAt)}</strong></div>
+        <div className="detail-item detail-wide"><span>Notlar</span><strong>{sale.notes || '—'}</strong></div>
+      </section>
+      <section className="table-card detail-section"><div className="section-heading"><div><h2>Satış kalemleri</h2><p>Kalem toplamları backend tarafından hesaplanmıştır.</p></div></div>
+        <div className="table-scroll"><table className="data-table"><thead><tr><th>Ürün</th><th>Miktar</th><th>Birim Fiyat</th><th>Satır Toplamı</th><th>Not</th></tr></thead>
+          <tbody>{sale.items.map(item => <ItemWithAllocations key={item.id} item={item} productName={productNames.get(item.productId) ?? 'Bilinmeyen ürün'} completed={sale.status !== 'DRAFT'} />)}</tbody></table></div>
+      </section>
+      {sale.status === 'DRAFT' ? <div className="info-panel"><h2>Taslak satış</h2><p>FIFO dağılımı, ticari düzeltmeler ve müşteri cari hareketi satış tamamlandığında sunucu tarafından oluşturulur.</p></div>
+        : <CommercialSummary sale={sale} />}
+      {sale.status === 'COMPLETED' && <div className="receivable-note">Bu satış müşteri carisine <strong>{formatMoney(sale.totalAmount)}</strong> borç olarak işlendi.</div>}
+      {sale.status === 'CANCELLED' && <div className="readonly-note">Bu satış iptal edilmiştir. Kayıt ve ticari snapshot’lar korunur; tamamlanmış satışlarda stok ve müşteri cari hareketleri ters kayıtlarla düzeltilir.</div>}
+      {pendingAction === 'complete' && <ConfirmDialog title="Satış tamamlansın mı?" confirmLabel="Satışı Tamamla" busyLabel="Tamamlanıyor…" busy={busy} onClose={() => setPendingAction(null)} onConfirm={() => void runAction()}>
+        <p>Mevcut stok tüketilecek, FIFO lotları otomatik dağıtılacak, müşteri alacağı oluşturulacak ve satış tarihindeki aktif ticari kurallar uygulanacaktır.</p><p>Kesin stok ve tutarlar backend tarafından belirlenecektir.</p>
+      </ConfirmDialog>}
+      {pendingAction === 'cancel' && <ConfirmDialog title={sale.status === 'DRAFT' ? 'Taslak iptal edilsin mi?' : 'Satış iptal edilsin mi?'} confirmLabel={sale.status === 'DRAFT' ? 'Taslağı İptal Et' : 'Satışı İptal Et'} busyLabel="İptal ediliyor…" danger busy={busy} onClose={() => setPendingAction(null)} onConfirm={() => void runAction()}>
+        {sale.status === 'DRAFT' ? <p>Taslak satış iptal durumuna alınacaktır.</p> : <><p>Satış silinmez; orijinal kayıt ve ticari snapshot’lar korunur.</p><p>Stok <strong>SALE_RETURN</strong> hareketleriyle geri alınır ve müşteri finansal bakiyesi ters kayıtla düzeltilir.</p></>}
+      </ConfirmDialog>}
+    </div>
+  )
+}
+
+function ItemWithAllocations({ item, productName, completed }: { item: SaleResponse['items'][number], productName: string, completed: boolean }): React.JSX.Element {
+  return <><tr><td><strong>{productName}</strong></td><td>{formatQuantity(item.quantity, item.unit)}</td><td>{formatUnitPrice(item.unitPrice)}</td><td>{formatMoney(item.lineTotal)}</td><td>{item.notes || '—'}</td></tr>
+    {completed && item.allocations.length > 0 && <tr className="allocation-row"><td colSpan={5}><div className="allocation-panel"><strong>Sistem tarafından oluşturulan FIFO dağılımı</strong>
+      <div className="allocation-list">{item.allocations.map(allocation => <div key={allocation.id}><span>{allocation.lotNumber}</span><strong>{formatQuantity(allocation.quantity, item.unit)}</strong></div>)}</div></div></td></tr>}</>
+}
+
+function CommercialSummary({ sale }: { sale: SaleResponse }): React.JSX.Element {
+  return <section className="commercial-card"><div className="summary-grid"><div className="summary-item"><span>Ara toplam</span><strong>{formatMoney(sale.subtotal)}</strong></div>
+    <div className="summary-item"><span>Ticari düzeltmeler</span><strong>{formatMoney(sale.chargeTotal)}</strong></div><div className="summary-item prominent"><span>Genel toplam</span><strong>{formatMoney(sale.totalAmount)}</strong></div></div>
+    {sale.charges.length === 0 ? <p className="commercial-empty muted">Bu satışa uygulanan ticari düzeltme bulunmuyor.</p> : <div className="table-scroll"><table className="data-table charge-table"><thead><tr><th>Tanım</th><th>Hesaplama</th><th>Etki</th><th>Oran / Sabit</th><th>Matrah</th><th>Tutar</th><th>İmzalı Tutar</th></tr></thead><tbody>
+      {sale.charges.map(charge => <tr key={charge.id}><td><strong>{charge.chargeName}</strong><small>{charge.chargeCode}</small></td><td>{charge.calculationType === 'PERCENTAGE' ? 'Yüzde' : 'Sabit'}</td><td>{charge.effect === 'ADD' ? 'Ekleme' : 'Kesinti'}</td>
+        <td>{charge.calculationType === 'PERCENTAGE' ? `%${charge.ratePercent}` : formatMoney(charge.fixedAmount)}</td><td>{formatMoney(charge.baseAmount)}</td><td>{formatMoney(charge.amount)}</td>
+        <td className={charge.effect === 'ADD' ? 'positive-value' : 'negative-value'}>{formatMoney(charge.signedAmount)}</td></tr>)}</tbody></table></div>}
+  </section>
+}
+
+function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiClientError) {
+    if (error.details.status === 403) return 'Bu işlem için yetkiniz bulunmuyor.'
+    if (error.details.status === 404) return 'Satış kaydı bulunamadı.'
+    return error.details.message
+  }
+  return fallback
+}

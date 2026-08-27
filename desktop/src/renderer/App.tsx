@@ -5,6 +5,9 @@ import { LoginPage } from './routes/LoginPage'
 import { GoodsReceiptDetailPage } from './features/receiving/GoodsReceiptDetailPage'
 import { NewGoodsReceiptPage } from './features/receiving/NewGoodsReceiptPage'
 import { ReceivingListPage } from './features/receiving/ReceivingListPage'
+import { NewSalePage } from './features/sales/NewSalePage'
+import { SaleDetailPage } from './features/sales/SaleDetailPage'
+import { SalesListPage } from './features/sales/SalesListPage'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -17,6 +20,9 @@ export default function App(): React.JSX.Element {
         <Route path="receiving" element={<ReceivingListPage />} />
         <Route path="receiving/new" element={<NewGoodsReceiptPage />} />
         <Route path="receiving/:receiptId" element={<GoodsReceiptDetailPage />} />
+        <Route path="sales" element={<SalesListPage />} />
+        <Route path="sales/new" element={<NewSalePage />} />
+        <Route path="sales/:saleId" element={<SaleDetailPage />} />
       </Route>
       <Route path="*" element={<Navigate to={authenticated ? '/app' : '/login'} replace />} />
     </Routes>
