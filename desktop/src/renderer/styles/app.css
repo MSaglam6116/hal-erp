@@ -1,0 +1,59 @@
+:root {
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  color: #17221d;
+  background: #f2f5f3;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 900px; min-height: 100vh; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+.eyebrow { margin: 0 0 8px; color: #36735a; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.muted { color: #6d7872; line-height: 1.55; }
+
+.login-page { display: grid; grid-template-columns: minmax(380px, 1.05fr) minmax(480px, .95fr); min-height: 100vh; }
+.login-brand { display: flex; flex-direction: column; justify-content: center; padding: 9vw; color: #edf7f1; background: linear-gradient(145deg, #163d2e, #235d45 62%, #2e7255); }
+.brand-mark { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 48px; border: 1px solid rgba(255,255,255,.4); border-radius: 18px; font-size: 20px; font-weight: 800; letter-spacing: .08em; }
+.login-brand .eyebrow { color: #a6d3bd; }
+.login-brand h1 { max-width: 650px; margin: 0; font-size: clamp(38px, 4vw, 62px); line-height: 1.05; letter-spacing: -.035em; }
+.brand-copy { max-width: 590px; margin: 28px 0 0; color: #c8ded3; font-size: 17px; line-height: 1.7; }
+.login-panel { display: grid; place-items: center; padding: 56px; background: #f7f9f8; }
+.login-card { width: min(420px, 100%); display: grid; gap: 22px; }
+.login-card h2 { margin: 0; font-size: 34px; letter-spacing: -.025em; }
+.login-card label { display: grid; gap: 8px; color: #3d4842; font-size: 13px; font-weight: 650; }
+.login-card input, .branch-select select { width: 100%; border: 1px solid #ccd4d0; border-radius: 9px; background: white; color: #17221d; outline: none; }
+.login-card input { height: 48px; padding: 0 14px; }
+.login-card input:focus, .branch-select select:focus { border-color: #36735a; box-shadow: 0 0 0 3px rgba(54,115,90,.12); }
+.form-error { padding: 12px 14px; border: 1px solid #e3b8b3; border-radius: 8px; color: #8c3028; background: #fff1ef; font-size: 13px; }
+.primary-button, .secondary-button { border-radius: 9px; font-weight: 700; }
+.primary-button { height: 48px; border: 0; color: white; background: #286047; }
+.primary-button:hover:not(:disabled) { background: #1f503b; }
+.primary-button:disabled { cursor: wait; opacity: .65; }
+
+.app-layout { display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
+.sidebar { display: flex; flex-direction: column; padding: 28px 18px 20px; color: #dceae3; background: #173d2e; }
+.sidebar-brand { margin: 0 10px 34px; font-size: 18px; font-weight: 500; letter-spacing: .04em; }
+.sidebar-brand span { font-weight: 850; }
+.sidebar nav { display: grid; gap: 5px; }
+.nav-item { padding: 11px 13px; border: 0; border-radius: 8px; color: #c8d9d0; background: transparent; text-align: left; }
+.nav-item:hover, .nav-item.active { color: white; background: rgba(255,255,255,.1); }
+.sidebar-note { margin: auto 10px 0; color: #83a995; font-size: 12px; }
+.workspace { min-width: 0; }
+.topbar { display: flex; align-items: center; justify-content: space-between; min-height: 82px; padding: 14px 28px; border-bottom: 1px solid #dfe5e2; background: white; }
+.topbar-actions { display: flex; align-items: center; gap: 18px; }
+.branch-select { display: grid; gap: 4px; color: #69746e; font-size: 11px; }
+.branch-select select { min-width: 190px; height: 38px; padding: 0 10px; }
+.user-summary { display: grid; gap: 3px; min-width: 150px; }
+.user-summary span { color: #758079; font-size: 11px; }
+.secondary-button { height: 38px; padding: 0 15px; border: 1px solid #ccd4d0; color: #34433b; background: white; }
+.secondary-button:hover { background: #f2f5f3; }
+.content-area { padding: 54px; }
+.content-area h1 { margin: 0 0 12px; font-size: 34px; letter-spacing: -.025em; }
+.content-area > p:last-child { max-width: 620px; color: #6d7872; line-height: 1.65; }
+
+@media (max-width: 1000px) {
+  .login-page { grid-template-columns: 1fr; }
+  .login-brand { display: none; }
+}

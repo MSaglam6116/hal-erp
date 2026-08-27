@@ -1,0 +1,78 @@
+import type { ApiError, CurrentUser, LoginRequest, LoginResponse } from '../auth/types'
+
+const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim() || 'http://localhost:8080'
+const apiBaseUrl = configuredBaseUrl.replace(/\/$/, '')
+
+let accessToken: string | null = null
+let unauthorizedHandler: (() => void) | null = null
+
+export class ApiClientError extends Error {
+  constructor(public readonly details: ApiError) {
+    super(details.message)
+    this.name = 'ApiClientError'
+  }
+}
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token
+}
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers)
+  headers.set('Accept', 'application/json')
+  if (init.body) headers.set('Content-Type', 'application/json')
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
+
+  let response: Response
+  try {
+    response = await fetch(`${apiBaseUrl}${path}`, { ...init, headers })
+  } catch {
+    throw new ApiClientError({
+      status: 0,
+      error: 'Network Error',
+      message: 'Sunucuya ulaşılamıyor. Bağlantınızı ve sunucu durumunu kontrol edin.'
+    })
+  }
+
+  if (!response.ok) {
+    const fallback: ApiError = {
+      status: response.status,
+      error: response.statusText || 'Request Error',
+      message: messageForStatus(response.status)
+    }
+    let details = fallback
+    try {
+      details = { ...fallback, ...(await response.json() as Partial<ApiError>) }
+    } catch {
+      // Keep the safe status-based fallback when the response is not JSON.
+    }
+    if (response.status === 401 && accessToken) unauthorizedHandler?.()
+    throw new ApiClientError(details)
+  }
+
+  if (response.status === 204) return undefined as T
+  return response.json() as Promise<T>
+}
+
+function messageForStatus(status: number): string {
+  switch (status) {
+    case 400: return 'Gönderilen bilgiler geçersiz.'
+    case 401: return 'Oturum doğrulanamadı.'
+    case 403: return 'Bu işlem için yetkiniz bulunmuyor.'
+    case 404: return 'İstenen kayıt bulunamadı.'
+    case 409: return 'İşlem mevcut durumla çakışıyor.'
+    default: return 'İşlem tamamlanamadı.'
+  }
+}
+
+export const authApi = {
+  login: (payload: LoginRequest) => request<LoginResponse>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  }),
+  me: () => request<CurrentUser>('/api/auth/me')
+}
