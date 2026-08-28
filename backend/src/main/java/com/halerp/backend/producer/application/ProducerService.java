@@ -7,20 +7,28 @@ import com.halerp.backend.producer.api.dto.CreateProducerRequest;
 import com.halerp.backend.producer.api.dto.ProducerResponse;
 import com.halerp.backend.producer.domain.Producer;
 import com.halerp.backend.producer.persistence.ProducerRepository;
+import com.halerp.backend.producer.api.dto.UpdateProducerRequest;
+import com.halerp.backend.audit.application.AuditService;
+import com.halerp.backend.audit.domain.*;
+import com.halerp.backend.shared.security.CurrentUser;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 public class ProducerService {
     private final ProducerRepository producerRepository;
     private final OrganizationRepository organizationRepository;
+    private final CurrentUser currentUser;
+    private final AuditService auditService;
 
-    public ProducerService(ProducerRepository producerRepository, OrganizationRepository organizationRepository) {
+    public ProducerService(ProducerRepository producerRepository, OrganizationRepository organizationRepository,
+                           CurrentUser currentUser, AuditService auditService) {
         this.producerRepository = producerRepository;
         this.organizationRepository = organizationRepository;
+        this.currentUser = currentUser; this.auditService = auditService;
     }
 
     @Transactional
@@ -50,6 +58,24 @@ public class ProducerService {
         producer.setActive(active);
         return toResponse(producerRepository.saveAndFlush(producer));
     }
+    @Transactional
+    public ProducerResponse update(UUID id, UpdateProducerRequest request) {
+        Producer producer = producerRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ProducerNotFoundException(id));
+        requireCurrentOrganization(producer.getOrganization().getId());
+        String name=request.name().trim(), taxOffice=trimToNull(request.taxOffice()), phone=trimToNull(request.phone()),
+                email=normalizeEmail(request.email()), city=trimToNull(request.city()), district=trimToNull(request.district()),
+                address=trimToNull(request.address());
+        List<String> changed=new ArrayList<>();
+        changed(changed,"name",producer.getName(),name); changed(changed,"taxOffice",producer.getTaxOffice(),taxOffice);
+        changed(changed,"phone",producer.getPhone(),phone); changed(changed,"email",producer.getEmail(),email);
+        changed(changed,"city",producer.getCity(),city); changed(changed,"district",producer.getDistrict(),district);
+        changed(changed,"address",producer.getAddress(),address);
+        if(changed.isEmpty()) return toResponse(producer);
+        producer.updateDetails(name,taxOffice,phone,email,city,district,address); producerRepository.saveAndFlush(producer);
+        auditService.record(producer.getOrganization().getId(),null,AuditEntityType.PRODUCER,producer.getId(),AuditAction.UPDATE,Map.of("changedFields",changed));
+        return toResponse(producer);
+    }
 
     private Producer getProducer(UUID id) {
         return producerRepository.findById(id).orElseThrow(() -> new ProducerNotFoundException(id));
@@ -62,6 +88,9 @@ public class ProducerService {
     private static String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
+    private static String normalizeEmail(String value){String email=trimToNull(value);return email==null?null:email.toLowerCase(Locale.ROOT);}
+    private void requireCurrentOrganization(UUID organizationId){if(!currentUser.organizationId().equals(organizationId))throw new AccessDeniedException("Access denied");}
+    private static void changed(List<String> fields,String field,Object before,Object after){if(!Objects.equals(before,after))fields.add(field);}
 
     private static ProducerResponse toResponse(Producer producer) {
         return new ProducerResponse(producer.getId(), producer.getOrganization().getId(),

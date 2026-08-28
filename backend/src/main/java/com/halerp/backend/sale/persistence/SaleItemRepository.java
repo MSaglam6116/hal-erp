@@ -11,6 +11,7 @@ import java.util.*;
 public interface SaleItemRepository extends JpaRepository<SaleItem, UUID> {
     List<SaleItem> findAllBySaleIdOrderById(UUID saleId);
     List<SaleItem> findAllBySaleIdIn(Collection<UUID> saleIds);
+    boolean existsByProductId(UUID productId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = false)
     @Query("delete from SaleItem item where item.sale.id = :saleId")

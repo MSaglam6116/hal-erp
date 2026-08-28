@@ -83,6 +83,11 @@ public class Producer {
     void onUpdate() { updatedAt = Instant.now(); }
 
     public void setActive(boolean active) { this.active = active; }
+    public void updateDetails(String name, String taxOffice, String phone, String email,
+                              String city, String district, String address) {
+        this.name = name; this.taxOffice = taxOffice; this.phone = phone; this.email = email;
+        this.city = city; this.district = district; this.address = address;
+    }
     public UUID getId() { return id; }
     public Organization getOrganization() { return organization; }
     public ProducerType getProducerType() { return producerType; }

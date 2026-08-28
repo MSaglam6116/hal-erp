@@ -8,6 +8,7 @@ export interface CustomerResponse {
   address: string | null; active: boolean; createdAt: string; updatedAt: string
 }
 export interface CreateCustomerRequest extends Omit<CustomerResponse, 'id' | 'organizationId' | 'active' | 'createdAt' | 'updatedAt'> {}
+export type UpdateCustomerRequest = Pick<CustomerResponse, 'name' | 'taxOffice' | 'phone' | 'email' | 'city' | 'district' | 'address'>
 
 export interface ProducerResponse {
   id: string; organizationId: string; producerType: PartyType; name: string
@@ -16,9 +17,11 @@ export interface ProducerResponse {
   address: string | null; active: boolean; createdAt: string; updatedAt: string
 }
 export interface CreateProducerRequest extends Omit<ProducerResponse, 'id' | 'organizationId' | 'active' | 'createdAt' | 'updatedAt'> {}
+export type UpdateProducerRequest = Pick<ProducerResponse, 'name' | 'taxOffice' | 'phone' | 'email' | 'city' | 'district' | 'address'>
 
 export interface ProductResponse { id: string; organizationId: string; code: string; name: string; category: string | null; defaultUnit: UnitOfMeasure; active: boolean; createdAt: string; updatedAt: string }
 export interface CreateProductRequest { code: string; name: string; category: string | null; defaultUnit: UnitOfMeasure }
+export type UpdateProductRequest = Pick<ProductResponse, 'name' | 'category' | 'defaultUnit'>
 
 export type ChargeType = 'COMMISSION' | 'MARKET_FEE' | 'SERVICE_FEE' | 'OTHER'
 export type CalculationType = 'PERCENTAGE' | 'FIXED'

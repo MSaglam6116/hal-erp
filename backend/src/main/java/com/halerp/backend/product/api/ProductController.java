@@ -3,6 +3,7 @@ package com.halerp.backend.product.api;
 import com.halerp.backend.organization.api.dto.UpdateActiveRequest;
 import com.halerp.backend.product.api.dto.CreateProductRequest;
 import com.halerp.backend.product.api.dto.ProductResponse;
+import com.halerp.backend.product.api.dto.UpdateProductRequest;
 import com.halerp.backend.product.application.ProductService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -39,4 +40,7 @@ public class ProductController {
     public ProductResponse updateActive(@PathVariable UUID id, @Valid @RequestBody UpdateActiveRequest request) {
         return productService.updateActive(id, request.active());
     }
+    @PutMapping("/products/{id}")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.product(#id)")
+    public ProductResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateProductRequest request) { return productService.update(id, request); }
 }

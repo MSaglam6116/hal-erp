@@ -3,6 +3,7 @@ package com.halerp.backend.producer.api;
 import com.halerp.backend.organization.api.dto.UpdateActiveRequest;
 import com.halerp.backend.producer.api.dto.CreateProducerRequest;
 import com.halerp.backend.producer.api.dto.ProducerResponse;
+import com.halerp.backend.producer.api.dto.UpdateProducerRequest;
 import com.halerp.backend.producer.application.ProducerService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -42,4 +43,7 @@ public class ProducerController {
     public ProducerResponse updateActive(@PathVariable UUID id, @Valid @RequestBody UpdateActiveRequest request) {
         return producerService.updateActive(id, request.active());
     }
+    @PutMapping("/producers/{id}")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.producer(#id)")
+    public ProducerResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateProducerRequest request) { return producerService.update(id, request); }
 }

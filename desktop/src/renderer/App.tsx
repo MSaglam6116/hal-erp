@@ -25,8 +25,8 @@ import { CustomerAccountDetailPage } from './features/currentAccounts/CustomerAc
 import { ProducerAccountsPage } from './features/currentAccounts/ProducerAccountsPage'
 import { ProducerAccountDetailPage } from './features/currentAccounts/ProducerAccountDetailPage'
 import { DefinitionsLandingPage } from './features/definitions/DefinitionsLandingPage'
-import { NewPartyPage, PartyDetailPage, PartyListPage } from './features/definitions/PartyPages'
-import { NewProductPage, ProductDetailPage, ProductListPage } from './features/definitions/ProductPages'
+import { EditPartyPage, NewPartyPage, PartyDetailPage, PartyListPage } from './features/definitions/PartyPages'
+import { EditProductPage, NewProductPage, ProductDetailPage, ProductListPage } from './features/definitions/ProductPages'
 import { CommercialRuleDetailPage, CommercialRuleListPage, NewCommercialRulePage } from './features/definitions/CommercialRulePages'
 import { BranchDetailPage, BranchListPage, CompanyDetailPage, CompanyListPage, NewBranchPage, NewCompanyPage } from './features/definitions/OrganizationStructurePages'
 import { UsersListPage } from './features/users/UsersListPage'
@@ -72,12 +72,15 @@ export default function App(): React.JSX.Element {
         <Route path="definitions/customers" element={<PartyListPage kind="customer" />} />
         <Route path="definitions/customers/new" element={<NewPartyPage kind="customer" />} />
         <Route path="definitions/customers/:customerId" element={<PartyDetailPage kind="customer" />} />
+        <Route path="definitions/customers/:customerId/edit" element={<EditPartyPage kind="customer" />} />
         <Route path="definitions/producers" element={<PartyListPage kind="producer" />} />
         <Route path="definitions/producers/new" element={<NewPartyPage kind="producer" />} />
         <Route path="definitions/producers/:producerId" element={<PartyDetailPage kind="producer" />} />
+        <Route path="definitions/producers/:producerId/edit" element={<EditPartyPage kind="producer" />} />
         <Route path="definitions/products" element={<ProductListPage />} />
         <Route path="definitions/products/new" element={<NewProductPage />} />
         <Route path="definitions/products/:productId" element={<ProductDetailPage />} />
+        <Route path="definitions/products/:productId/edit" element={<EditProductPage />} />
         <Route path="definitions/commercial-rules" element={<CommercialRuleListPage />} />
         <Route path="definitions/commercial-rules/new" element={<NewCommercialRulePage />} />
         <Route path="definitions/commercial-rules/:definitionId" element={<CommercialRuleDetailPage />} />

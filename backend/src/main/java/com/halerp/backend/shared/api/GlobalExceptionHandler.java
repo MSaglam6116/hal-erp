@@ -21,6 +21,7 @@ import com.halerp.backend.inventory.application.StockTransferConflictException;
 import com.halerp.backend.producer.application.ProducerNotFoundException;
 import com.halerp.backend.product.application.DuplicateProductCodeException;
 import com.halerp.backend.product.application.ProductNotFoundException;
+import com.halerp.backend.product.application.ProductUnitChangeConflictException;
 import com.halerp.backend.receiving.application.DuplicateReceiptNumberException;
 import com.halerp.backend.receiving.application.GoodsReceiptNotFoundException;
 import com.halerp.backend.receiving.application.GoodsReceiptReversalConflictException;
@@ -103,7 +104,7 @@ public class GlobalExceptionHandler {
             DuplicateUsernameException.class,
             StockAdjustmentConflictException.class
             ,StockTransferConflictException.class, UserAccessConflictException.class,
-            OrganizationStructureConflictException.class
+            OrganizationStructureConflictException.class, ProductUnitChangeConflictException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {

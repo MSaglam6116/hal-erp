@@ -16,6 +16,7 @@ import java.util.Collection;
 import java.util.UUID;
 
 public interface InventoryMovementRepository extends JpaRepository<InventoryMovement, UUID> {
+    boolean existsByProductId(UUID productId);
     @Query(value = """
             select exists (
                 select 1 from inventory_movements movement

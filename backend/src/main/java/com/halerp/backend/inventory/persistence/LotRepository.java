@@ -13,6 +13,7 @@ import java.util.UUID;
 import java.util.Collection;
 
 public interface LotRepository extends JpaRepository<Lot, UUID> {
+    boolean existsByProductId(UUID productId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select lot from Lot lot

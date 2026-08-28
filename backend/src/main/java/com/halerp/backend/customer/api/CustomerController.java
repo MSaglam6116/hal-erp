@@ -37,4 +37,7 @@ public class CustomerController {
     public CustomerResponse updateActive(@PathVariable UUID id, @Valid @RequestBody UpdateActiveRequest request) {
         return customerService.updateActive(id, request.active());
     }
+    @PutMapping("/customers/{id}")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.customer(#id)")
+    public CustomerResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateCustomerRequest request) { return customerService.update(id, request); }
 }

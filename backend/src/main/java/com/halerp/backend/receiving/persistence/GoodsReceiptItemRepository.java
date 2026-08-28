@@ -13,6 +13,7 @@ import java.util.UUID;
 public interface GoodsReceiptItemRepository extends JpaRepository<GoodsReceiptItem, UUID> {
     List<GoodsReceiptItem> findAllByGoodsReceiptIdOrderById(UUID goodsReceiptId);
     List<GoodsReceiptItem> findAllByGoodsReceiptIdIn(Collection<UUID> goodsReceiptIds);
+    boolean existsByProductId(UUID productId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = false)
     @Query("delete from GoodsReceiptItem item where item.goodsReceipt.id = :receiptId")

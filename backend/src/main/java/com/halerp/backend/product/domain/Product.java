@@ -45,6 +45,9 @@ public class Product {
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
     @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
     public void setActive(boolean active) { this.active = active; }
+    public void updateDetails(String name, String category, UnitOfMeasure defaultUnit) {
+        this.name = name; this.category = category; this.defaultUnit = defaultUnit;
+    }
     public UUID getId() { return id; }
     public Organization getOrganization() { return organization; }
     public String getCode() { return code; }

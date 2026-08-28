@@ -11,6 +11,7 @@ import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
@@ -69,5 +70,10 @@ class AuditServiceTests {
         when(repository.save(any())).thenThrow(new IllegalStateException("persistence failed"));
         assertThatThrownBy(() -> service.record(organizationId, null, AuditEntityType.SALE, UUID.randomUUID(),
                 AuditAction.CREATE, Map.of())).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test void acceptsChangedFieldNamesWithoutSensitiveValues() {
+        assertThat(AuditService.safeMetadata(Map.of("changedFields", List.of("name", "phone"))))
+                .containsEntry("changedFields", List.of("name", "phone"));
     }
 }
