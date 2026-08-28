@@ -16,6 +16,9 @@ public interface OrganizationRepository extends JpaRepository<Organization, UUID
     boolean existsByCode(String code);
     Optional<Organization> findByCode(String code);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select organization from Organization organization where organization.id = :id")
+    Optional<Organization> findByIdForUpdate(@Param("id") UUID id);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select organization from Organization organization where organization.code = :code")
     Optional<Organization> findByCodeForUpdate(@Param("code") String code);
     List<Organization> findAllByOrderByNameAsc();

@@ -31,6 +31,8 @@ import { CommercialRuleDetailPage, CommercialRuleListPage, NewCommercialRulePage
 import { UsersListPage } from './features/users/UsersListPage'
 import { NewUserPage } from './features/users/NewUserPage'
 import { UserDetailPage } from './features/users/UserDetailPage'
+import { UserAccessEditPage } from './features/users/UserAccessEditPage'
+import { PasswordChangePage } from './features/users/PasswordChangePage'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { AuditPage } from './features/audit/AuditPage'
 
@@ -81,6 +83,8 @@ export default function App(): React.JSX.Element {
         <Route path="users" element={<UsersListPage />} />
         <Route path="users/new" element={<NewUserPage />} />
         <Route path="users/:userId" element={<UserDetailPage />} />
+        <Route path="users/:userId/access" element={<UserAccessEditPage />} />
+        <Route path="profile/security" element={<PasswordChangePage />} />
         <Route path="audit" element={<AuditPage />} />
       </Route>
       <Route path="*" element={<Navigate to={authenticated ? '/app' : '/login'} replace />} />

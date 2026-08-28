@@ -101,7 +101,7 @@ public class GlobalExceptionHandler {
             InactiveCommercialChargeException.class,
             DuplicateUsernameException.class,
             StockAdjustmentConflictException.class
-            ,StockTransferConflictException.class
+            ,StockTransferConflictException.class, UserAccessConflictException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {

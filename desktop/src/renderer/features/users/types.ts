@@ -9,10 +9,13 @@ export interface UserResponse {
   lastName: string
   active: boolean
   roles: UserRole[]
+  assignedBranches: AccessibleBranch[]
   accessibleBranches: AccessibleBranch[]
   createdAt: string
   updatedAt: string
 }
+
+export interface UpdateUserAccessRequest { roles: UserRole[]; branchIds: string[] }
 
 export interface CreateUserRequest {
   username: string

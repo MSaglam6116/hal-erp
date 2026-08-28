@@ -53,9 +53,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             UUID userId = UUID.fromString(jwt.getSubject());
             UUID organizationId = UUID.fromString(jwt.getClaimAsString("organizationId"));
             var user = userRepository.findById(userId).orElseThrow(() -> new BadCredentialsException("Invalid token"));
+            Object securityVersionClaim = jwt.getClaim("securityVersion");
             if (!user.isActive() || !user.getOrganization().isActive()
                     || !user.getOrganization().getId().equals(organizationId)
-                    || !user.getUsername().equals(jwt.getClaimAsString("username"))) {
+                    || !user.getUsername().equals(jwt.getClaimAsString("username"))
+                    || !(securityVersionClaim instanceof Number securityVersion)
+                    || securityVersion.longValue() != user.getSecurityVersion()) {
                 throw new BadCredentialsException("Invalid token");
             }
             Set<UserRole> roles = parseRoles(jwt.getClaimAsStringList("roles"));

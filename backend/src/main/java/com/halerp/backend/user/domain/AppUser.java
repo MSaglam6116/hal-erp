@@ -32,6 +32,8 @@ public class AppUser {
     private Set<UserRole> roles = new HashSet<>();
     @Column(nullable = false)
     private boolean active;
+    @Column(name = "security_version", nullable = false)
+    private long securityVersion;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
     @Column(name = "updated_at", nullable = false)
@@ -53,8 +55,10 @@ public class AppUser {
 
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
     @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
-    public void setActive(boolean active) { this.active = active; }
-    public void changePassword(String passwordHash) { this.passwordHash = passwordHash; }
+    public void setActive(boolean active) { if (this.active != active) { this.active = active; securityVersion++; } }
+    public void replaceRoles(Set<UserRole> roles) { this.roles.clear(); this.roles.addAll(roles); securityVersion++; }
+    public void accessChanged() { securityVersion++; }
+    public void changePassword(String passwordHash) { this.passwordHash = passwordHash; securityVersion++; }
     public UUID getId() { return id; }
     public Organization getOrganization() { return organization; }
     public String getUsername() { return username; }
@@ -64,6 +68,7 @@ public class AppUser {
     public String getLastName() { return lastName; }
     public Set<UserRole> getRoles() { return Collections.unmodifiableSet(roles); }
     public boolean isActive() { return active; }
+    public long getSecurityVersion() { return securityVersion; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

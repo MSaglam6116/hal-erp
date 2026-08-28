@@ -24,6 +24,7 @@ public class JwtTokenService {
                 .issuedAt(issuedAt).expiresAt(expiresAt).subject(user.getId().toString())
                 .claim("organizationId", user.getOrganization().getId().toString())
                 .claim("username", user.getUsername())
+                .claim("securityVersion", user.getSecurityVersion())
                 .claim("roles", user.getRoles().stream().map(Enum::name).sorted().toList())
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).type("JWT").build();

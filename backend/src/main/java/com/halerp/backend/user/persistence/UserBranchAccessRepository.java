@@ -11,4 +11,5 @@ public interface UserBranchAccessRepository extends JpaRepository<UserBranchAcce
     List<UserBranchAccess> findAllByUserIdOrderByBranchNameAsc(UUID userId);
     @EntityGraph(attributePaths = "branch")
     List<UserBranchAccess> findAllByUserIdIn(Collection<UUID> userIds);
+    void deleteAllByUserId(UUID userId);
 }

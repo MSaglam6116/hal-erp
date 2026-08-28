@@ -19,7 +19,8 @@ public class AuditService {
     private static final Set<String> ALLOWED_METADATA_KEYS = Set.of(
             "fromStatus", "toStatus", "fromActive", "toActive", "itemCount",
             "receiptNumber", "saleNumber", "referenceNumber", "username", "code", "amount",
-            "type", "quantity", "unit", "transferNumber", "sourceBranchCode", "destinationBranchCode");
+            "type", "quantity", "unit", "transferNumber", "sourceBranchCode", "destinationBranchCode",
+            "oldRoles", "newRoles", "addedBranchIds", "removedBranchIds");
     private final AuditEventRepository repository;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;
@@ -60,6 +61,13 @@ public class AuditService {
                 || value instanceof Integer || value instanceof Long || value instanceof BigDecimal
                 || value instanceof UUID) return value;
         if (value instanceof Enum<?> enumValue) return enumValue.name();
+        if (value instanceof Collection<?> collection) return collection.stream()
+                .map(AuditService::safeScalar).toList();
         throw new IllegalArgumentException("Unsupported audit metadata value type");
+    }
+    private static Object safeScalar(Object value) {
+        if (value instanceof String || value instanceof UUID) return value;
+        if (value instanceof Enum<?> enumValue) return enumValue.name();
+        throw new IllegalArgumentException("Unsupported audit metadata collection value type");
     }
 }

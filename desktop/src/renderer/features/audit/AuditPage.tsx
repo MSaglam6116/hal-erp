@@ -38,6 +38,13 @@ function sourcePath(event: AuditEvent, canViewUsers: boolean): string | null {
 
 function metadataSummary(event: AuditEvent): React.JSX.Element {
   const metadata = event.metadata
+  if (event.action === 'ACCESS_UPDATE') {
+    const oldRoles = Array.isArray(metadata.oldRoles) ? metadata.oldRoles.join(', ') : '—'
+    const newRoles = Array.isArray(metadata.newRoles) ? metadata.newRoles.join(', ') : '—'
+    const added = Array.isArray(metadata.addedBranchIds) ? metadata.addedBranchIds.length : 0
+    const removed = Array.isArray(metadata.removedBranchIds) ? metadata.removedBranchIds.length : 0
+    return <span>Roller: {oldRoles} → {newRoles} · Şube erişimi: +{added} / -{removed}</span>
+  }
   if (metadata.fromStatus && metadata.toStatus) return <span>{statusLabel(metadata.fromStatus)} → {statusLabel(metadata.toStatus)}</span>
   if (typeof metadata.fromActive === 'boolean' && typeof metadata.toActive === 'boolean') {
     return <span>{metadata.fromActive ? 'Aktif' : 'Pasif'} → {metadata.toActive ? 'Aktif' : 'Pasif'}</span>

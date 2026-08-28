@@ -4,6 +4,8 @@ import com.halerp.backend.auth.api.dto.*;
 import com.halerp.backend.organization.domain.*;
 import com.halerp.backend.organization.persistence.*;
 import com.halerp.backend.shared.security.*;
+import com.halerp.backend.audit.application.AuditService;
+import com.halerp.backend.audit.domain.*;
 import com.halerp.backend.user.api.dto.*;
 import com.halerp.backend.user.application.*;
 import com.halerp.backend.user.domain.*;
@@ -23,11 +25,13 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService tokenService;
     private final CurrentUser currentUser;
+    private final AuditService auditService;
     private final String dummyPasswordHash;
 
     public AuthService(OrganizationRepository organizationRepository, BranchRepository branchRepository,
                        AppUserRepository userRepository, UserBranchAccessRepository branchAccessRepository,
-                       PasswordEncoder passwordEncoder, JwtTokenService tokenService, CurrentUser currentUser) {
+                       PasswordEncoder passwordEncoder, JwtTokenService tokenService, CurrentUser currentUser,
+                       AuditService auditService) {
         this.organizationRepository = organizationRepository;
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
@@ -35,6 +39,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
         this.currentUser = currentUser;
+        this.auditService = auditService;
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -64,6 +69,8 @@ public class AuthService {
         UserService.validatePassword(request.newPassword());
         user.changePassword(passwordEncoder.encode(request.newPassword()));
         userRepository.saveAndFlush(user);
+        auditService.record(user.getOrganization().getId(), null, AuditEntityType.USER, user.getId(),
+                AuditAction.PASSWORD_CHANGE, Map.of("username", user.getUsername()));
     }
 
     @Transactional(readOnly = true)
@@ -78,9 +85,11 @@ public class AuthService {
                     .filter(branch -> branch.isActive() && branch.getCompany().isActive()).toList();
         List<UserBranchResponse> branchResponses = branches.stream()
                 .map(branch -> new UserBranchResponse(branch.getId(), branch.getCode(), branch.getName())).toList();
+        List<UserBranchResponse> assignedResponses = branchAccessRepository.findAllByUserIdOrderByBranchNameAsc(user.getId()).stream()
+                .map(UserBranchAccess::getBranch).map(branch -> new UserBranchResponse(branch.getId(), branch.getCode(), branch.getName())).toList();
         return new UserResponse(user.getId(), user.getOrganization().getId(), user.getUsername(), user.getEmail(),
-                user.getFirstName(), user.getLastName(), user.isActive(), Set.copyOf(user.getRoles()), branchResponses,
-                user.getCreatedAt(), user.getUpdatedAt());
+                user.getFirstName(), user.getLastName(), user.isActive(), Set.copyOf(user.getRoles()), assignedResponses,
+                branchResponses, user.getCreatedAt(), user.getUpdatedAt());
     }
 
     private static String normalize(String value) { return value.trim().toUpperCase(Locale.ROOT); }

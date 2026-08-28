@@ -28,4 +28,14 @@ public class UserController {
     public UserResponse updateActive(@PathVariable UUID id, @Valid @RequestBody UpdateActiveRequest request) {
         return userService.updateActive(id, request.active());
     }
+    @PutMapping("/{id}/access")
+    public UserResponse updateAccess(@PathVariable UUID id, @Valid @RequestBody UpdateUserAccessRequest request) {
+        return userService.updateAccess(id, request);
+    }
+    @PostMapping("/{id}/reset-password")
+    public ResponseEntity<Void> resetPassword(@PathVariable UUID id,
+                                              @Valid @RequestBody ResetPasswordRequest request) {
+        userService.resetPassword(id, request.newPassword());
+        return ResponseEntity.noContent().build();
+    }
 }
