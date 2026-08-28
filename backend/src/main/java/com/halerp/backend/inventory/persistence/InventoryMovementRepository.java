@@ -24,6 +24,19 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
             """)
     List<BranchInventoryProjection> summarizeByBranch(@Param("branchId") UUID branchId);
 
+    @Query(value = """
+            select count(*) as "rowCount",
+                   count(*) filter (where grouped.total_quantity > 0) as "positiveRowCount",
+                   count(*) filter (where grouped.total_quantity = 0) as "zeroRowCount"
+            from (
+                select movement.product_id, movement.unit, sum(movement.quantity) as total_quantity
+                from inventory_movements movement
+                where movement.branch_id = :branchId
+                group by movement.product_id, movement.unit
+            ) grouped
+            """, nativeQuery = true)
+    DashboardInventoryProjection summarizeDashboardByBranch(@Param("branchId") UUID branchId);
+
     @Query("""
             select coalesce(sum(case when movement.quantity > 0 then movement.quantity else 0 end), 0) as totalReceived,
                    coalesce(sum(case when movement.quantity < 0 then -movement.quantity else 0 end), 0) as totalOutgoing,

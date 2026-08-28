@@ -41,4 +41,36 @@ public interface FinancialMovementRepository extends JpaRepository<FinancialMove
             order by producer.name, producer.id
             """, nativeQuery = true)
     List<PartyBalanceProjection> summarizeProducerBalances(@Param("organizationId") UUID organizationId);
+
+    @Query(value = """
+            select coalesce(sum(balances.balance) filter (where balances.balance > 0), 0.00) as "positiveBalanceTotal",
+                   count(*) filter (where balances.balance > 0) as "positiveBalanceCount"
+            from (
+                select customer.id, coalesce(sum(movement.amount), 0.00) as balance
+                from customers customer
+                left join financial_accounts account
+                  on account.organization_id = customer.organization_id
+                 and account.party_type = 'CUSTOMER' and account.party_id = customer.id
+                left join financial_movements movement on movement.financial_account_id = account.id
+                where customer.organization_id = :organizationId
+                group by customer.id
+            ) balances
+            """, nativeQuery = true)
+    DashboardFinancialProjection summarizeCustomerDashboard(@Param("organizationId") UUID organizationId);
+
+    @Query(value = """
+            select coalesce(sum(balances.balance) filter (where balances.balance > 0), 0.00) as "positiveBalanceTotal",
+                   count(*) filter (where balances.balance > 0) as "positiveBalanceCount"
+            from (
+                select producer.id, coalesce(sum(movement.amount), 0.00) as balance
+                from producers producer
+                left join financial_accounts account
+                  on account.organization_id = producer.organization_id
+                 and account.party_type = 'PRODUCER' and account.party_id = producer.id
+                left join financial_movements movement on movement.financial_account_id = account.id
+                where producer.organization_id = :organizationId
+                group by producer.id
+            ) balances
+            """, nativeQuery = true)
+    DashboardFinancialProjection summarizeProducerDashboard(@Param("organizationId") UUID organizationId);
 }

@@ -1,6 +1,7 @@
 package com.halerp.backend.receiving.persistence;
 
 import com.halerp.backend.receiving.domain.GoodsReceipt;
+import com.halerp.backend.receiving.domain.GoodsReceiptStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -14,6 +15,7 @@ import java.util.UUID;
 public interface GoodsReceiptRepository extends JpaRepository<GoodsReceipt, UUID> {
     boolean existsByBranchIdAndReceiptNumber(UUID branchId, String receiptNumber);
     List<GoodsReceipt> findAllByBranchIdOrderByReceiptDateDescCreatedAtDesc(UUID branchId);
+    long countByBranchIdAndStatus(UUID branchId, GoodsReceiptStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select receipt from GoodsReceipt receipt where receipt.id = :id")

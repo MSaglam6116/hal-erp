@@ -23,6 +23,7 @@ import { CommercialRuleDetailPage, CommercialRuleListPage, NewCommercialRulePage
 import { UsersListPage } from './features/users/UsersListPage'
 import { NewUserPage } from './features/users/NewUserPage'
 import { UserDetailPage } from './features/users/UserDetailPage'
+import { DashboardPage } from './features/dashboard/DashboardPage'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -31,7 +32,7 @@ export default function App(): React.JSX.Element {
     <Routes>
       <Route path="/login" element={authenticated ? <Navigate to="/app" replace /> : <LoginPage />} />
       <Route path="/app" element={authenticated ? <AppShell /> : <Navigate to="/login" replace />}>
-        <Route index element={<DashboardPlaceholder />} />
+        <Route index element={<DashboardPage />} />
         <Route path="receiving" element={<ReceivingListPage />} />
         <Route path="receiving/new" element={<NewGoodsReceiptPage />} />
         <Route path="receiving/:receiptId" element={<GoodsReceiptDetailPage />} />
@@ -65,15 +66,5 @@ export default function App(): React.JSX.Element {
       </Route>
       <Route path="*" element={<Navigate to={authenticated ? '/app' : '/login'} replace />} />
     </Routes>
-  )
-}
-
-function DashboardPlaceholder(): React.JSX.Element {
-  return (
-    <div className="placeholder-page">
-      <p className="eyebrow">HAL ERP</p>
-      <h1>Uygulama çalışma alanı</h1>
-      <p>İşlem yapmak için sol menüden bir modül seçin.</p>
-    </div>
   )
 }
