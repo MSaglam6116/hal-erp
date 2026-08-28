@@ -30,6 +30,11 @@ public class SaleController {
     @GetMapping("/sales/{id}")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES') and @accessControl.sale(#id)")
     public SaleResponse findById(@PathVariable UUID id) { return saleService.findById(id); }
+    @PutMapping("/sales/{id}")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES')")
+    public SaleResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateSaleRequest request) {
+        return saleService.update(id, request);
+    }
     @PostMapping("/sales/{id}/complete")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES') and @accessControl.sale(#id)")
     public SaleResponse complete(@PathVariable UUID id) { return saleService.complete(id); }

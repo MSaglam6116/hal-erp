@@ -25,9 +25,12 @@ import com.halerp.backend.sale.api.dto.*;
 import com.halerp.backend.sale.domain.*;
 import com.halerp.backend.sale.persistence.*;
 import com.halerp.backend.shared.domain.UnitOfMeasure;
+import com.halerp.backend.shared.security.AccessControlService;
+import com.halerp.backend.shared.security.CurrentUser;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.*;
@@ -55,6 +58,8 @@ public class SaleService {
     private final CommercialChargeCalculationService commercialCalculationService;
     private final FinancialLedgerService financialLedgerService;
     private final AuditService auditService;
+    private final CurrentUser currentUser;
+    private final AccessControlService accessControl;
 
     public SaleService(SaleRepository saleRepository, SaleItemRepository itemRepository,
                        SaleItemLotAllocationRepository allocationRepository, BranchRepository branchRepository,
@@ -62,7 +67,8 @@ public class SaleService {
                        LotRepository lotRepository, InventoryMovementRepository movementRepository,
                        SaleChargeRepository saleChargeRepository, CommercialRuleResolver commercialRuleResolver,
                        CommercialChargeCalculationService commercialCalculationService,
-                       FinancialLedgerService financialLedgerService, AuditService auditService) {
+                       FinancialLedgerService financialLedgerService, AuditService auditService,
+                       CurrentUser currentUser, AccessControlService accessControl) {
         this.saleRepository = saleRepository;
         this.itemRepository = itemRepository;
         this.allocationRepository = allocationRepository;
@@ -76,6 +82,8 @@ public class SaleService {
         this.commercialCalculationService = commercialCalculationService;
         this.financialLedgerService = financialLedgerService;
         this.auditService = auditService;
+        this.currentUser = currentUser;
+        this.accessControl = accessControl;
     }
 
     @Transactional
@@ -91,7 +99,7 @@ public class SaleService {
         requireActive("Customer", customer.getId(), customer.isActive());
 
         validateDistinctItems(request.items());
-        Map<UUID, Product> products = loadProducts(request.items(), organization.getId(), true);
+        Map<UUID, Product> products = loadProducts(request.items(), organization.getId(), true, false);
         List<CalculatedItem> calculatedItems = request.items().stream()
                 .map(item -> calculateItem(item, products.get(item.productId())))
                 .toList();
@@ -119,6 +127,54 @@ public class SaleService {
         auditService.record(organization.getId(), branch.getId(), AuditEntityType.SALE, sale.getId(),
                 AuditAction.CREATE, Map.of("saleNumber", sale.getSaleNumber(), "itemCount", items.size()));
         return toResponse(sale, items, Map.of(), Map.of());
+    }
+
+    @Transactional
+    public SaleResponse update(UUID id, UpdateSaleRequest request) {
+        Sale sale = getForUpdate(id);
+        requireSaleAccess(sale);
+        if (sale.getStatus() != SaleStatus.DRAFT) {
+            throw new InvalidSaleStateException(
+                    "Only a DRAFT sale can be updated; current status is " + sale.getStatus());
+        }
+        Organization organization = sale.getOrganization();
+        Company company = sale.getCompany();
+        Branch branch = sale.getBranch();
+        validateActiveHierarchy(branch, company, organization);
+
+        Customer customer = customerRepository.findById(request.customerId())
+                .orElseThrow(() -> new CustomerNotFoundException(request.customerId()));
+        requireUpdateOrganization("Customer", customer.getOrganization().getId(), organization.getId());
+        requireActive("Customer", customer.getId(), customer.isActive());
+        validateDistinctItems(request.items());
+        Map<UUID, Product> products = loadProducts(request.items(), organization.getId(), true, true);
+        List<CalculatedItem> calculatedItems = request.items().stream()
+                .map(item -> calculateItem(item, products.get(item.productId())))
+                .toList();
+        BigDecimal subtotal = calculatedItems.stream().map(CalculatedItem::lineTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+        ensureMoneyFits(subtotal);
+
+        String saleNumber = normalizeNumber(request.saleNumber());
+        if (saleRepository.existsByBranchIdAndSaleNumberAndIdNot(branch.getId(), saleNumber, id)) {
+            throw new DuplicateSaleNumberException(branch.getId(), saleNumber);
+        }
+        sale.updateDraft(customer, saleNumber, request.saleDate(), trimToNull(request.notes()), subtotal);
+        List<SaleItem> replacementItems = calculatedItems.stream()
+                .map(item -> new SaleItem(sale, item.product(), item.request().quantity(), item.request().unit(),
+                        item.request().unitPrice(), item.lineTotal(), trimToNull(item.request().notes())))
+                .toList();
+        try {
+            saleRepository.saveAndFlush(sale);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateSaleNumberException(branch.getId(), saleNumber);
+        }
+        itemRepository.deleteDraftItemsBySaleId(id);
+        itemRepository.saveAll(replacementItems);
+        auditService.record(organization.getId(), branch.getId(), AuditEntityType.SALE, id,
+                AuditAction.UPDATE, Map.of("saleNumber", sale.getSaleNumber(),
+                        "itemCount", replacementItems.size()));
+        return toResponse(sale, replacementItems, Collections.emptyMap(), Map.of());
     }
 
     @Transactional(readOnly = true)
@@ -306,14 +362,19 @@ public class SaleService {
         return allocations.stream().collect(Collectors.groupingBy(a -> a.getSaleItem().getId()));
     }
 
-    private Map<UUID, Product> loadProducts(List<CreateSaleItemRequest> items, UUID organizationId, boolean active) {
+    private Map<UUID, Product> loadProducts(List<CreateSaleItemRequest> items, UUID organizationId,
+                                            boolean active, boolean forbiddenBoundary) {
         Set<UUID> ids = items.stream().map(CreateSaleItemRequest::productId).collect(Collectors.toSet());
         Map<UUID, Product> products = productRepository.findAllById(ids).stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
         for (UUID id : ids) {
             Product product = products.get(id);
             if (product == null) throw new ProductNotFoundException(id);
-            requireOrganization("Product", product.getOrganization().getId(), organizationId);
+            if (forbiddenBoundary) {
+                requireUpdateOrganization("Product", product.getOrganization().getId(), organizationId);
+            } else {
+                requireOrganization("Product", product.getOrganization().getId(), organizationId);
+            }
             if (active) requireActive("Product", id, product.isActive());
         }
         return products;
@@ -323,7 +384,7 @@ public class SaleService {
         List<CreateSaleItemRequest> references = items.stream()
                 .map(item -> new CreateSaleItemRequest(item.getProduct().getId(), item.getQuantity(),
                         item.getUnit(), item.getUnitPrice(), item.getNotes())).toList();
-        return loadProducts(references, organizationId, true);
+        return loadProducts(references, organizationId, true, false);
     }
 
     private static CalculatedItem calculateItem(CreateSaleItemRequest item, Product product) {
@@ -368,8 +429,18 @@ public class SaleService {
         return saleRepository.findByIdForUpdate(id).orElseThrow(() -> new SaleNotFoundException(id));
     }
 
+    private void requireSaleAccess(Sale sale) {
+        if (!sale.getOrganization().getId().equals(currentUser.organizationId())
+                || !accessControl.branch(sale.getBranch().getId())) {
+            throw new AccessDeniedException("Access denied");
+        }
+    }
+
     private static void requireOrganization(String type, UUID actual, UUID expected) {
         if (!actual.equals(expected)) throw new SaleTenantBoundaryViolationException(type + " belongs to another organization");
+    }
+    private static void requireUpdateOrganization(String type, UUID actual, UUID expected) {
+        if (!actual.equals(expected)) throw new AccessDeniedException(type + " belongs to another organization");
     }
     private static void requireActive(String type, UUID id, boolean active) {
         if (!active) throw new InactiveSaleMasterDataException(type, id);

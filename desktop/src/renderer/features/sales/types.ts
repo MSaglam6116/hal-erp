@@ -112,6 +112,8 @@ export interface CreateSaleRequest {
   items: CreateSaleItemRequest[]
 }
 
+export type UpdateSaleRequest = CreateSaleRequest
+
 export interface EditableSaleItem {
   key: string
   productId: string
@@ -119,4 +121,12 @@ export interface EditableSaleItem {
   unit: UnitOfMeasure | ''
   unitPrice: string
   notes: string
+}
+
+export interface SaleFormValues {
+  customerId: string
+  saleNumber: string
+  saleDate: string
+  notes: string
+  items: EditableSaleItem[]
 }

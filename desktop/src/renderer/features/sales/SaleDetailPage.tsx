@@ -60,6 +60,7 @@ export function SaleDetailPage(): React.JSX.Element {
       <header className="page-header">
         <div><p className="eyebrow">Satış Detayı</p><div className="title-with-status"><h1>{sale.saleNumber}</h1><SaleStatusBadge status={sale.status} /></div></div>
         <div className="toolbar-actions"><Link className="secondary-link" to="/app/sales">Listeye Dön</Link>
+          {sale.status === 'DRAFT' && <Link className="secondary-link" to={`/app/sales/${sale.id}/edit`}>Taslağı Düzenle</Link>}
           {sale.status === 'DRAFT' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Taslağı İptal Et</button>}
           {sale.status === 'COMPLETED' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Satışı İptal Et</button>}
           {sale.status === 'DRAFT' && <button className="primary-button compact" type="button" onClick={() => setPendingAction('complete')}>Satışı Tamamla</button>}
@@ -79,7 +80,7 @@ export function SaleDetailPage(): React.JSX.Element {
         <div className="table-scroll"><table className="data-table"><thead><tr><th>Ürün</th><th>Miktar</th><th>Birim Fiyat</th><th>Satır Toplamı</th><th>Not</th></tr></thead>
           <tbody>{sale.items.map(item => <ItemWithAllocations key={item.id} item={item} productName={productNames.get(item.productId) ?? 'Bilinmeyen ürün'} completed={sale.status !== 'DRAFT'} />)}</tbody></table></div>
       </section>
-      {sale.status === 'DRAFT' ? <div className="info-panel"><h2>Taslak satış</h2><p>FIFO dağılımı, ticari düzeltmeler ve müşteri cari hareketi satış tamamlandığında sunucu tarafından oluşturulur.</p></div>
+      {sale.status === 'DRAFT' ? <div className="info-panel"><h2>Taslak satış</h2><p>FIFO tahsisi ve ticari kurallar satış tamamlandığında sunucu tarafından uygulanır. Taslak kalemler stok ayırmaz.</p></div>
         : <CommercialSummary sale={sale} />}
       {sale.status === 'COMPLETED' && <div className="receivable-note">Bu satış müşteri carisine <strong>{formatMoney(sale.totalAmount)}</strong> borç olarak işlendi.</div>}
       {sale.status === 'CANCELLED' && <div className="readonly-note">Bu satış iptal edilmiştir. Kayıt ve ticari snapshot’lar korunur; tamamlanmış satışlarda stok ve müşteri cari hareketleri ters kayıtlarla düzeltilir.</div>}

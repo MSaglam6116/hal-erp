@@ -10,6 +10,7 @@ import java.util.*;
 
 public interface SaleRepository extends JpaRepository<Sale, UUID> {
     boolean existsByBranchIdAndSaleNumber(UUID branchId, String saleNumber);
+    boolean existsByBranchIdAndSaleNumberAndIdNot(UUID branchId, String saleNumber, UUID id);
     List<Sale> findAllByBranchIdOrderBySaleDateDescCreatedAtDesc(UUID branchId);
     long countByBranchIdAndStatus(UUID branchId, SaleStatus status);
     @Lock(LockModeType.PESSIMISTIC_WRITE)

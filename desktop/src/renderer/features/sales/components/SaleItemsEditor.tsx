@@ -42,7 +42,10 @@ export function SaleItemsEditor({ items, products, inventory, errors, disabled, 
                 }}>
                   <option value="">Ürün seçin</option>
                   {products.map(product => <option key={product.id} value={product.id}
-                    disabled={selectedProducts.has(product.id) && product.id !== item.productId}>{product.code} · {product.name}</option>)}
+                    disabled={(!product.active && product.id !== item.productId)
+                      || (selectedProducts.has(product.id) && product.id !== item.productId)}>
+                    {product.code} · {product.name}{!product.active ? ' · Pasif' : ''}
+                  </option>)}
                 </select>
                 {errors[`${item.key}.productId`] && <span className="field-error">{errors[`${item.key}.productId`]}</span>}
                 <span className={exceedsStock ? 'stock-info stock-warning' : 'stock-info'}>

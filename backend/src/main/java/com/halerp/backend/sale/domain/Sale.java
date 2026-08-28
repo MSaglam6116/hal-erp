@@ -64,6 +64,17 @@ public class Sale {
         this.totalAmount = totalAmount;
         status = SaleStatus.COMPLETED;
     }
+    public void updateDraft(Customer customer, String saleNumber, LocalDate saleDate, String notes,
+                            BigDecimal subtotal) {
+        if (status != SaleStatus.DRAFT) throw new IllegalStateException("Only DRAFT sales can be updated");
+        this.customer = customer;
+        this.saleNumber = saleNumber;
+        this.saleDate = saleDate;
+        this.notes = notes;
+        this.subtotal = subtotal;
+        this.chargeTotal = new BigDecimal("0.00");
+        this.totalAmount = subtotal;
+    }
     public void cancel() { status = SaleStatus.CANCELLED; }
     public UUID getId() { return id; }
     public Organization getOrganization() { return organization; }
