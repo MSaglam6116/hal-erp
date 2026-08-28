@@ -4,6 +4,7 @@ import { AppShell } from './routes/AppShell'
 import { LoginPage } from './routes/LoginPage'
 import { GoodsReceiptDetailPage } from './features/receiving/GoodsReceiptDetailPage'
 import { NewGoodsReceiptPage } from './features/receiving/NewGoodsReceiptPage'
+import { EditGoodsReceiptPage } from './features/receiving/EditGoodsReceiptPage'
 import { ReceivingListPage } from './features/receiving/ReceivingListPage'
 import { NewSalePage } from './features/sales/NewSalePage'
 import { SaleDetailPage } from './features/sales/SaleDetailPage'
@@ -37,6 +38,7 @@ export default function App(): React.JSX.Element {
         <Route path="receiving" element={<ReceivingListPage />} />
         <Route path="receiving/new" element={<NewGoodsReceiptPage />} />
         <Route path="receiving/:receiptId" element={<GoodsReceiptDetailPage />} />
+        <Route path="receiving/:receiptId/edit" element={<EditGoodsReceiptPage />} />
         <Route path="sales" element={<SalesListPage />} />
         <Route path="sales/new" element={<NewSalePage />} />
         <Route path="sales/:saleId" element={<SaleDetailPage />} />

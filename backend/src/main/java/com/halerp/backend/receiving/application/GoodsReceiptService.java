@@ -17,6 +17,7 @@ import com.halerp.backend.inventory.domain.Lot;
 import com.halerp.backend.inventory.persistence.InventoryMovementRepository;
 import com.halerp.backend.inventory.persistence.LotNumberRepository;
 import com.halerp.backend.inventory.persistence.LotRepository;
+import com.halerp.backend.inventory.persistence.LotRemainingProjection;
 import com.halerp.backend.organization.application.BranchNotFoundException;
 import com.halerp.backend.organization.domain.Branch;
 import com.halerp.backend.organization.domain.Company;
@@ -32,7 +33,11 @@ import com.halerp.backend.receiving.api.dto.*;
 import com.halerp.backend.receiving.domain.*;
 import com.halerp.backend.receiving.persistence.GoodsReceiptItemRepository;
 import com.halerp.backend.receiving.persistence.GoodsReceiptRepository;
+import com.halerp.backend.shared.security.CurrentUser;
+import com.halerp.backend.shared.security.AccessControlService;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +51,7 @@ import java.util.stream.Collectors;
 @Service
 public class GoodsReceiptService {
     private static final String GOODS_RECEIPT_ITEM_REFERENCE = "GOODS_RECEIPT_ITEM";
+    private static final String INVENTORY_MOVEMENT_REFERENCE = "INVENTORY_MOVEMENT";
 
     private final GoodsReceiptRepository receiptRepository;
     private final GoodsReceiptItemRepository itemRepository;
@@ -60,6 +66,8 @@ public class GoodsReceiptService {
     private final CommercialChargeCalculationService commercialCalculationService;
     private final FinancialLedgerService financialLedgerService;
     private final AuditService auditService;
+    private final CurrentUser currentUser;
+    private final AccessControlService accessControl;
 
     public GoodsReceiptService(GoodsReceiptRepository receiptRepository,
                                GoodsReceiptItemRepository itemRepository,
@@ -73,7 +81,9 @@ public class GoodsReceiptService {
                                CommercialRuleResolver commercialRuleResolver,
                                CommercialChargeCalculationService commercialCalculationService,
                                FinancialLedgerService financialLedgerService,
-                               AuditService auditService) {
+                               AuditService auditService,
+                               CurrentUser currentUser,
+                               AccessControlService accessControl) {
         this.receiptRepository = receiptRepository;
         this.itemRepository = itemRepository;
         this.branchRepository = branchRepository;
@@ -87,6 +97,8 @@ public class GoodsReceiptService {
         this.commercialCalculationService = commercialCalculationService;
         this.financialLedgerService = financialLedgerService;
         this.auditService = auditService;
+        this.currentUser = currentUser;
+        this.accessControl = accessControl;
     }
 
     @Transactional
@@ -105,9 +117,9 @@ public class GoodsReceiptService {
         requireSameOrganization("Producer", producer.getOrganization().getId(), organizationId);
         requireActive("Producer", producer.getId(), producer.isActive());
 
-        validateDistinctItems(request);
-        Map<UUID, Product> products = loadAndValidateProducts(request, organizationId);
-        validateItems(request, products);
+        validateDistinctItems(request.items());
+        Map<UUID, Product> products = loadAndValidateProducts(request.items(), organizationId);
+        validateItems(request.items(), products);
         String receiptNumber = normalizeReceiptNumber(request.receiptNumber());
         if (receiptRepository.existsByBranchIdAndReceiptNumber(branchId, receiptNumber)) {
             throw new DuplicateReceiptNumberException(branchId, receiptNumber);
@@ -131,6 +143,55 @@ public class GoodsReceiptService {
                 AuditAction.CREATE,
                 Map.of("receiptNumber", receipt.getReceiptNumber(), "itemCount", items.size()));
         return toResponse(receipt, items, Map.of());
+    }
+
+    @Transactional
+    public GoodsReceiptResponse update(UUID id, UpdateGoodsReceiptRequest request) {
+        GoodsReceipt receipt = getForUpdate(id);
+        if (!receipt.getOrganization().getId().equals(currentUser.organizationId())) {
+            throw new AccessDeniedException("Access denied");
+        }
+        if (!accessControl.branch(receipt.getBranch().getId())) throw new AccessDeniedException("Access denied");
+        if (receipt.getStatus() != GoodsReceiptStatus.DRAFT) {
+            throw new InvalidGoodsReceiptStateException(
+                    "Only a DRAFT goods receipt can be updated; current status is " + receipt.getStatus());
+        }
+        Organization organization = receipt.getOrganization();
+        Company company = receipt.getCompany();
+        Branch branch = receipt.getBranch();
+        requireActive("Branch", branch.getId(), branch.isActive());
+        requireActive("Company", company.getId(), company.isActive());
+        requireActive("Organization", organization.getId(), organization.isActive());
+
+        Producer producer = producerRepository.findById(request.producerId())
+                .orElseThrow(() -> new ProducerNotFoundException(request.producerId()));
+        requireSameOrganization("Producer", producer.getOrganization().getId(), organization.getId());
+        requireActive("Producer", producer.getId(), producer.isActive());
+        validateDistinctItems(request.items());
+        Map<UUID, Product> products = loadAndValidateProducts(request.items(), organization.getId());
+        validateItems(request.items(), products);
+
+        String receiptNumber = normalizeReceiptNumber(request.receiptNumber());
+        if (receiptRepository.existsByBranchIdAndReceiptNumberAndIdNot(branch.getId(), receiptNumber, id)) {
+            throw new DuplicateReceiptNumberException(branch.getId(), receiptNumber);
+        }
+        receipt.updateDraft(producer, receiptNumber, request.receiptDate(), trimToNull(request.notes()));
+        List<GoodsReceiptItem> replacementItems = request.items().stream()
+                .map(item -> new GoodsReceiptItem(receipt, products.get(item.productId()), item.quantity(), item.unit(),
+                        item.unitWeightKg(), item.grossWeightKg(), item.tareWeightKg(), item.netWeightKg(),
+                        item.unitCost(), trimToNull(item.notes())))
+                .toList();
+        try {
+            receiptRepository.saveAndFlush(receipt);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateReceiptNumberException(branch.getId(), receiptNumber);
+        }
+        itemRepository.deleteDraftItemsByReceiptId(id);
+        itemRepository.saveAll(replacementItems);
+        auditService.record(organization.getId(), branch.getId(), AuditEntityType.GOODS_RECEIPT, id,
+                AuditAction.UPDATE,
+                Map.of("receiptNumber", receipt.getReceiptNumber(), "itemCount", replacementItems.size()));
+        return toResponse(receipt, replacementItems, Map.of());
     }
 
     @Transactional(readOnly = true)
@@ -227,6 +288,73 @@ public class GoodsReceiptService {
     }
 
     @Transactional
+    public GoodsReceiptResponse reverse(UUID id) {
+        GoodsReceipt receipt = getForUpdate(id);
+        requireReceiptAccess(receipt);
+        if (receipt.getStatus() != GoodsReceiptStatus.COMPLETED) {
+            throw new InvalidGoodsReceiptStateException(
+                    "Only a COMPLETED goods receipt can be reversed; current status is " + receipt.getStatus());
+        }
+        List<GoodsReceiptItem> items = itemRepository.findAllByGoodsReceiptIdOrderById(id);
+        List<Lot> lots = lotRepository.findAllByGoodsReceiptIdForReversal(id);
+        if (items.isEmpty() || lots.size() != items.size()) throw new GoodsReceiptReversalConflictException();
+
+        List<UUID> lotIds = lots.stream().map(Lot::getId).toList();
+        if (lots.stream().anyMatch(lot -> !lot.isActive())
+                || movementRepository.existsByLotIdInAndMovementTypeNot(
+                        lotIds, InventoryMovementType.GOODS_RECEIPT)) {
+            throw new GoodsReceiptReversalConflictException();
+        }
+        Map<UUID, BigDecimal> remainingByLot = movementRepository.summarizeRemainingByLotIds(lotIds).stream()
+                .collect(Collectors.toMap(LotRemainingProjection::getLotId,
+                        LotRemainingProjection::getRemainingQuantity));
+        if (lots.stream().anyMatch(lot -> lot.getReceivedQuantity().compareTo(
+                remainingByLot.getOrDefault(lot.getId(), BigDecimal.ZERO)) != 0)) {
+            throw new GoodsReceiptReversalConflictException();
+        }
+
+        Set<UUID> itemIds = items.stream().map(GoodsReceiptItem::getId).collect(Collectors.toSet());
+        List<InventoryMovement> originals = movementRepository
+                .findAllByMovementTypeAndReferenceTypeAndReferenceIdIn(
+                        InventoryMovementType.GOODS_RECEIPT, GOODS_RECEIPT_ITEM_REFERENCE, itemIds);
+        Map<UUID, InventoryMovement> originalByLot = originals.stream().collect(Collectors.toMap(
+                movement -> movement.getLot().getId(), Function.identity(), (left, right) -> {
+                    throw new GoodsReceiptReversalConflictException();
+                }));
+        if (originals.size() != lots.size() || lots.stream().anyMatch(lot -> {
+            InventoryMovement movement = originalByLot.get(lot.getId());
+            return movement == null || movement.getQuantity().compareTo(lot.getReceivedQuantity()) != 0
+                    || !lot.getGoodsReceiptItem().getId().equals(movement.getReferenceId());
+        })) throw new GoodsReceiptReversalConflictException();
+
+        try {
+            Instant occurredAt = Instant.now();
+            List<InventoryMovement> reversals = lots.stream().map(lot -> {
+                InventoryMovement original = originalByLot.get(lot.getId());
+                return new InventoryMovement(lot, InventoryMovementType.GOODS_RECEIPT_REVERSAL,
+                        original.getQuantity().negate(), INVENTORY_MOVEMENT_REFERENCE,
+                        original.getId(), occurredAt);
+            }).toList();
+            movementRepository.saveAllAndFlush(reversals);
+            lots.forEach(Lot::deactivate);
+            lotRepository.saveAllAndFlush(lots);
+            financialLedgerService.reverseMovement(receipt.getOrganization().getId(), FinancialPartyType.PRODUCER,
+                    receipt.getProducer().getId(), FinancialMovementType.PRODUCER_PURCHASE,
+                    FinancialMovementType.PRODUCER_PURCHASE_REVERSAL, "GOODS_RECEIPT", receipt.getId(),
+                    receipt.getReceiptDate(), "Producer purchase reversal " + receipt.getReceiptNumber());
+            receipt.reverse();
+            receiptRepository.saveAndFlush(receipt);
+            auditService.record(receipt.getOrganization().getId(), receipt.getBranch().getId(),
+                    AuditEntityType.GOODS_RECEIPT, receipt.getId(), AuditAction.REVERSE,
+                    Map.of("fromStatus", GoodsReceiptStatus.COMPLETED, "toStatus", GoodsReceiptStatus.REVERSED,
+                            "receiptNumber", receipt.getReceiptNumber(), "itemCount", items.size()));
+            return toResponse(receipt, items, loadChargesByReceipt(List.of(id)));
+        } catch (DataIntegrityViolationException | PessimisticLockingFailureException exception) {
+            throw new GoodsReceiptReversalConflictException();
+        }
+    }
+
+    @Transactional
     public GoodsReceiptResponse cancel(UUID id) {
         GoodsReceipt receipt = getForUpdate(id);
         if (receipt.getStatus() == GoodsReceiptStatus.COMPLETED) {
@@ -250,8 +378,16 @@ public class GoodsReceiptService {
                 .orElseThrow(() -> new GoodsReceiptNotFoundException(id));
     }
 
-    private Map<UUID, Product> loadAndValidateProducts(CreateGoodsReceiptRequest request, UUID organizationId) {
-        Set<UUID> productIds = request.items().stream()
+    private void requireReceiptAccess(GoodsReceipt receipt) {
+        if (!receipt.getOrganization().getId().equals(currentUser.organizationId())
+                || !accessControl.branch(receipt.getBranch().getId())) {
+            throw new AccessDeniedException("Access denied");
+        }
+    }
+
+    private Map<UUID, Product> loadAndValidateProducts(List<CreateGoodsReceiptItemRequest> items,
+                                                       UUID organizationId) {
+        Set<UUID> productIds = items.stream()
                 .map(CreateGoodsReceiptItemRequest::productId).collect(Collectors.toSet());
         Map<UUID, Product> products = productRepository.findAllById(productIds).stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
@@ -264,16 +400,16 @@ public class GoodsReceiptService {
         return products;
     }
 
-    private static void validateDistinctItems(CreateGoodsReceiptRequest request) {
+    private static void validateDistinctItems(List<CreateGoodsReceiptItemRequest> items) {
         Set<ReceiptItemKey> keys = new HashSet<>();
-        for (CreateGoodsReceiptItemRequest item : request.items()) {
+        for (CreateGoodsReceiptItemRequest item : items) {
             ReceiptItemKey key = new ReceiptItemKey(item.productId(), item.unit());
             if (!keys.add(key)) throw new DuplicateReceiptItemException(item.productId(), item.unit());
         }
     }
 
-    private static void validateItems(CreateGoodsReceiptRequest request, Map<UUID, Product> products) {
-        for (CreateGoodsReceiptItemRequest item : request.items()) {
+    private static void validateItems(List<CreateGoodsReceiptItemRequest> items, Map<UUID, Product> products) {
+        for (CreateGoodsReceiptItemRequest item : items) {
             Product product = products.get(item.productId());
             if (product.getDefaultUnit() != item.unit()) {
                 throw new ProductUnitMismatchException(product.getId(), product.getDefaultUnit(), item.unit());

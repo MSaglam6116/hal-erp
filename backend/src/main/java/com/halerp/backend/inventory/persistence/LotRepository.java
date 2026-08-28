@@ -15,6 +15,14 @@ public interface LotRepository extends JpaRepository<Lot, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select lot from Lot lot
+            where lot.goodsReceipt.id = :receiptId
+            order by lot.product.id asc, lot.receivedAt asc, lot.id asc
+            """)
+    List<Lot> findAllByGoodsReceiptIdForReversal(@Param("receiptId") UUID receiptId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select lot from Lot lot
             where lot.branch.id = :branchId and lot.product.id = :productId
               and lot.unit = :unit and lot.active = true
             order by lot.receivedAt asc, lot.id asc

@@ -2,6 +2,7 @@ package com.halerp.backend.receiving.api;
 
 import com.halerp.backend.receiving.api.dto.CreateGoodsReceiptRequest;
 import com.halerp.backend.receiving.api.dto.GoodsReceiptResponse;
+import com.halerp.backend.receiving.api.dto.UpdateGoodsReceiptRequest;
 import com.halerp.backend.receiving.application.GoodsReceiptService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -34,9 +35,18 @@ public class GoodsReceiptController {
     @GetMapping("/goods-receipts/{id}")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING') and @accessControl.receipt(#id)")
     public GoodsReceiptResponse findById(@PathVariable UUID id) { return goodsReceiptService.findById(id); }
+    @PutMapping("/goods-receipts/{id}")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING')")
+    public GoodsReceiptResponse update(@PathVariable UUID id,
+                                       @Valid @RequestBody UpdateGoodsReceiptRequest request) {
+        return goodsReceiptService.update(id, request);
+    }
     @PostMapping("/goods-receipts/{id}/complete")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING') and @accessControl.receipt(#id)")
     public GoodsReceiptResponse complete(@PathVariable UUID id) { return goodsReceiptService.complete(id); }
+    @PostMapping("/goods-receipts/{id}/reverse")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING')")
+    public GoodsReceiptResponse reverse(@PathVariable UUID id) { return goodsReceiptService.reverse(id); }
     @PostMapping("/goods-receipts/{id}/cancel")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING') and @accessControl.receipt(#id)")
     public GoodsReceiptResponse cancel(@PathVariable UUID id) { return goodsReceiptService.cancel(id); }

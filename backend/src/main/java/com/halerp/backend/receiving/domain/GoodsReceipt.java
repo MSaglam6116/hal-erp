@@ -70,7 +70,23 @@ public class GoodsReceipt {
         this.producerPayableAmount = producerPayableAmount;
         status = GoodsReceiptStatus.COMPLETED;
     }
+    public void updateDraft(Producer producer, String receiptNumber, LocalDate receiptDate, String notes) {
+        if (status != GoodsReceiptStatus.DRAFT) throw new IllegalStateException("Only DRAFT receipts can be updated");
+        this.producer = producer;
+        this.receiptNumber = receiptNumber;
+        this.receiptDate = receiptDate;
+        this.notes = notes;
+        this.purchaseSubtotal = null;
+        this.chargeTotal = new BigDecimal("0.00");
+        this.producerPayableAmount = null;
+    }
     public void cancel() { status = GoodsReceiptStatus.CANCELLED; }
+    public void reverse() {
+        if (status != GoodsReceiptStatus.COMPLETED) {
+            throw new IllegalStateException("Only COMPLETED receipts can be reversed");
+        }
+        status = GoodsReceiptStatus.REVERSED;
+    }
     public UUID getId() { return id; }
     public Organization getOrganization() { return organization; }
     public Company getCompany() { return company; }

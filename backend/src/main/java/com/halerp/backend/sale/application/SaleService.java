@@ -171,7 +171,7 @@ public class SaleService {
                 .map(SaleCharge::getSignedAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
         BigDecimal finalTotal = CommercialChargeCalculationService.money(completionSubtotal.add(chargeTotal));
         List<SaleItem> sortedItems = items.stream()
-                .sorted(Comparator.comparing(item -> item.getProduct().getId()))
+                .sorted(Comparator.comparing(item -> item.getProduct().getId().toString()))
                 .toList();
 
         try {

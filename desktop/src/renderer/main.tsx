@@ -3,13 +3,14 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import App from './App'
 import { AuthProvider } from './auth/AuthContext'
+import { UnsavedChangesProvider } from './shared/UnsavedChangesContext'
 import './styles/app.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MemoryRouter>
       <AuthProvider>
-        <App />
+        <UnsavedChangesProvider><App /></UnsavedChangesProvider>
       </AuthProvider>
     </MemoryRouter>
   </StrictMode>

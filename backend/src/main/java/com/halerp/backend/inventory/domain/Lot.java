@@ -73,4 +73,5 @@ public class Lot {
     public UnitOfMeasure getUnit() { return unit; }
     public Instant getReceivedAt() { return receivedAt; }
     public boolean isActive() { return active; }
+    public void deactivate() { this.active = false; }
 }

@@ -17,6 +17,7 @@ import com.halerp.backend.product.application.DuplicateProductCodeException;
 import com.halerp.backend.product.application.ProductNotFoundException;
 import com.halerp.backend.receiving.application.DuplicateReceiptNumberException;
 import com.halerp.backend.receiving.application.GoodsReceiptNotFoundException;
+import com.halerp.backend.receiving.application.GoodsReceiptReversalConflictException;
 import com.halerp.backend.receiving.application.InactiveMasterDataException;
 import com.halerp.backend.receiving.application.DuplicateReceiptItemException;
 import com.halerp.backend.receiving.application.InvalidGoodsReceiptStateException;
@@ -72,6 +73,7 @@ public class GlobalExceptionHandler {
             InvalidWeightException.class,
             ProductUnitMismatchException.class,
             ReceiptCompletionConflictException.class,
+            GoodsReceiptReversalConflictException.class,
             DuplicateSaleNumberException.class,
             InvalidSaleStateException.class,
             InsufficientStockException.class,

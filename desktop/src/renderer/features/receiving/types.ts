@@ -1,6 +1,6 @@
 export type ProducerType = 'INDIVIDUAL' | 'COMPANY'
 export type UnitOfMeasure = 'KG' | 'PIECE' | 'CRATE' | 'BOX' | 'BAG'
-export type GoodsReceiptStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED'
+export type GoodsReceiptStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED' | 'REVERSED'
 export type CommercialCalculationType = 'PERCENTAGE' | 'FIXED'
 export type CommercialEffect = 'ADD' | 'DEDUCT'
 
@@ -102,6 +102,16 @@ export interface CreateGoodsReceiptRequest {
   receiptDate: string
   notes: string | null
   items: CreateGoodsReceiptItemRequest[]
+}
+
+export type UpdateGoodsReceiptRequest = CreateGoodsReceiptRequest
+
+export interface GoodsReceiptFormValues {
+  producerId: string
+  receiptNumber: string
+  receiptDate: string
+  notes: string
+  items: EditableReceiptItem[]
 }
 
 export interface EditableReceiptItem {

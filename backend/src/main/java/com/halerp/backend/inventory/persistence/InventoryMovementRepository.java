@@ -82,4 +82,6 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
     List<InventoryMovement> findAllByMovementTypeAndReferenceTypeAndReferenceIdIn(
             InventoryMovementType movementType, String referenceType, Collection<UUID> referenceIds);
 
+    boolean existsByLotIdInAndMovementTypeNot(Collection<UUID> lotIds, InventoryMovementType movementType);
+
 }

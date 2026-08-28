@@ -8,7 +8,7 @@ import { ReceiptStatusBadge } from './components/ReceiptStatusBadge'
 import { formatDate, formatDateTime, formatMoney, formatQuantity, formatUnitCost } from './format'
 import type { GoodsReceiptResponse, ProducerResponse, ProductResponse } from './types'
 
-type PendingAction = 'complete' | 'cancel' | null
+type PendingAction = 'complete' | 'cancel' | 'reverse' | null
 
 export function GoodsReceiptDetailPage(): React.JSX.Element {
   const { receiptId } = useParams()
@@ -21,6 +21,7 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<PendingAction>(null)
   const [acting, setActing] = useState(false)
+  const [success, setSuccess] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     if (!receiptId || !currentUser) return
@@ -57,13 +58,18 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
     if (!receipt || !pendingAction || acting) return
     setActing(true)
     setError(null)
+    setSuccess(null)
     try {
       if (pendingAction === 'complete') await receivingApi.completeReceipt(receipt.id)
-      else await receivingApi.cancelReceipt(receipt.id)
+      else if (pendingAction === 'cancel') await receivingApi.cancelReceipt(receipt.id)
+      else await receivingApi.reverseReceipt(receipt.id)
+      if (pendingAction === 'reverse') {
+        setSuccess('Tersine alındı. Orijinal işlem geçmişi korunmuştur; stok ve cari etkileri ters kayıtlarla dengelenmiştir.')
+      }
       setPendingAction(null)
       await load()
     } catch (caught) {
-      setError(actionError(caught))
+      setError(actionError(caught, pendingAction))
       setPendingAction(null)
     } finally {
       setActing(false)
@@ -79,12 +85,16 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
         <div className="toolbar-actions">
           <Link className="secondary-link" to="/app/receiving">Listeye dön</Link>
           {receipt?.status === 'DRAFT' && <>
+            <Link className="secondary-link" to={`/app/receiving/${receipt.id}/edit`}>Taslağı Düzenle</Link>
             <button type="button" className="danger-button" onClick={() => setPendingAction('cancel')}>Taslağı İptal Et</button>
             <button type="button" className="primary-button compact" onClick={() => setPendingAction('complete')}>Mal Kabulü Tamamla</button>
           </>}
+          {receipt?.status === 'COMPLETED' && <button type="button" className="danger-button"
+            onClick={() => setPendingAction('reverse')}>Mal Kabulü Tersine Al</button>}
         </div>
       </header>
       {error && <div className="page-error" role="alert">{error}</div>}
+      {success && <div className="success-message" role="status">{success}</div>}
       {receipt && <>
         <section className="detail-grid form-card">
           <Detail label="Üretici" value={producerName ?? 'Üretici kaydı'} />
@@ -105,10 +115,16 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
       </>}
       {pendingAction === 'complete' && <ConfirmDialog title="Mal kabul tamamlansın mı?" confirmLabel="Tamamla" busy={acting} onClose={() => setPendingAction(null)} onConfirm={() => void executeAction()}>
         <p>Bu işlem stok lotlarını oluşturur, stoğu artırır, üretici alacağını kaydeder ve aktif ticari kuralları uygular.</p>
-        <p><strong>Tamamlanan mal kabul mevcut P0 sürümünde iptal edilemez.</strong></p>
+        <p><strong>Tamamlanan mal kabul yalnızca oluşturduğu stoklar hiç tüketilmediyse ters kayıtlarla geri alınabilir.</strong></p>
       </ConfirmDialog>}
       {pendingAction === 'cancel' && <ConfirmDialog title="Taslak iptal edilsin mi?" confirmLabel="Taslağı İptal Et" danger busy={acting} onClose={() => setPendingAction(null)} onConfirm={() => void executeAction()}>
         <p>Bu taslak iptal durumuna alınacak ve artık tamamlanamayacaktır.</p>
+      </ConfirmDialog>}
+      {pendingAction === 'reverse' && <ConfirmDialog title="Mal kabul tersine alınsın mı?"
+        confirmLabel="Mal Kabulü Tersine Al" danger busy={acting} onClose={() => setPendingAction(null)}
+        onConfirm={() => void executeAction()}>
+        <p>Bu işlem tamamlanmış mal kabulü silmez. Orijinal kayıt ve ticari değerler korunur. Mal kabulün oluşturduğu stok ve müstahsil cari hareketleri ters kayıtlarla geri alınır.</p>
+        <p><strong>Bu mal kabule ait stoklardan satış veya başka bir çıkış yapıldıysa işlem gerçekleştirilemez.</strong></p>
       </ConfirmDialog>}
     </div>
   )
@@ -121,7 +137,8 @@ function CommercialSection({ receipt }: { receipt: GoodsReceiptResponse }): Reac
     {receipt.charges.length > 0 && <div className="table-scroll"><table className="data-table charge-table"><thead><tr><th>Tanım</th><th>Hesaplama</th><th>Etki</th><th>Oran / Sabit</th><th>Matrah</th><th>Tutar</th><th>Net etki</th></tr></thead>
       <tbody>{receipt.charges.map(charge => <tr key={charge.id}><td><strong>{charge.chargeName}</strong><small>{charge.chargeCode}</small></td><td>{charge.calculationType === 'PERCENTAGE' ? 'Yüzde' : 'Sabit'}</td><td>{charge.effect === 'ADD' ? 'Ekleme' : 'Kesinti'}</td><td>{charge.calculationType === 'PERCENTAGE' ? `% ${charge.ratePercent}` : formatMoney(charge.fixedAmount)}</td><td>{formatMoney(charge.baseAmount)}</td><td>{formatMoney(charge.amount)}</td><td className={charge.effect === 'DEDUCT' ? 'negative-value' : 'positive-value'}>{formatMoney(charge.signedAmount)}</td></tr>)}</tbody></table></div>}
     {receipt.charges.length === 0 && <p className="muted commercial-empty">Bu işleme uygulanan ticari masraf bulunmuyor.</p>}
-    {receipt.status === 'COMPLETED' && <p className="readonly-note">Tamamlanmış mal kabulleri mevcut sürümde iptal edilemez.</p>}
+    {receipt.status === 'COMPLETED' && <p className="readonly-note">Bu kayıt yalnızca stokları hiç tüketilmediyse ters kayıtlarla geri alınabilir.</p>}
+    {receipt.status === 'REVERSED' && <p className="readonly-note">Tersine alındı. Orijinal ticari değerler ve işlem geçmişi korunmuş, stok ve cari etkileri ters kayıtlarla dengelenmiştir.</p>}
   </section>
 }
 
@@ -135,10 +152,12 @@ function detailError(error: unknown): string {
   }
   return 'Mal kabul bilgileri yüklenemedi.'
 }
-function actionError(error: unknown): string {
+function actionError(error: unknown, action: PendingAction): string {
   if (error instanceof ApiClientError) {
     if (error.details.status === 403) return 'Bu işlem için yetkiniz bulunmuyor.'
-    if (error.details.status === 400 || error.details.status === 409) return error.details.message
+    if (error.details.status === 409 && action === 'reverse') return 'Bu mal kabule ait stoklardan çıkış yapıldığı veya kayıt daha önce tersine alındığı için işlem gerçekleştirilemez. Önce ilgili downstream işlemleri düzeltin.'
+    if (error.details.status === 409) return error.details.message
+    if (error.details.status === 400) return error.details.message
     return error.details.message
   }
   return 'İşlem tamamlanamadı.'

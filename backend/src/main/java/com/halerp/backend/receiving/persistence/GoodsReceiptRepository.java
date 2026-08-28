@@ -14,6 +14,7 @@ import java.util.UUID;
 
 public interface GoodsReceiptRepository extends JpaRepository<GoodsReceipt, UUID> {
     boolean existsByBranchIdAndReceiptNumber(UUID branchId, String receiptNumber);
+    boolean existsByBranchIdAndReceiptNumberAndIdNot(UUID branchId, String receiptNumber, UUID id);
     List<GoodsReceipt> findAllByBranchIdOrderByReceiptDateDescCreatedAtDesc(UUID branchId);
     long countByBranchIdAndStatus(UUID branchId, GoodsReceiptStatus status);
 

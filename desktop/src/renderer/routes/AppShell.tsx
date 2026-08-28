@@ -1,6 +1,7 @@
 import { useAuth } from '../auth/AuthContext'
 import type { UserRole } from '../auth/types'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useUnsavedChanges } from '../shared/UnsavedChangesContext'
 
 interface NavigationItem {
   label: string
@@ -23,6 +24,7 @@ export function AppShell(): React.JSX.Element {
   const { currentUser, selectedBranch, selectBranch, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const { guardAction } = useUnsavedChanges()
   if (!currentUser) return <></>
 
   const visibleNavigation = navigation.filter(item =>
@@ -53,10 +55,14 @@ export function AppShell(): React.JSX.Element {
               <label className="branch-select">
                 <span>Şube</span>
                 <select value={selectedBranch?.id ?? ''} onChange={event => {
-                  selectBranch(event.target.value)
-                  if (location.pathname.startsWith('/app/receiving')) navigate('/app/receiving')
-                  if (location.pathname.startsWith('/app/sales')) navigate('/app/sales')
-                  if (location.pathname.startsWith('/app/inventory')) navigate('/app/inventory')
+                  const branchId = event.target.value
+                  event.currentTarget.value = selectedBranch?.id ?? ''
+                  guardAction(() => {
+                    selectBranch(branchId)
+                    if (location.pathname.startsWith('/app/receiving')) navigate('/app/receiving')
+                    if (location.pathname.startsWith('/app/sales')) navigate('/app/sales')
+                    if (location.pathname.startsWith('/app/inventory')) navigate('/app/inventory')
+                  })
                 }}>
                   {currentUser.accessibleBranches.map(branch => (
                     <option value={branch.id} key={branch.id}>{branch.code} · {branch.name}</option>
@@ -68,7 +74,7 @@ export function AppShell(): React.JSX.Element {
               <strong>{currentUser.firstName} {currentUser.lastName}</strong>
               <span>{currentUser.roles.join(' · ')}</span>
             </div>
-            <button className="secondary-button" type="button" onClick={logout}>Çıkış</button>
+            <button className="secondary-button" type="button" onClick={() => guardAction(logout)}>Çıkış</button>
           </div>
         </header>
         <main className="content-area"><Outlet /></main>

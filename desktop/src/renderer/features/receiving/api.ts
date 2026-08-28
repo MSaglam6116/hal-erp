@@ -1,6 +1,6 @@
 import { apiRequest } from '../../api/client'
 import type {
-  CreateGoodsReceiptRequest, GoodsReceiptResponse, ProducerResponse, ProductResponse
+  CreateGoodsReceiptRequest, GoodsReceiptResponse, ProducerResponse, ProductResponse, UpdateGoodsReceiptRequest
 } from './types'
 
 export const receivingApi = {
@@ -12,8 +12,14 @@ export const receivingApi = {
     }),
   getReceipt: (receiptId: string) =>
     apiRequest<GoodsReceiptResponse>(`/api/goods-receipts/${receiptId}`),
+  updateReceipt: (receiptId: string, payload: UpdateGoodsReceiptRequest) =>
+    apiRequest<GoodsReceiptResponse>(`/api/goods-receipts/${receiptId}`, {
+      method: 'PUT', body: JSON.stringify(payload)
+    }),
   completeReceipt: (receiptId: string) =>
     apiRequest<GoodsReceiptResponse>(`/api/goods-receipts/${receiptId}/complete`, { method: 'POST' }),
+  reverseReceipt: (receiptId: string) =>
+    apiRequest<GoodsReceiptResponse>(`/api/goods-receipts/${receiptId}/reverse`, { method: 'POST' }),
   cancelReceipt: (receiptId: string) =>
     apiRequest<GoodsReceiptResponse>(`/api/goods-receipts/${receiptId}/cancel`, { method: 'POST' }),
   listProducers: (organizationId: string) =>

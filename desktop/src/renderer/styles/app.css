@@ -82,6 +82,7 @@ button { cursor: pointer; }
 .status-draft { color: #765c18; background: #fff3cb; }
 .status-completed { color: #226044; background: #dff2e8; }
 .status-cancelled { color: #7c403a; background: #f8e4e1; }
+.status-reversed { color: #6c3f62; background: #f2e5ef; }
 .status-active { color: #226044; background: #dff2e8; }
 .status-inactive { color: #665f55; background: #ece9e4; }
 .status-legacy { color: #80502f; background: #fff0dc; }

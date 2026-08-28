@@ -49,8 +49,9 @@ export function ReceiptItemsEditor({ items, products, errors, disabled, onChange
                 <option value="">Ürün seçin</option>
                 {products.map(product => (
                   <option key={product.id} value={product.id}
-                    disabled={selectedProducts.has(product.id) && product.id !== item.productId}>
-                    {product.code} · {product.name}
+                    disabled={(selectedProducts.has(product.id) && product.id !== item.productId)
+                      || (!product.active && product.id !== item.productId)}>
+                    {product.code} · {product.name}{!product.active ? ' · Pasif' : ''}
                   </option>
                 ))}
               </select>
