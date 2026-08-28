@@ -1,0 +1,31 @@
+package com.halerp.backend.audit.persistence;
+
+import com.halerp.backend.audit.domain.*;
+import org.springframework.data.domain.*;
+import org.springframework.data.jpa.repository.*;
+import org.springframework.data.repository.query.Param;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public interface AuditEventRepository extends JpaRepository<AuditEvent, UUID> {
+    @EntityGraph(attributePaths = {"actorUser", "branch"})
+    @Query("""
+            select event from AuditEvent event
+            where event.organization.id = :organizationId
+              and (:fromTime is null or event.occurredAt >= :fromTime)
+              and (:toTime is null or event.occurredAt <= :toTime)
+              and (:actorUserId is null or event.actorUser.id = :actorUserId)
+              and (:actorUsername is null or lower(event.actorUser.username) like lower(concat('%', :actorUsername, '%')))
+              and (:branchId is null or event.branch.id = :branchId)
+              and (:entityType is null or event.entityType = :entityType)
+              and (:entityId is null or event.entityId = :entityId)
+              and (:action is null or event.action = :action)
+            """)
+    Page<AuditEvent> search(
+            @Param("organizationId") UUID organizationId,
+            @Param("fromTime") Instant fromTime, @Param("toTime") Instant toTime,
+            @Param("actorUserId") UUID actorUserId, @Param("actorUsername") String actorUsername,
+            @Param("branchId") UUID branchId, @Param("entityType") AuditEntityType entityType,
+            @Param("entityId") UUID entityId, @Param("action") AuditAction action, Pageable pageable);
+}

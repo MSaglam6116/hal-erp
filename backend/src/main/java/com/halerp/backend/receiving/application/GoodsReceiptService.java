@@ -1,5 +1,8 @@
 package com.halerp.backend.receiving.application;
 
+import com.halerp.backend.audit.application.AuditService;
+import com.halerp.backend.audit.domain.AuditAction;
+import com.halerp.backend.audit.domain.AuditEntityType;
 import com.halerp.backend.commercial.api.dto.GoodsReceiptChargeResponse;
 import com.halerp.backend.commercial.application.*;
 import com.halerp.backend.commercial.domain.*;
@@ -56,6 +59,7 @@ public class GoodsReceiptService {
     private final CommercialRuleResolver commercialRuleResolver;
     private final CommercialChargeCalculationService commercialCalculationService;
     private final FinancialLedgerService financialLedgerService;
+    private final AuditService auditService;
 
     public GoodsReceiptService(GoodsReceiptRepository receiptRepository,
                                GoodsReceiptItemRepository itemRepository,
@@ -68,7 +72,8 @@ public class GoodsReceiptService {
                                GoodsReceiptChargeRepository chargeRepository,
                                CommercialRuleResolver commercialRuleResolver,
                                CommercialChargeCalculationService commercialCalculationService,
-                               FinancialLedgerService financialLedgerService) {
+                               FinancialLedgerService financialLedgerService,
+                               AuditService auditService) {
         this.receiptRepository = receiptRepository;
         this.itemRepository = itemRepository;
         this.branchRepository = branchRepository;
@@ -81,6 +86,7 @@ public class GoodsReceiptService {
         this.commercialRuleResolver = commercialRuleResolver;
         this.commercialCalculationService = commercialCalculationService;
         this.financialLedgerService = financialLedgerService;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -121,6 +127,9 @@ public class GoodsReceiptService {
                         item.unitCost(), trimToNull(item.notes())))
                 .toList();
         itemRepository.saveAll(items);
+        auditService.record(organizationId, branchId, AuditEntityType.GOODS_RECEIPT, receipt.getId(),
+                AuditAction.CREATE,
+                Map.of("receiptNumber", receipt.getReceiptNumber(), "itemCount", items.size()));
         return toResponse(receipt, items, Map.of());
     }
 
@@ -208,6 +217,9 @@ public class GoodsReceiptService {
                     "Producer purchase " + receipt.getReceiptNumber());
             receipt.complete(purchaseSubtotal, chargeTotal, producerPayableAmount);
             receiptRepository.saveAndFlush(receipt);
+            auditService.record(receipt.getOrganization().getId(), receipt.getBranch().getId(),
+                    AuditEntityType.GOODS_RECEIPT, receipt.getId(), AuditAction.COMPLETE,
+                    Map.of("fromStatus", GoodsReceiptStatus.DRAFT, "toStatus", GoodsReceiptStatus.COMPLETED));
             return toResponse(receipt, items, loadChargesByReceipt(List.of(receipt.getId())));
         } catch (DataIntegrityViolationException exception) {
             throw new ReceiptCompletionConflictException();
@@ -226,6 +238,9 @@ public class GoodsReceiptService {
         }
         receipt.cancel();
         receiptRepository.saveAndFlush(receipt);
+        auditService.record(receipt.getOrganization().getId(), receipt.getBranch().getId(),
+                AuditEntityType.GOODS_RECEIPT, receipt.getId(), AuditAction.CANCEL,
+                Map.of("fromStatus", GoodsReceiptStatus.DRAFT, "toStatus", GoodsReceiptStatus.CANCELLED));
         return toResponse(receipt, itemRepository.findAllByGoodsReceiptIdOrderById(id),
                 loadChargesByReceipt(List.of(id)));
     }

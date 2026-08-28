@@ -1,5 +1,8 @@
 package com.halerp.backend.commercial.application;
 
+import com.halerp.backend.audit.application.AuditService;
+import com.halerp.backend.audit.domain.AuditAction;
+import com.halerp.backend.audit.domain.AuditEntityType;
 import com.halerp.backend.commercial.api.dto.*;
 import com.halerp.backend.commercial.domain.*;
 import com.halerp.backend.commercial.persistence.CommercialChargeDefinitionRepository;
@@ -17,11 +20,14 @@ import java.util.*;
 public class CommercialChargeDefinitionService {
     private final CommercialChargeDefinitionRepository definitionRepository;
     private final OrganizationRepository organizationRepository;
+    private final AuditService auditService;
 
     public CommercialChargeDefinitionService(CommercialChargeDefinitionRepository definitionRepository,
-                                             OrganizationRepository organizationRepository) {
+                                             OrganizationRepository organizationRepository,
+                                             AuditService auditService) {
         this.definitionRepository = definitionRepository;
         this.organizationRepository = organizationRepository;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -44,6 +50,8 @@ public class CommercialChargeDefinitionService {
                             request.calculationType(), values.rate(), values.fixedAmount(), request.transactionType(),
                             request.effect(), request.baseType(), request.autoApply(), request.effectiveFrom(),
                             request.effectiveTo()));
+            auditService.record(organizationId, null, AuditEntityType.COMMERCIAL_RULE, definition.getId(),
+                    AuditAction.CREATE, Map.of("code", definition.getCode()));
             return toResponse(definition);
         } catch (DataIntegrityViolationException exception) {
             throw new DuplicateCommercialChargeCodeException(code);
@@ -63,8 +71,13 @@ public class CommercialChargeDefinitionService {
     @Transactional
     public CommercialChargeDefinitionResponse updateActive(UUID id, boolean active) {
         CommercialChargeDefinition definition = getDefinition(id);
+        boolean oldActive = definition.isActive();
         definition.setActive(active);
-        return toResponse(definitionRepository.saveAndFlush(definition));
+        CommercialChargeDefinition saved = definitionRepository.saveAndFlush(definition);
+        auditService.record(saved.getOrganization().getId(), null, AuditEntityType.COMMERCIAL_RULE, saved.getId(),
+                active ? AuditAction.ACTIVATE : AuditAction.DEACTIVATE,
+                Map.of("fromActive", oldActive, "toActive", active, "code", saved.getCode()));
+        return toResponse(saved);
     }
 
     private CommercialChargeDefinition getDefinition(UUID id) {

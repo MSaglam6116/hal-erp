@@ -1,5 +1,8 @@
 package com.halerp.backend.sale.application;
 
+import com.halerp.backend.audit.application.AuditService;
+import com.halerp.backend.audit.domain.AuditAction;
+import com.halerp.backend.audit.domain.AuditEntityType;
 import com.halerp.backend.commercial.api.dto.SaleChargeResponse;
 import com.halerp.backend.commercial.application.*;
 import com.halerp.backend.commercial.domain.*;
@@ -51,6 +54,7 @@ public class SaleService {
     private final CommercialRuleResolver commercialRuleResolver;
     private final CommercialChargeCalculationService commercialCalculationService;
     private final FinancialLedgerService financialLedgerService;
+    private final AuditService auditService;
 
     public SaleService(SaleRepository saleRepository, SaleItemRepository itemRepository,
                        SaleItemLotAllocationRepository allocationRepository, BranchRepository branchRepository,
@@ -58,7 +62,7 @@ public class SaleService {
                        LotRepository lotRepository, InventoryMovementRepository movementRepository,
                        SaleChargeRepository saleChargeRepository, CommercialRuleResolver commercialRuleResolver,
                        CommercialChargeCalculationService commercialCalculationService,
-                       FinancialLedgerService financialLedgerService) {
+                       FinancialLedgerService financialLedgerService, AuditService auditService) {
         this.saleRepository = saleRepository;
         this.itemRepository = itemRepository;
         this.allocationRepository = allocationRepository;
@@ -71,6 +75,7 @@ public class SaleService {
         this.commercialRuleResolver = commercialRuleResolver;
         this.commercialCalculationService = commercialCalculationService;
         this.financialLedgerService = financialLedgerService;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -111,6 +116,8 @@ public class SaleService {
                         item.request().unitPrice(), item.lineTotal(), trimToNull(item.request().notes())))
                 .toList();
         itemRepository.saveAll(items);
+        auditService.record(organization.getId(), branch.getId(), AuditEntityType.SALE, sale.getId(),
+                AuditAction.CREATE, Map.of("saleNumber", sale.getSaleNumber(), "itemCount", items.size()));
         return toResponse(sale, items, Map.of(), Map.of());
     }
 
@@ -187,6 +194,9 @@ public class SaleService {
                     sale.getSaleDate(), "SALE", sale.getId(), "Customer sale " + sale.getSaleNumber());
             sale.complete(chargeTotal, finalTotal);
             saleRepository.saveAndFlush(sale);
+            auditService.record(sale.getOrganization().getId(), sale.getBranch().getId(), AuditEntityType.SALE,
+                    sale.getId(), AuditAction.COMPLETE,
+                    Map.of("fromStatus", SaleStatus.DRAFT, "toStatus", SaleStatus.COMPLETED));
             return toResponse(sale, items, groupAllocations(allocations), loadChargesBySale(List.of(sale.getId())));
         } catch (DataIntegrityViolationException | PessimisticLockingFailureException exception) {
             throw new SaleCompletionConflictException();
@@ -203,6 +213,7 @@ public class SaleService {
         if (sale.getStatus() == SaleStatus.DRAFT) {
             sale.cancel();
             saleRepository.saveAndFlush(sale);
+            recordCancellation(sale, SaleStatus.DRAFT);
             return toResponse(sale, items, Map.of(), loadChargesBySale(List.of(sale.getId())));
         }
 
@@ -232,10 +243,17 @@ public class SaleService {
                     sale.getSaleDate(), "Customer sale cancellation " + sale.getSaleNumber());
             sale.cancel();
             saleRepository.saveAndFlush(sale);
+            recordCancellation(sale, SaleStatus.COMPLETED);
             return toResponse(sale, items, groupAllocations(allocations), loadChargesBySale(List.of(sale.getId())));
         } catch (DataIntegrityViolationException | PessimisticLockingFailureException exception) {
             throw new SaleCancellationConflictException();
         }
+    }
+
+    private void recordCancellation(Sale sale, SaleStatus fromStatus) {
+        auditService.record(sale.getOrganization().getId(), sale.getBranch().getId(), AuditEntityType.SALE,
+                sale.getId(), AuditAction.CANCEL,
+                Map.of("fromStatus", fromStatus, "toStatus", SaleStatus.CANCELLED));
     }
 
     private List<SaleItemLotAllocation> allocateItem(Sale sale, SaleItem item, Product product) {

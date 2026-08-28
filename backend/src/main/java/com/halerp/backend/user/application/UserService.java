@@ -1,5 +1,8 @@
 package com.halerp.backend.user.application;
 
+import com.halerp.backend.audit.application.AuditService;
+import com.halerp.backend.audit.domain.AuditAction;
+import com.halerp.backend.audit.domain.AuditEntityType;
 import com.halerp.backend.organization.domain.Branch;
 import com.halerp.backend.organization.persistence.BranchRepository;
 import com.halerp.backend.shared.security.CurrentUser;
@@ -23,14 +26,17 @@ public class UserService {
     private final BranchRepository branchRepository;
     private final PasswordEncoder passwordEncoder;
     private final CurrentUser currentUser;
+    private final AuditService auditService;
 
     public UserService(AppUserRepository userRepository, UserBranchAccessRepository branchAccessRepository,
-                       BranchRepository branchRepository, PasswordEncoder passwordEncoder, CurrentUser currentUser) {
+                       BranchRepository branchRepository, PasswordEncoder passwordEncoder, CurrentUser currentUser,
+                       AuditService auditService) {
         this.userRepository = userRepository;
         this.branchAccessRepository = branchAccessRepository;
         this.branchRepository = branchRepository;
         this.passwordEncoder = passwordEncoder;
         this.currentUser = currentUser;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -53,6 +59,8 @@ public class UserService {
         } catch (DataIntegrityViolationException exception) {
             throw new DuplicateUsernameException(username);
         }
+        auditService.record(organizationId, null, AuditEntityType.USER, user.getId(), AuditAction.CREATE,
+                Map.of("username", user.getUsername()));
         return toResponse(user, visibleBranches(user, branches.values()));
     }
 
@@ -78,8 +86,12 @@ public class UserService {
     @Transactional
     public UserResponse updateActive(UUID id, boolean active) {
         AppUser user = requireOwnOrganization(id);
+        boolean oldActive = user.isActive();
         user.setActive(active);
         userRepository.saveAndFlush(user);
+        auditService.record(user.getOrganization().getId(), null, AuditEntityType.USER, user.getId(),
+                active ? AuditAction.ACTIVATE : AuditAction.DEACTIVATE,
+                Map.of("fromActive", oldActive, "toActive", active, "username", user.getUsername()));
         List<Branch> branches = branchAccessRepository.findAllByUserIdOrderByBranchNameAsc(id).stream()
                 .map(UserBranchAccess::getBranch).toList();
         return toResponse(user, visibleBranches(user, branches));

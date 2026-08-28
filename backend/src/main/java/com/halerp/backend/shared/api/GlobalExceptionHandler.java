@@ -1,6 +1,7 @@
 package com.halerp.backend.shared.api;
 
 import com.halerp.backend.auth.application.InvalidCredentialsException;
+import com.halerp.backend.audit.application.InvalidAuditFilterException;
 import com.halerp.backend.commercial.application.*;
 import com.halerp.backend.customer.application.CustomerNotFoundException;
 import com.halerp.backend.financial.application.*;
@@ -99,6 +100,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidCommercialChargeConfigurationException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidCommercialConfiguration(RuntimeException exception,
                                                                                   HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(InvalidAuditFilterException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidAuditFilter(RuntimeException exception,
+                                                                      HttpServletRequest request) {
         return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
     }
 

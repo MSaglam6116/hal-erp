@@ -1,0 +1,103 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, Navigate } from 'react-router-dom'
+import { ApiClientError } from '../../api/client'
+import { useAuth } from '../../auth/AuthContext'
+import { formatDateTime } from '../../shared/format'
+import { auditApi } from './api'
+import type { AuditAction, AuditEntityType, AuditEvent, AuditPageResponse } from './types'
+
+const actions: AuditAction[] = ['CREATE', 'UPDATE', 'COMPLETE', 'CANCEL', 'REVERSE', 'ACTIVATE',
+  'DEACTIVATE', 'ACCESS_UPDATE', 'PASSWORD_RESET', 'PASSWORD_CHANGE']
+const entities: AuditEntityType[] = ['GOODS_RECEIPT', 'SALE', 'CUSTOMER_COLLECTION', 'PRODUCER_PAYMENT',
+  'STOCK_ADJUSTMENT', 'STOCK_TRANSFER', 'CUSTOMER', 'PRODUCER', 'PRODUCT', 'COMMERCIAL_RULE',
+  'USER', 'COMPANY', 'BRANCH']
+
+const actionLabels: Record<AuditAction, string> = {
+  CREATE: 'Oluşturma', UPDATE: 'Güncelleme', COMPLETE: 'Tamamlama', CANCEL: 'İptal',
+  REVERSE: 'Ters Kayıt', ACTIVATE: 'Aktifleştirme', DEACTIVATE: 'Pasifleştirme',
+  ACCESS_UPDATE: 'Erişim Güncelleme', PASSWORD_RESET: 'Parola Sıfırlama', PASSWORD_CHANGE: 'Parola Değiştirme'
+}
+const entityLabels: Record<AuditEntityType, string> = {
+  GOODS_RECEIPT: 'Mal Kabul', SALE: 'Satış', CUSTOMER_COLLECTION: 'Müşteri Tahsilatı',
+  PRODUCER_PAYMENT: 'Müstahsil Ödemesi', STOCK_ADJUSTMENT: 'Stok Düzeltmesi',
+  STOCK_TRANSFER: 'Şube Transferi', CUSTOMER: 'Müşteri', PRODUCER: 'Müstahsil', PRODUCT: 'Ürün',
+  COMMERCIAL_RULE: 'Ticari Kural', USER: 'Kullanıcı', COMPANY: 'Şirket', BRANCH: 'Şube'
+}
+
+function sourcePath(event: AuditEvent, canViewUsers: boolean): string | null {
+  const paths: Partial<Record<AuditEntityType, string>> = {
+    SALE: `/app/sales/${event.entityId}`, GOODS_RECEIPT: `/app/receiving/${event.entityId}`,
+    USER: canViewUsers ? `/app/users/${event.entityId}` : '', CUSTOMER: `/app/definitions/customers/${event.entityId}`,
+    PRODUCER: `/app/definitions/producers/${event.entityId}`, PRODUCT: `/app/definitions/products/${event.entityId}`,
+    COMMERCIAL_RULE: `/app/definitions/commercial-rules/${event.entityId}`
+  }
+  return paths[event.entityType] || null
+}
+
+function metadataSummary(event: AuditEvent): React.JSX.Element {
+  const metadata = event.metadata
+  if (metadata.fromStatus && metadata.toStatus) return <span>{String(metadata.fromStatus)} → {String(metadata.toStatus)}</span>
+  if (typeof metadata.fromActive === 'boolean' && typeof metadata.toActive === 'boolean') {
+    return <span>{metadata.fromActive ? 'Aktif' : 'Pasif'} → {metadata.toActive ? 'Aktif' : 'Pasif'}</span>
+  }
+  const parts = [metadata.saleNumber, metadata.receiptNumber, metadata.referenceNumber, metadata.username, metadata.code]
+    .filter(value => value != null).map(String)
+  if (metadata.itemCount != null) parts.push(`${metadata.itemCount} kalem`)
+  if (metadata.amount != null) parts.push(`${metadata.amount} TL`)
+  if (parts.length) return <span>{parts.join(' · ')}</span>
+  const entries = Object.entries(metadata)
+  return entries.length ? <details className="audit-metadata"><summary>Teknik ayrıntı</summary>{entries.map(([key, value]) =>
+    <span key={key}>{key}: {String(value)}</span>)}</details> : <span>—</span>
+}
+
+function auditError(error: unknown): string {
+  if (error instanceof ApiClientError) return error.details.message
+  return 'Denetim kayıtları yüklenemedi.'
+}
+
+export function AuditPage(): React.JSX.Element {
+  const { currentUser } = useAuth()
+  const allowed = currentUser?.roles.some(role => role === 'ORG_ADMIN' || role === 'MANAGER') ?? false
+  const [data, setData] = useState<AuditPageResponse | null>(null)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [actor, setActor] = useState('')
+  const [branchId, setBranchId] = useState('')
+  const [entityType, setEntityType] = useState<AuditEntityType | ''>('')
+  const [action, setAction] = useState<AuditAction | ''>('')
+  const [page, setPage] = useState(0)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    if (!allowed) return
+    setLoading(true); setError(null)
+    try {
+      setData(await auditApi.list({
+        page, size: 25, actorUsername: actor.trim() || undefined, branchId: branchId || undefined,
+        entityType: entityType || undefined, action: action || undefined,
+        from: from ? new Date(`${from}T00:00:00`).toISOString() : undefined,
+        to: to ? new Date(`${to}T23:59:59.999`).toISOString() : undefined
+      }))
+    } catch (caught) { setError(auditError(caught)) } finally { setLoading(false) }
+  }, [allowed, page, actor, branchId, entityType, action, from, to])
+
+  useEffect(() => { void load() }, [load])
+  if (!allowed) return <Navigate to="/app" replace />
+
+  return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Yönetim</p>
+    <h1>Denetim Kaydı</h1><p>Önemli iş olaylarının organizasyon kapsamlı, değiştirilemez işlem geçmişi.</p></div>
+    <button className="secondary-button" disabled={loading} onClick={() => void load()}>Yenile</button></header>
+    <section className="audit-filters form-card">
+      <label className="field"><span>Başlangıç</span><input type="date" value={from} onChange={event => { setFrom(event.target.value); setPage(0) }} /></label>
+      <label className="field"><span>Bitiş</span><input type="date" value={to} onChange={event => { setTo(event.target.value); setPage(0) }} /></label>
+      <label className="field"><span>Kullanıcı</span><input value={actor} onChange={event => { setActor(event.target.value); setPage(0) }} placeholder="Kullanıcı adı" /></label>
+      <label className="field"><span>Şube</span><select value={branchId} onChange={event => { setBranchId(event.target.value); setPage(0) }}><option value="">Tümü</option>{currentUser?.accessibleBranches.map(branch => <option key={branch.id} value={branch.id}>{branch.code} · {branch.name}</option>)}</select></label>
+      <label className="field"><span>Varlık</span><select value={entityType} onChange={event => { setEntityType(event.target.value as AuditEntityType | ''); setPage(0) }}><option value="">Tümü</option>{entities.map(value => <option key={value} value={value}>{entityLabels[value]}</option>)}</select></label>
+      <label className="field"><span>Eylem</span><select value={action} onChange={event => { setAction(event.target.value as AuditAction | ''); setPage(0) }}><option value="">Tümü</option>{actions.map(value => <option key={value} value={value}>{actionLabels[value]}</option>)}</select></label>
+    </section>
+    {error && <div className="page-error" role="alert">{error}</div>}
+    <section className="table-card table-scroll">{loading && !data ? <div className="loading-state">Denetim kayıtları yükleniyor…</div> : !data?.content.length ? <div className="empty-state"><strong>Kayıt bulunamadı.</strong><p>Seçili filtrelerde denetim olayı yok.</p></div> : <table className="data-table audit-table"><thead><tr><th>Tarih / Saat</th><th>Kullanıcı</th><th>Eylem</th><th>Varlık</th><th>Şube</th><th>Özet</th><th></th></tr></thead><tbody>{data.content.map(event => { const path = sourcePath(event, currentUser?.roles.includes('ORG_ADMIN') ?? false); return <tr key={event.id}><td>{formatDateTime(event.occurredAt)}</td><td>{event.actorUsername ?? 'Sistem'}</td><td><span className="audit-action">{actionLabels[event.action]}</span></td><td>{entityLabels[event.entityType]}<small className="audit-id">{event.entityId}</small></td><td>{event.branchCode ? `${event.branchCode} · ${event.branchName}` : 'Organizasyon geneli'}</td><td>{metadataSummary(event)}</td><td>{path && <Link className="table-link" to={path}>Kaynağı aç</Link>}</td></tr> })}</tbody></table>}</section>
+    {data && data.totalPages > 0 && <footer className="pagination"><span>Toplam {data.totalElements} kayıt · Sayfa {data.number + 1}/{data.totalPages}</span><div><button className="secondary-button" disabled={data.first || loading} onClick={() => setPage(value => value - 1)}>Önceki</button><button className="secondary-button" disabled={data.last || loading} onClick={() => setPage(value => value + 1)}>Sonraki</button></div></footer>}
+  </div>
+}

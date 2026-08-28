@@ -130,6 +130,16 @@ button { cursor: pointer; }
 .selection-card small { color: #6e7b74; line-height: 1.4; }
 .compact-empty { padding: 20px; }
 .admin-risk { padding: 10px 12px; border-radius: 8px; color: #7b402e; background: #fff0e8; }
+.audit-filters { display: grid; grid-template-columns: repeat(6, minmax(135px, 1fr)); gap: 12px; padding: 16px; }
+.audit-table td { white-space: normal; min-width: 110px; }
+.audit-table td:nth-child(6) { min-width: 180px; }
+.audit-action { display: inline-flex; padding: 4px 8px; border-radius: 6px; color: #28533f; background: #e4f0e9; font-size: 11px; font-weight: 750; }
+.audit-id { display: block; max-width: 150px; margin-top: 3px; overflow: hidden; color: #89928d; font-size: 9px; text-overflow: ellipsis; }
+.audit-metadata { color: #68756e; font-size: 11px; }
+.audit-metadata summary { cursor: pointer; color: #286047; font-weight: 700; }
+.audit-metadata span { display: block; margin-top: 3px; }
+.pagination { display: flex; align-items: center; justify-content: space-between; color: #68756e; font-size: 12px; }
+.pagination div { display: flex; gap: 8px; }
 
 .dashboard-page { display: grid; gap: 24px; max-width: 1500px; margin: 0 auto; }
 .dashboard-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }

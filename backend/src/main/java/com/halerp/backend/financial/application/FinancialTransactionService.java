@@ -1,5 +1,8 @@
 package com.halerp.backend.financial.application;
 
+import com.halerp.backend.audit.application.AuditService;
+import com.halerp.backend.audit.domain.AuditAction;
+import com.halerp.backend.audit.domain.AuditEntityType;
 import com.halerp.backend.customer.application.CustomerNotFoundException;
 import com.halerp.backend.customer.domain.Customer;
 import com.halerp.backend.customer.persistence.CustomerRepository;
@@ -16,6 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -26,14 +31,16 @@ public class FinancialTransactionService {
     private final CustomerRepository customerRepository;
     private final ProducerRepository producerRepository;
     private final FinancialLedgerService ledgerService;
+    private final AuditService auditService;
 
     public FinancialTransactionService(CustomerCollectionRepository collectionRepository,
             ProducerPaymentRepository paymentRepository, BranchRepository branchRepository,
             CustomerRepository customerRepository, ProducerRepository producerRepository,
-            FinancialLedgerService ledgerService) {
+            FinancialLedgerService ledgerService, AuditService auditService) {
         this.collectionRepository = collectionRepository; this.paymentRepository = paymentRepository;
         this.branchRepository = branchRepository; this.customerRepository = customerRepository;
         this.producerRepository = producerRepository; this.ledgerService = ledgerService;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -50,6 +57,9 @@ public class FinancialTransactionService {
         ledgerService.recordMovement(organization.getId(), FinancialPartyType.CUSTOMER, customerId,
                 FinancialMovementType.CUSTOMER_COLLECTION, amount.negate(), request.collectionDate(),
                 "CUSTOMER_COLLECTION", collection.getId(), "Customer collection");
+        auditService.record(organization.getId(), branch.getId(), AuditEntityType.CUSTOMER_COLLECTION,
+                collection.getId(), AuditAction.CREATE,
+                financialMetadata(collection.getReferenceNumber(), amount));
         return toResponse(collection);
     }
 
@@ -66,6 +76,10 @@ public class FinancialTransactionService {
                 collection.getCollectionDate(), "Customer collection cancellation");
         collection.cancel();
         collectionRepository.saveAndFlush(collection);
+        auditService.record(collection.getOrganization().getId(), collection.getBranch().getId(),
+                AuditEntityType.CUSTOMER_COLLECTION, collection.getId(), AuditAction.CANCEL,
+                Map.of("fromStatus", FinancialTransactionStatus.COMPLETED,
+                        "toStatus", FinancialTransactionStatus.CANCELLED));
         return toResponse(collection);
     }
 
@@ -83,6 +97,8 @@ public class FinancialTransactionService {
         ledgerService.recordMovement(organization.getId(), FinancialPartyType.PRODUCER, producerId,
                 FinancialMovementType.PRODUCER_PAYMENT, amount.negate(), request.paymentDate(),
                 "PRODUCER_PAYMENT", payment.getId(), "Producer payment");
+        auditService.record(organization.getId(), branch.getId(), AuditEntityType.PRODUCER_PAYMENT,
+                payment.getId(), AuditAction.CREATE, financialMetadata(payment.getReferenceNumber(), amount));
         return toResponse(payment);
     }
 
@@ -99,6 +115,10 @@ public class FinancialTransactionService {
                 payment.getPaymentDate(), "Producer payment cancellation");
         payment.cancel();
         paymentRepository.saveAndFlush(payment);
+        auditService.record(payment.getOrganization().getId(), payment.getBranch().getId(),
+                AuditEntityType.PRODUCER_PAYMENT, payment.getId(), AuditAction.CANCEL,
+                Map.of("fromStatus", FinancialTransactionStatus.COMPLETED,
+                        "toStatus", FinancialTransactionStatus.CANCELLED));
         return toResponse(payment);
     }
 
@@ -120,6 +140,12 @@ public class FinancialTransactionService {
         return value;
     }
     private static String trimToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
+    private static Map<String, Object> financialMetadata(String referenceNumber, BigDecimal amount) {
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        if (referenceNumber != null) metadata.put("referenceNumber", referenceNumber);
+        metadata.put("amount", amount);
+        return metadata;
+    }
     private static CustomerCollectionResponse toResponse(CustomerCollection c) {
         return new CustomerCollectionResponse(c.getId(), c.getOrganization().getId(), c.getCompany().getId(),
                 c.getBranch().getId(), c.getCustomer().getId(), c.getAmount(), c.getCollectionDate(),
