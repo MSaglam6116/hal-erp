@@ -108,6 +108,28 @@ button { cursor: pointer; }
 .definition-cards span { color: #6a7770; font-size: 13px; line-height: 1.5; }
 .definition-cards b { align-self: end; color: #286047; font-size: 12px; }
 .rule-notice { margin: 0; padding: 13px 16px; }
+.access-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.compact-chips { max-width: 320px; gap: 4px; }
+.access-chip { display: inline-flex; padding: 5px 8px; border-radius: 7px; color: #385849; background: #eaf3ee; font-size: 11px; font-weight: 700; }
+.role-chip { color: #28533f; background: #dfeee6; }
+.self-label { display: block; margin-top: 3px; color: #36735a; }
+.self-badge { padding: 4px 9px; border-radius: 999px; color: #28533f; background: #dfeee6; font-size: 11px; font-weight: 750; }
+.user-list-toolbar { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
+.filter-field { display: grid; gap: 6px; width: 180px; color: #657169; font-size: 11px; font-weight: 700; }
+.filter-field select { height: 40px; padding: 0 10px; border: 1px solid #ccd5d0; border-radius: 8px; background: white; }
+.user-create-form { display: grid; gap: 20px; }
+.user-create-form > .form-actions { display: flex; }
+.field small { color: #748078; font-size: 11px; font-weight: 500; line-height: 1.45; }
+.password-input { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.access-section { padding: 22px; }
+.role-options, .branch-options { display: grid; grid-template-columns: repeat(2, minmax(280px, 1fr)); gap: 10px; }
+.selection-card { display: flex; align-items: flex-start; gap: 11px; padding: 14px; border: 1px solid #dbe3de; border-radius: 9px; background: #fbfcfb; cursor: pointer; }
+.selection-card.selected { border-color: #78a38d; background: #eef6f2; }
+.selection-card input { margin-top: 3px; accent-color: #286047; }
+.selection-card span { display: grid; gap: 4px; }
+.selection-card small { color: #6e7b74; line-height: 1.4; }
+.compact-empty { padding: 20px; }
+.admin-risk { padding: 10px 12px; border-radius: 8px; color: #7b402e; background: #fff0e8; }
 .field-error, .line-error { color: #a03830; font-size: 11px; font-weight: 600; }
 .item-editor { padding: 20px; }
 .section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 16px; }

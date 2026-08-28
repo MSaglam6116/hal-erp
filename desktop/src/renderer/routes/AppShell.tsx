@@ -15,7 +15,7 @@ const navigation: NavigationItem[] = [
   { label: 'Stok', path: '/app/inventory', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING'] },
   { label: 'Cari', path: '/app/current-accounts', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'CASHIER'] },
   { label: 'Tanımlar', path: '/app/definitions', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING', 'CASHIER'] },
-  { label: 'Kullanıcılar', roles: ['ORG_ADMIN'] }
+  { label: 'Kullanıcılar', path: '/app/users', roles: ['ORG_ADMIN'] }
 ]
 
 export function AppShell(): React.JSX.Element {
