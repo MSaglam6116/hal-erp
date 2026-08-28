@@ -1,5 +1,5 @@
 import { apiRequest } from '../../api/client'
-import type { BranchResponse, CommercialRuleResponse, CompanyResponse, CreateBranchRequest, CreateCommercialRuleRequest, CreateCompanyRequest, CreateCustomerRequest, CreateProducerRequest, CreateProductRequest, CustomerResponse, ProducerResponse, ProductResponse, UpdateCustomerRequest, UpdateProducerRequest, UpdateProductRequest } from './types'
+import type { BranchResponse, CloneCommercialRuleRequest, CommercialRuleOverlapResponse, CommercialRulePreviewRequest, CommercialRulePreviewResponse, CommercialRuleResponse, CompanyResponse, CreateBranchRequest, CreateCommercialRuleRequest, CreateCompanyRequest, CreateCustomerRequest, CreateProducerRequest, CreateProductRequest, CustomerResponse, ProducerResponse, ProductResponse, UpdateCustomerRequest, UpdateProducerRequest, UpdateProductRequest } from './types'
 
 function active<T>(path: string, value: boolean): Promise<T> {
   return apiRequest<T>(path, { method: 'PATCH', body: JSON.stringify({ active: value }) })
@@ -23,6 +23,10 @@ export const definitionsApi = {
   listRules: (organizationId: string) => apiRequest<CommercialRuleResponse[]>(`/api/organizations/${organizationId}/commercial-charge-definitions`),
   getRule: (id: string) => apiRequest<CommercialRuleResponse>(`/api/commercial-charge-definitions/${id}`),
   createRule: (organizationId: string, body: CreateCommercialRuleRequest) => apiRequest<CommercialRuleResponse>(`/api/organizations/${organizationId}/commercial-charge-definitions`, { method: 'POST', body: JSON.stringify(body) }),
+  cloneRule: (id:string, body:CloneCommercialRuleRequest) => apiRequest<CommercialRuleResponse>(`/api/commercial-charge-definitions/${id}/clone`,{method:'POST',body:JSON.stringify(body)}),
+  expireRule: (id:string, effectiveTo:string) => apiRequest<CommercialRuleResponse>(`/api/commercial-charge-definitions/${id}/effective-to`,{method:'PATCH',body:JSON.stringify({effectiveTo})}),
+  ruleOverlaps: (id:string) => apiRequest<CommercialRuleOverlapResponse[]>(`/api/commercial-charge-definitions/${id}/overlaps`),
+  previewRules: (organizationId:string, body:CommercialRulePreviewRequest) => apiRequest<CommercialRulePreviewResponse>(`/api/organizations/${organizationId}/commercial-charge-definitions/preview`,{method:'POST',body:JSON.stringify(body)}),
   setRuleActive: (id: string, value: boolean) => active<CommercialRuleResponse>(`/api/commercial-charge-definitions/${id}/active`, value),
   listCompanies: (organizationId:string) => apiRequest<CompanyResponse[]>(`/api/organizations/${organizationId}/companies`),
   getCompany: (id:string) => apiRequest<CompanyResponse>(`/api/companies/${id}`),

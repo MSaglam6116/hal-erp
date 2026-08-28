@@ -27,7 +27,7 @@ import { ProducerAccountDetailPage } from './features/currentAccounts/ProducerAc
 import { DefinitionsLandingPage } from './features/definitions/DefinitionsLandingPage'
 import { EditPartyPage, NewPartyPage, PartyDetailPage, PartyListPage } from './features/definitions/PartyPages'
 import { EditProductPage, NewProductPage, ProductDetailPage, ProductListPage } from './features/definitions/ProductPages'
-import { CommercialRuleDetailPage, CommercialRuleListPage, NewCommercialRulePage } from './features/definitions/CommercialRulePages'
+import { CloneCommercialRulePage, CommercialRuleDetailPage, CommercialRuleListPage, NewCommercialRulePage } from './features/definitions/CommercialRulePages'
 import { BranchDetailPage, BranchListPage, CompanyDetailPage, CompanyListPage, NewBranchPage, NewCompanyPage } from './features/definitions/OrganizationStructurePages'
 import { UsersListPage } from './features/users/UsersListPage'
 import { NewUserPage } from './features/users/NewUserPage'
@@ -84,6 +84,7 @@ export default function App(): React.JSX.Element {
         <Route path="definitions/commercial-rules" element={<CommercialRuleListPage />} />
         <Route path="definitions/commercial-rules/new" element={<NewCommercialRulePage />} />
         <Route path="definitions/commercial-rules/:definitionId" element={<CommercialRuleDetailPage />} />
+        <Route path="definitions/commercial-rules/:definitionId/clone" element={<CloneCommercialRulePage />} />
         <Route path="definitions/companies" element={<CompanyListPage />} />
         <Route path="definitions/companies/new" element={<NewCompanyPage />} />
         <Route path="definitions/companies/:companyId" element={<CompanyDetailPage />} />

@@ -41,4 +41,28 @@ public class CommercialChargeDefinitionController {
             @Valid @RequestBody UpdateActiveRequest request) {
         return definitionService.updateActive(id, request.active());
     }
+    @PostMapping("/commercial-charge-definitions/{id}/clone")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.chargeDefinition(#id)")
+    public ResponseEntity<CommercialChargeDefinitionResponse> cloneDefinition(@PathVariable UUID id,
+            @Valid @RequestBody CloneCommercialChargeDefinitionRequest request) {
+        CommercialChargeDefinitionResponse response = definitionService.cloneDefinition(id, request);
+        return ResponseEntity.created(URI.create("/api/commercial-charge-definitions/" + response.id())).body(response);
+    }
+    @PatchMapping("/commercial-charge-definitions/{id}/effective-to")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.chargeDefinition(#id)")
+    public CommercialChargeDefinitionResponse expire(@PathVariable UUID id,
+            @Valid @RequestBody ExpireCommercialChargeDefinitionRequest request) {
+        return definitionService.expire(id, request.effectiveTo());
+    }
+    @GetMapping("/commercial-charge-definitions/{id}/overlaps")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.chargeDefinition(#id)")
+    public List<CommercialRuleOverlapResponse> findOverlaps(@PathVariable UUID id) {
+        return definitionService.findOverlaps(id);
+    }
+    @PostMapping("/organizations/{organizationId}/commercial-charge-definitions/preview")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.organization(#organizationId)")
+    public CommercialRulePreviewResponse preview(@PathVariable UUID organizationId,
+            @Valid @RequestBody CommercialRulePreviewRequest request) {
+        return definitionService.preview(organizationId, request);
+    }
 }

@@ -12,8 +12,11 @@ import com.halerp.backend.organization.persistence.OrganizationRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.AccessDeniedException;
+import com.halerp.backend.shared.security.CurrentUser;
 
 import java.math.*;
+import java.time.LocalDate;
 import java.util.*;
 
 @Service
@@ -21,13 +24,20 @@ public class CommercialChargeDefinitionService {
     private final CommercialChargeDefinitionRepository definitionRepository;
     private final OrganizationRepository organizationRepository;
     private final AuditService auditService;
+    private final CommercialRuleResolver ruleResolver;
+    private final CommercialChargeCalculationService calculationService;
+    private final CurrentUser currentUser;
 
     public CommercialChargeDefinitionService(CommercialChargeDefinitionRepository definitionRepository,
                                              OrganizationRepository organizationRepository,
-                                             AuditService auditService) {
+                                             AuditService auditService, CommercialRuleResolver ruleResolver,
+                                             CommercialChargeCalculationService calculationService,
+                                             CurrentUser currentUser) {
         this.definitionRepository = definitionRepository;
         this.organizationRepository = organizationRepository;
         this.auditService = auditService;
+        this.ruleResolver = ruleResolver; this.calculationService = calculationService;
+        this.currentUser = currentUser;
     }
 
     @Transactional
@@ -70,8 +80,10 @@ public class CommercialChargeDefinitionService {
 
     @Transactional
     public CommercialChargeDefinitionResponse updateActive(UUID id, boolean active) {
-        CommercialChargeDefinition definition = getDefinition(id);
+        CommercialChargeDefinition definition = getDefinitionForUpdate(id);
+        requireCurrentOrganization(definition);
         boolean oldActive = definition.isActive();
+        if (oldActive == active) return toResponse(definition);
         definition.setActive(active);
         CommercialChargeDefinition saved = definitionRepository.saveAndFlush(definition);
         auditService.record(saved.getOrganization().getId(), null, AuditEntityType.COMMERCIAL_RULE, saved.getId(),
@@ -80,8 +92,81 @@ public class CommercialChargeDefinitionService {
         return toResponse(saved);
     }
 
+    @Transactional
+    public CommercialChargeDefinitionResponse cloneDefinition(
+            UUID id, CloneCommercialChargeDefinitionRequest request) {
+        CommercialChargeDefinition source = getDefinition(id);
+        requireCurrentOrganization(source);
+        requireModernDefinition(source);
+        validateDateRange(request.effectiveFrom(), request.effectiveTo());
+        String code = request.code().trim().toUpperCase(Locale.ROOT);
+        UUID organizationId = source.getOrganization().getId();
+        if (definitionRepository.existsByOrganizationIdAndCode(organizationId, code)) {
+            throw new DuplicateCommercialChargeCodeException(code);
+        }
+        CommercialChargeDefinition clone = new CommercialChargeDefinition(source.getOrganization(), code,
+                request.name().trim(), source.getChargeType(), source.getCalculationType(), source.getRate(),
+                source.getFixedAmount(), source.getTransactionType(), source.getEffect(), source.getBaseType(),
+                source.getAutoApply(), request.effectiveFrom(), request.effectiveTo());
+        clone.setActive(request.active());
+        try {
+            CommercialChargeDefinition saved = definitionRepository.saveAndFlush(clone);
+            auditService.record(organizationId, null, AuditEntityType.COMMERCIAL_RULE, saved.getId(),
+                    AuditAction.CREATE, Map.of("code", saved.getCode(), "sourceCode", source.getCode()));
+            return toResponse(saved);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateCommercialChargeCodeException(code);
+        }
+    }
+
+    @Transactional
+    public CommercialChargeDefinitionResponse expire(UUID id, LocalDate effectiveTo) {
+        CommercialChargeDefinition definition = getDefinitionForUpdate(id);
+        requireCurrentOrganization(definition); requireModernDefinition(definition);
+        validateDateRange(definition.getEffectiveFrom(), effectiveTo);
+        if (effectiveTo.equals(definition.getEffectiveTo())) return toResponse(definition);
+        definition.expireOn(effectiveTo);
+        CommercialChargeDefinition saved = definitionRepository.saveAndFlush(definition);
+        auditService.record(saved.getOrganization().getId(), null, AuditEntityType.COMMERCIAL_RULE, saved.getId(),
+                AuditAction.UPDATE, Map.of("code", saved.getCode(), "changedFields", List.of("effectiveTo")));
+        return toResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CommercialRuleOverlapResponse> findOverlaps(UUID id) {
+        CommercialChargeDefinition definition = getDefinition(id);
+        requireCurrentOrganization(definition); requireModernDefinition(definition);
+        return definitionRepository.findOverlaps(definition.getOrganization().getId(), definition.getId(),
+                definition.getTransactionType(), definition.getChargeType(), definition.getEffect(),
+                definition.getBaseType(), definition.getAutoApply(), definition.getEffectiveFrom(),
+                definition.getEffectiveTo()).stream().map(CommercialChargeDefinitionService::toOverlapResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public CommercialRulePreviewResponse preview(UUID organizationId, CommercialRulePreviewRequest request) {
+        requireCurrentOrganization(organizationId);
+        if (!organizationRepository.existsById(organizationId)) throw new OrganizationNotFoundException(organizationId);
+        BigDecimal baseAmount = CommercialChargeCalculationService.money(request.baseAmount());
+        List<CommercialRulePreviewItemResponse> items = ruleResolver.resolveAutomatic(
+                organizationId, request.transactionType(), request.transactionDate()).stream().map(definition -> {
+            CommercialChargeCalculation calculation = calculationService.calculate(definition, baseAmount);
+            return new CommercialRulePreviewItemResponse(definition.getId(), definition.getCode(),
+                    definition.getName(), definition.getChargeType(), definition.getCalculationType(),
+                    definition.getEffect(), definition.getBaseType(), calculation.rate(), calculation.fixedAmount(),
+                    true, calculation.baseAmount(), calculation.amount(), calculation.signedAmount());
+        }).toList();
+        BigDecimal total = CommercialChargeCalculationService.signedMoney(items.stream()
+                .map(CommercialRulePreviewItemResponse::signedAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
+        return new CommercialRulePreviewResponse(request.transactionType(), request.transactionDate(),
+                baseAmount, items, total);
+    }
+
     private CommercialChargeDefinition getDefinition(UUID id) {
         return definitionRepository.findById(id)
+                .orElseThrow(() -> new CommercialChargeDefinitionNotFoundException(id));
+    }
+    private CommercialChargeDefinition getDefinitionForUpdate(UUID id) {
+        return definitionRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new CommercialChargeDefinitionNotFoundException(id));
     }
 
@@ -117,10 +202,25 @@ public class CommercialChargeDefinitionService {
             throw new InvalidCommercialChargeConfigurationException(
                     "Commercial transaction type and calculation base are incompatible");
         }
-        if (request.effectiveTo() != null && request.effectiveTo().isBefore(request.effectiveFrom())) {
+        validateDateRange(request.effectiveFrom(), request.effectiveTo());
+    }
+
+    private static void validateDateRange(LocalDate effectiveFrom, LocalDate effectiveTo) {
+        if (effectiveTo != null && effectiveTo.isBefore(effectiveFrom))
+            throw new InvalidCommercialChargeConfigurationException("effectiveTo must not be before effectiveFrom");
+    }
+    private static void requireModernDefinition(CommercialChargeDefinition definition) {
+        if (definition.getTransactionType() == null || definition.getEffect() == null
+                || definition.getBaseType() == null || definition.getAutoApply() == null
+                || definition.getEffectiveFrom() == null)
             throw new InvalidCommercialChargeConfigurationException(
-                    "effectiveTo must not be before effectiveFrom");
-        }
+                    "Legacy commercial definitions without applicability cannot use this operation");
+    }
+    private void requireCurrentOrganization(CommercialChargeDefinition definition) {
+        requireCurrentOrganization(definition.getOrganization().getId());
+    }
+    private void requireCurrentOrganization(UUID organizationId) {
+        if (!currentUser.organizationId().equals(organizationId)) throw new AccessDeniedException("Access denied");
     }
 
     private static CommercialChargeDefinitionResponse toResponse(CommercialChargeDefinition definition) {
@@ -130,6 +230,12 @@ public class CommercialChargeDefinitionService {
                 definition.getTransactionType(), definition.getEffect(), definition.getBaseType(),
                 definition.getAutoApply(), definition.getEffectiveFrom(), definition.getEffectiveTo(),
                 definition.isActive(), definition.getCreatedAt(), definition.getUpdatedAt());
+    }
+    private static CommercialRuleOverlapResponse toOverlapResponse(CommercialChargeDefinition definition) {
+        return new CommercialRuleOverlapResponse(definition.getId(), definition.getCode(), definition.getName(),
+                definition.getTransactionType(), definition.getChargeType(), definition.getEffect(),
+                definition.getBaseType(), definition.getAutoApply(), definition.getEffectiveFrom(),
+                definition.getEffectiveTo(), definition.isActive());
     }
     private record Values(BigDecimal rate, BigDecimal fixedAmount) {}
 }

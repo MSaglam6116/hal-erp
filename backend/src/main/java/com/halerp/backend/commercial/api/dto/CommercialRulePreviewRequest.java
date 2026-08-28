@@ -1,0 +1,12 @@
+package com.halerp.backend.commercial.api.dto;
+
+import com.halerp.backend.commercial.domain.CommercialTransactionType;
+import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+public record CommercialRulePreviewRequest(
+        @NotNull CommercialTransactionType transactionType,
+        @NotNull LocalDate transactionDate,
+        @NotNull @DecimalMin("0.00") @Digits(integer = 17, fraction = 2) BigDecimal baseAmount
+) {}

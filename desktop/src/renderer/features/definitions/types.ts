@@ -40,6 +40,11 @@ export interface CreateCommercialRuleRequest {
   ratePercent: string | null; fixedAmount: string | null; transactionType: TransactionType
   effect: Effect; baseType: BaseType; autoApply: boolean; effectiveFrom: string; effectiveTo: string | null
 }
+export interface CloneCommercialRuleRequest { code:string; name:string; effectiveFrom:string; effectiveTo:string|null; active:boolean }
+export interface CommercialRuleOverlapResponse { id:string; code:string; name:string; transactionType:TransactionType; chargeType:ChargeType; effect:Effect; baseType:BaseType; autoApply:boolean; effectiveFrom:string; effectiveTo:string|null; active:boolean }
+export interface CommercialRulePreviewRequest { transactionType:TransactionType; transactionDate:string; baseAmount:string }
+export interface CommercialRulePreviewItemResponse { ruleId:string; code:string; name:string; chargeType:ChargeType; calculationType:CalculationType; effect:Effect; baseType:BaseType; ratePercent:string|null; fixedAmount:string|null; autoApply:boolean; baseAmount:string; amount:string; signedAmount:string }
+export interface CommercialRulePreviewResponse { transactionType:TransactionType; transactionDate:string; baseAmount:string; matchingRules:CommercialRulePreviewItemResponse[]; totalCommercialAdjustment:string }
 export interface CompanyResponse { id:string; organizationId:string; name:string; legalName:string|null; taxNumber:string|null; taxOffice:string|null; phone:string|null; email:string|null; active:boolean; createdAt:string; updatedAt:string }
 export type CreateCompanyRequest = Pick<CompanyResponse,'name'|'legalName'|'taxNumber'|'taxOffice'|'phone'|'email'>
 export interface BranchResponse { id:string; companyId:string; name:string; code:string; city:string; district:string|null; address:string|null; phone:string|null; active:boolean; createdAt:string; updatedAt:string }

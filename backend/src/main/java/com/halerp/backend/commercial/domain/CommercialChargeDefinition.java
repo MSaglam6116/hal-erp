@@ -51,6 +51,7 @@ public class CommercialChargeDefinition {
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
     @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
     public void setActive(boolean active) { this.active = active; }
+    public void expireOn(LocalDate effectiveTo) { this.effectiveTo = effectiveTo; }
     public UUID getId() { return id; } public Organization getOrganization() { return organization; }
     public String getCode() { return code; } public String getName() { return name; }
     public CommercialChargeType getChargeType() { return chargeType; }
