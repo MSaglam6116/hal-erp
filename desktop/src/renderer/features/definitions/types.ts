@@ -37,3 +37,7 @@ export interface CreateCommercialRuleRequest {
   ratePercent: string | null; fixedAmount: string | null; transactionType: TransactionType
   effect: Effect; baseType: BaseType; autoApply: boolean; effectiveFrom: string; effectiveTo: string | null
 }
+export interface CompanyResponse { id:string; organizationId:string; name:string; legalName:string|null; taxNumber:string|null; taxOffice:string|null; phone:string|null; email:string|null; active:boolean; createdAt:string; updatedAt:string }
+export type CreateCompanyRequest = Pick<CompanyResponse,'name'|'legalName'|'taxNumber'|'taxOffice'|'phone'|'email'>
+export interface BranchResponse { id:string; companyId:string; name:string; code:string; city:string; district:string|null; address:string|null; phone:string|null; active:boolean; createdAt:string; updatedAt:string }
+export type CreateBranchRequest = Pick<BranchResponse,'name'|'code'|'city'|'district'|'address'|'phone'>

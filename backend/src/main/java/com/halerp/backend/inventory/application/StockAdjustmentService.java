@@ -50,7 +50,7 @@ public class StockAdjustmentService {
 
     @Transactional
     public StockAdjustmentResponse create(UUID branchId, CreateStockAdjustmentRequest request) {
-        Branch branch = branchRepository.findById(branchId).orElseThrow(() -> new BranchNotFoundException(branchId));
+        Branch branch = branchRepository.findByIdForUpdate(branchId).or(() -> branchRepository.findById(branchId)).orElseThrow(() -> new BranchNotFoundException(branchId));
         Organization organization = branch.getCompany().getOrganization(); Company company = branch.getCompany();
         requireAccess(organization.getId(), branchId); requireActive("Organization", organization.isActive());
         requireActive("Company", company.isActive()); requireActive("Branch", branch.isActive());

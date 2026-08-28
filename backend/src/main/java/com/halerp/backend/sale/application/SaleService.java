@@ -88,7 +88,7 @@ public class SaleService {
 
     @Transactional
     public SaleResponse create(UUID branchId, CreateSaleRequest request) {
-        Branch branch = branchRepository.findById(branchId).orElseThrow(() -> new BranchNotFoundException(branchId));
+        Branch branch = branchRepository.findByIdForUpdate(branchId).or(() -> branchRepository.findById(branchId)).orElseThrow(() -> new BranchNotFoundException(branchId));
         Company company = branch.getCompany();
         Organization organization = company.getOrganization();
         validateActiveHierarchy(branch, company, organization);
@@ -132,6 +132,7 @@ public class SaleService {
     @Transactional
     public SaleResponse update(UUID id, UpdateSaleRequest request) {
         Sale sale = getForUpdate(id);
+        branchRepository.findByIdForUpdate(sale.getBranch().getId()).orElse(sale.getBranch());
         requireSaleAccess(sale);
         if (sale.getStatus() != SaleStatus.DRAFT) {
             throw new InvalidSaleStateException(
@@ -192,6 +193,7 @@ public class SaleService {
     @Transactional
     public SaleResponse complete(UUID id) {
         Sale sale = getForUpdate(id);
+        branchRepository.findByIdForUpdate(sale.getBranch().getId()).orElse(sale.getBranch());
         if (sale.getStatus() != SaleStatus.DRAFT) {
             throw new InvalidSaleStateException("Only a DRAFT sale can be completed; current status is " + sale.getStatus());
         }

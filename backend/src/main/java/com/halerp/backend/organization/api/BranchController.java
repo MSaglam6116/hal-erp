@@ -44,6 +44,12 @@ public class BranchController {
         return branchService.findByCompany(companyId);
     }
 
+    @GetMapping("/organizations/{organizationId}/branches")
+    @PreAuthorize("hasRole('ORG_ADMIN') and @accessControl.organization(#organizationId)")
+    public List<BranchResponse> findByOrganization(@PathVariable UUID organizationId) {
+        return branchService.findByOrganization(organizationId);
+    }
+
     @GetMapping("/branches/{id}")
     @PreAuthorize("hasRole('ORG_ADMIN') and @accessControl.branch(#id)")
     public BranchResponse findById(@PathVariable UUID id) {

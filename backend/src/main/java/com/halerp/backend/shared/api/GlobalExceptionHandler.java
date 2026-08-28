@@ -10,6 +10,7 @@ import com.halerp.backend.organization.application.CompanyNotFoundException;
 import com.halerp.backend.organization.application.DuplicateBranchCodeException;
 import com.halerp.backend.organization.application.DuplicateOrganizationCodeException;
 import com.halerp.backend.organization.application.OrganizationNotFoundException;
+import com.halerp.backend.organization.application.OrganizationStructureConflictException;
 import com.halerp.backend.inventory.application.LotNotFoundException;
 import com.halerp.backend.inventory.application.InventoryTenantBoundaryException;
 import com.halerp.backend.inventory.application.InvalidInventoryMovementFilterException;
@@ -101,7 +102,8 @@ public class GlobalExceptionHandler {
             InactiveCommercialChargeException.class,
             DuplicateUsernameException.class,
             StockAdjustmentConflictException.class
-            ,StockTransferConflictException.class, UserAccessConflictException.class
+            ,StockTransferConflictException.class, UserAccessConflictException.class,
+            OrganizationStructureConflictException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {

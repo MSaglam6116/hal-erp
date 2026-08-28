@@ -12,6 +12,7 @@ interface AuthState {
   login: (request: LoginRequest) => Promise<void>
   logout: () => void
   selectBranch: (branchId: string) => void
+  refreshCurrentUser: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -59,6 +60,13 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
     setSelectedBranch(currentUser?.accessibleBranches.find(branch => branch.id === branchId) ?? null)
   }, [currentUser])
 
+  const refreshCurrentUser = useCallback(async () => {
+    const user = await authApi.me()
+    setCurrentUser(user)
+    setSelectedBranch(previous => user.accessibleBranches.find(branch => branch.id === previous?.id)
+      ?? user.accessibleBranches[0] ?? null)
+  }, [])
+
   const value = useMemo<AuthState>(() => ({
     accessToken: token,
     currentUser,
@@ -67,8 +75,9 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
     authenticated: token !== null && currentUser !== null,
     login,
     logout,
-    selectBranch
-  }), [token, currentUser, selectedBranch, loading, login, logout, selectBranch])
+    selectBranch,
+    refreshCurrentUser
+  }), [token, currentUser, selectedBranch, loading, login, logout, selectBranch, refreshCurrentUser])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -13,6 +13,7 @@ public interface SaleRepository extends JpaRepository<Sale, UUID> {
     boolean existsByBranchIdAndSaleNumberAndIdNot(UUID branchId, String saleNumber, UUID id);
     List<Sale> findAllByBranchIdOrderBySaleDateDescCreatedAtDesc(UUID branchId);
     long countByBranchIdAndStatus(UUID branchId, SaleStatus status);
+    boolean existsByBranchIdAndStatus(UUID branchId, SaleStatus status);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select sale from Sale sale where sale.id = :id")
     Optional<Sale> findByIdForUpdate(@Param("id") UUID id);

@@ -17,6 +17,7 @@ public interface GoodsReceiptRepository extends JpaRepository<GoodsReceipt, UUID
     boolean existsByBranchIdAndReceiptNumberAndIdNot(UUID branchId, String receiptNumber, UUID id);
     List<GoodsReceipt> findAllByBranchIdOrderByReceiptDateDescCreatedAtDesc(UUID branchId);
     long countByBranchIdAndStatus(UUID branchId, GoodsReceiptStatus status);
+    boolean existsByBranchIdAndStatus(UUID branchId, GoodsReceiptStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select receipt from GoodsReceipt receipt where receipt.id = :id")

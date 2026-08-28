@@ -103,7 +103,7 @@ public class GoodsReceiptService {
 
     @Transactional
     public GoodsReceiptResponse create(UUID branchId, CreateGoodsReceiptRequest request) {
-        Branch branch = branchRepository.findById(branchId)
+        Branch branch = branchRepository.findByIdForUpdate(branchId).or(() -> branchRepository.findById(branchId))
                 .orElseThrow(() -> new BranchNotFoundException(branchId));
         Company company = branch.getCompany();
         Organization organization = company.getOrganization();
@@ -148,6 +148,7 @@ public class GoodsReceiptService {
     @Transactional
     public GoodsReceiptResponse update(UUID id, UpdateGoodsReceiptRequest request) {
         GoodsReceipt receipt = getForUpdate(id);
+        branchRepository.findByIdForUpdate(receipt.getBranch().getId()).orElse(receipt.getBranch());
         if (!receipt.getOrganization().getId().equals(currentUser.organizationId())) {
             throw new AccessDeniedException("Access denied");
         }
@@ -222,6 +223,7 @@ public class GoodsReceiptService {
     @Transactional
     public GoodsReceiptResponse complete(UUID id) {
         GoodsReceipt receipt = getForUpdate(id);
+        branchRepository.findByIdForUpdate(receipt.getBranch().getId()).orElse(receipt.getBranch());
         if (receipt.getStatus() != GoodsReceiptStatus.DRAFT) {
             throw new InvalidGoodsReceiptStateException(
                     "Only a DRAFT goods receipt can be completed; current status is " + receipt.getStatus());

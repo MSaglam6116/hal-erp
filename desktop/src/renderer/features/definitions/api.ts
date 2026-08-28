@@ -1,5 +1,5 @@
 import { apiRequest } from '../../api/client'
-import type { CommercialRuleResponse, CreateCommercialRuleRequest, CreateCustomerRequest, CreateProducerRequest, CreateProductRequest, CustomerResponse, ProducerResponse, ProductResponse } from './types'
+import type { BranchResponse, CommercialRuleResponse, CompanyResponse, CreateBranchRequest, CreateCommercialRuleRequest, CreateCompanyRequest, CreateCustomerRequest, CreateProducerRequest, CreateProductRequest, CustomerResponse, ProducerResponse, ProductResponse } from './types'
 
 function active<T>(path: string, value: boolean): Promise<T> {
   return apiRequest<T>(path, { method: 'PATCH', body: JSON.stringify({ active: value }) })
@@ -20,5 +20,14 @@ export const definitionsApi = {
   listRules: (organizationId: string) => apiRequest<CommercialRuleResponse[]>(`/api/organizations/${organizationId}/commercial-charge-definitions`),
   getRule: (id: string) => apiRequest<CommercialRuleResponse>(`/api/commercial-charge-definitions/${id}`),
   createRule: (organizationId: string, body: CreateCommercialRuleRequest) => apiRequest<CommercialRuleResponse>(`/api/organizations/${organizationId}/commercial-charge-definitions`, { method: 'POST', body: JSON.stringify(body) }),
-  setRuleActive: (id: string, value: boolean) => active<CommercialRuleResponse>(`/api/commercial-charge-definitions/${id}/active`, value)
+  setRuleActive: (id: string, value: boolean) => active<CommercialRuleResponse>(`/api/commercial-charge-definitions/${id}/active`, value),
+  listCompanies: (organizationId:string) => apiRequest<CompanyResponse[]>(`/api/organizations/${organizationId}/companies`),
+  getCompany: (id:string) => apiRequest<CompanyResponse>(`/api/companies/${id}`),
+  createCompany: (organizationId:string, body:CreateCompanyRequest) => apiRequest<CompanyResponse>(`/api/organizations/${organizationId}/companies`,{method:'POST',body:JSON.stringify(body)}),
+  setCompanyActive: (id:string,value:boolean) => active<CompanyResponse>(`/api/companies/${id}/active`,value),
+  listBranches: (organizationId:string) => apiRequest<BranchResponse[]>(`/api/organizations/${organizationId}/branches`),
+  listCompanyBranches: (companyId:string) => apiRequest<BranchResponse[]>(`/api/companies/${companyId}/branches`),
+  getBranch: (id:string) => apiRequest<BranchResponse>(`/api/branches/${id}`),
+  createBranch: (companyId:string,body:CreateBranchRequest) => apiRequest<BranchResponse>(`/api/companies/${companyId}/branches`,{method:'POST',body:JSON.stringify(body)}),
+  setBranchActive: (id:string,value:boolean) => active<BranchResponse>(`/api/branches/${id}/active`,value)
 }

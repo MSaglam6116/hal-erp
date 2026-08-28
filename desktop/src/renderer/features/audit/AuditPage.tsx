@@ -30,6 +30,8 @@ function sourcePath(event: AuditEvent, canViewUsers: boolean): string | null {
     USER: canViewUsers ? `/app/users/${event.entityId}` : '', CUSTOMER: `/app/definitions/customers/${event.entityId}`,
     PRODUCER: `/app/definitions/producers/${event.entityId}`, PRODUCT: `/app/definitions/products/${event.entityId}`,
     COMMERCIAL_RULE: `/app/definitions/commercial-rules/${event.entityId}`,
+    COMPANY: canViewUsers ? `/app/definitions/companies/${event.entityId}` : '',
+    BRANCH: canViewUsers ? `/app/definitions/branches/${event.entityId}` : '',
     STOCK_ADJUSTMENT: `/app/inventory/adjustments/${event.entityId}`,
     STOCK_TRANSFER: `/app/inventory/transfers/${event.entityId}`
   }

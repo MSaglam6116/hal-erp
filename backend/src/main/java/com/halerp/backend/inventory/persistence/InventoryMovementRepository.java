@@ -16,6 +16,15 @@ import java.util.Collection;
 import java.util.UUID;
 
 public interface InventoryMovementRepository extends JpaRepository<InventoryMovement, UUID> {
+    @Query(value = """
+            select exists (
+                select 1 from inventory_movements movement
+                where movement.branch_id = :branchId
+                group by movement.product_id, movement.unit
+                having sum(movement.quantity) <> 0
+            )
+            """, nativeQuery = true)
+    boolean hasNonZeroInventory(@Param("branchId") UUID branchId);
     @Query("""
             select movement.product.id as productId, movement.product.code as productCode,
                    movement.product.name as productName, movement.unit as unit,

@@ -5,6 +5,16 @@ import com.halerp.backend.organization.api.dto.CreateBranchRequest;
 import com.halerp.backend.organization.domain.Branch;
 import com.halerp.backend.organization.domain.Company;
 import com.halerp.backend.organization.persistence.BranchRepository;
+import com.halerp.backend.receiving.domain.GoodsReceiptStatus;
+import com.halerp.backend.receiving.persistence.GoodsReceiptRepository;
+import com.halerp.backend.sale.domain.SaleStatus;
+import com.halerp.backend.sale.persistence.SaleRepository;
+import com.halerp.backend.inventory.domain.StockTransferStatus;
+import com.halerp.backend.inventory.persistence.InventoryMovementRepository;
+import com.halerp.backend.inventory.persistence.StockTransferRepository;
+import com.halerp.backend.audit.application.AuditService;
+import com.halerp.backend.audit.domain.AuditAction;
+import com.halerp.backend.audit.domain.AuditEntityType;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,15 +28,31 @@ public class BranchService {
 
     private final BranchRepository branchRepository;
     private final CompanyService companyService;
+    private final GoodsReceiptRepository receiptRepository;
+    private final SaleRepository saleRepository;
+    private final StockTransferRepository transferRepository;
+    private final InventoryMovementRepository movementRepository;
+    private final AuditService auditService;
 
-    public BranchService(BranchRepository branchRepository, CompanyService companyService) {
+    public BranchService(BranchRepository branchRepository, CompanyService companyService,
+                         GoodsReceiptRepository receiptRepository, SaleRepository saleRepository,
+                         StockTransferRepository transferRepository, InventoryMovementRepository movementRepository,
+                         AuditService auditService) {
         this.branchRepository = branchRepository;
         this.companyService = companyService;
+        this.receiptRepository = receiptRepository;
+        this.saleRepository = saleRepository;
+        this.transferRepository = transferRepository;
+        this.movementRepository = movementRepository;
+        this.auditService = auditService;
     }
 
     @Transactional
     public BranchResponse create(UUID companyId, CreateBranchRequest request) {
-        Company company = companyService.getCompany(companyId);
+        Company company = companyService.getCompanyForUpdate(companyId);
+        if (!company.isActive()) {
+            throw new OrganizationStructureConflictException("Pasif şirket altında yeni şube oluşturulamaz.");
+        }
         String code = normalizeCode(request.code());
         if (branchRepository.existsByCompanyIdAndCode(companyId, code)) {
             throw new DuplicateBranchCodeException(companyId, code);
@@ -41,7 +67,10 @@ public class BranchService {
                 trimToNull(request.address()),
                 trimToNull(request.phone()));
         try {
-            return toResponse(branchRepository.saveAndFlush(branch));
+            branch = branchRepository.saveAndFlush(branch);
+            auditService.record(company.getOrganization().getId(), branch.getId(), AuditEntityType.BRANCH,
+                    branch.getId(), AuditAction.CREATE, java.util.Map.of("code", branch.getCode()));
+            return toResponse(branch);
         } catch (DataIntegrityViolationException exception) {
             throw new DuplicateBranchCodeException(companyId, code);
         }
@@ -56,15 +85,49 @@ public class BranchService {
     }
 
     @Transactional(readOnly = true)
+    public List<BranchResponse> findByOrganization(UUID organizationId) {
+        return branchRepository.findAllByCompanyOrganizationIdOrderByCompanyNameAscNameAsc(organizationId).stream()
+                .map(BranchService::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
     public BranchResponse findById(UUID id) {
         return toResponse(getBranch(id));
     }
 
     @Transactional
     public BranchResponse updateActive(UUID id, boolean active) {
-        Branch branch = getBranch(id);
+        Branch existing = getBranch(id);
+        companyService.getCompanyForUpdate(existing.getCompany().getId());
+        Branch branch = branchRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new BranchNotFoundException(id));
+        if (branch.isActive() == active) return toResponse(branch);
+        if (active && !branch.getCompany().isActive()) {
+            throw new OrganizationStructureConflictException(
+                    "Pasif şirkete bağlı şube aktif edilemez. Önce şirketi aktif edin.");
+        }
+        if (!active) ensureDeactivationAllowed(branch);
+        boolean previous = branch.isActive();
         branch.setActive(active);
-        return toResponse(branchRepository.saveAndFlush(branch));
+        branch = branchRepository.saveAndFlush(branch);
+        auditService.record(branch.getCompany().getOrganization().getId(), branch.getId(),
+                AuditEntityType.BRANCH, branch.getId(), active ? AuditAction.ACTIVATE : AuditAction.DEACTIVATE,
+                java.util.Map.of("code", branch.getCode(), "fromActive", previous, "toActive", active));
+        return toResponse(branch);
+    }
+
+    private void ensureDeactivationAllowed(Branch branch) {
+        UUID id = branch.getId();
+        if (receiptRepository.existsByBranchIdAndStatus(id, GoodsReceiptStatus.DRAFT))
+            throw new OrganizationStructureConflictException("Şubede taslak mal kabul bulunduğu için pasife alınamaz.");
+        if (saleRepository.existsByBranchIdAndStatus(id, SaleStatus.DRAFT))
+            throw new OrganizationStructureConflictException("Şubede taslak satış bulunduğu için pasife alınamaz.");
+        if (transferRepository.existsByStatusAndSourceBranchIdOrStatusAndDestinationBranchId(
+                StockTransferStatus.DRAFT, id, StockTransferStatus.DRAFT, id))
+            throw new OrganizationStructureConflictException("Şubenin dahil olduğu taslak stok transferi bulunduğu için pasife alınamaz.");
+        if (movementRepository.hasNonZeroInventory(id))
+            throw new OrganizationStructureConflictException(
+                    "Şubede stok bulunduğu için pasife alınamaz. Önce stokları transfer edin veya kontrollü şekilde düzeltin.");
     }
 
     private Branch getBranch(UUID id) {

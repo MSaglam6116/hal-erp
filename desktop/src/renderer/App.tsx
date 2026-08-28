@@ -28,6 +28,7 @@ import { DefinitionsLandingPage } from './features/definitions/DefinitionsLandin
 import { NewPartyPage, PartyDetailPage, PartyListPage } from './features/definitions/PartyPages'
 import { NewProductPage, ProductDetailPage, ProductListPage } from './features/definitions/ProductPages'
 import { CommercialRuleDetailPage, CommercialRuleListPage, NewCommercialRulePage } from './features/definitions/CommercialRulePages'
+import { BranchDetailPage, BranchListPage, CompanyDetailPage, CompanyListPage, NewBranchPage, NewCompanyPage } from './features/definitions/OrganizationStructurePages'
 import { UsersListPage } from './features/users/UsersListPage'
 import { NewUserPage } from './features/users/NewUserPage'
 import { UserDetailPage } from './features/users/UserDetailPage'
@@ -80,6 +81,12 @@ export default function App(): React.JSX.Element {
         <Route path="definitions/commercial-rules" element={<CommercialRuleListPage />} />
         <Route path="definitions/commercial-rules/new" element={<NewCommercialRulePage />} />
         <Route path="definitions/commercial-rules/:definitionId" element={<CommercialRuleDetailPage />} />
+        <Route path="definitions/companies" element={<CompanyListPage />} />
+        <Route path="definitions/companies/new" element={<NewCompanyPage />} />
+        <Route path="definitions/companies/:companyId" element={<CompanyDetailPage />} />
+        <Route path="definitions/branches" element={<BranchListPage />} />
+        <Route path="definitions/branches/new" element={<NewBranchPage />} />
+        <Route path="definitions/branches/:branchId" element={<BranchDetailPage />} />
         <Route path="users" element={<UsersListPage />} />
         <Route path="users/new" element={<NewUserPage />} />
         <Route path="users/:userId" element={<UserDetailPage />} />
