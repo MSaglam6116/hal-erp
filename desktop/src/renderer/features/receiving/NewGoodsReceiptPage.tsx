@@ -15,7 +15,7 @@ export function NewGoodsReceiptPage(): React.JSX.Element {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const initialValues = useMemo<GoodsReceiptFormValues>(() => ({ producerId: '', receiptNumber: '',
-    receiptDate: todayLocal(), notes: '', items: [emptyReceiptItem()] }), [])
+    receiptDate: todayLocal(), notes: '', items: [emptyReceiptItem()],selectedManualCommercialRuleIds:[] }), [])
 
   useEffect(() => {
     if (!currentUser) return
@@ -31,7 +31,7 @@ export function NewGoodsReceiptPage(): React.JSX.Element {
 
   if (!selectedBranch) return <Navigate to="/app/receiving" replace />
   return <><GoodsReceiptForm mode="create" branchLabel={`${selectedBranch.code} · ${selectedBranch.name}`}
-    initialValues={initialValues} producers={producers} products={products} loadingLookups={loading}
+    organizationId={currentUser!.organizationId} initialValues={initialValues} persistedManualRules={[]} producers={producers} products={products} loadingLookups={loading}
     onSubmit={payload => receivingApi.createReceipt(selectedBranch.id, payload)}
     onSaved={receipt => navigate(`/app/receiving/${receipt.id}`, { replace: true })} />
     {error && <div className="page-error" role="alert">{error}</div>}</>

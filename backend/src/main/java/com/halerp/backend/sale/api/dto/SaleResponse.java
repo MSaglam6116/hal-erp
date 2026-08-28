@@ -1,6 +1,7 @@
 package com.halerp.backend.sale.api.dto;
 
 import com.halerp.backend.commercial.api.dto.SaleChargeResponse;
+import com.halerp.backend.commercial.api.dto.SelectedManualCommercialRuleResponse;
 import com.halerp.backend.sale.domain.SaleStatus;
 
 import java.math.BigDecimal;
@@ -12,5 +13,6 @@ public record SaleResponse(
         String saleNumber, LocalDate saleDate, SaleStatus status, String notes,
         BigDecimal subtotal, BigDecimal chargeTotal, BigDecimal totalAmount,
         Instant createdAt, Instant updatedAt, List<SaleItemResponse> items,
-        List<SaleChargeResponse> charges
+        List<SaleChargeResponse> charges,
+        List<SelectedManualCommercialRuleResponse> selectedManualCommercialRules
 ) {}

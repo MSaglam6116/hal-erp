@@ -42,13 +42,14 @@ class SaleUpdateServiceTests {
     private final SaleChargeRepository chargeRepository = mock(SaleChargeRepository.class);
     private final CommercialRuleResolver ruleResolver = mock(CommercialRuleResolver.class);
     private final CommercialChargeCalculationService calculationService = mock(CommercialChargeCalculationService.class);
+    private final ManualCommercialRuleService manualRuleService = mock(ManualCommercialRuleService.class);
     private final FinancialLedgerService financialLedgerService = mock(FinancialLedgerService.class);
     private final AuditService auditService = mock(AuditService.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final AccessControlService accessControl = mock(AccessControlService.class);
     private final SaleService service = new SaleService(saleRepository, itemRepository, allocationRepository,
             branchRepository, customerRepository, productRepository, lotRepository, movementRepository,
-            chargeRepository, ruleResolver, calculationService, financialLedgerService, auditService,
+            chargeRepository, ruleResolver, calculationService, manualRuleService, financialLedgerService, auditService,
             currentUser, accessControl);
 
     @Test
@@ -81,7 +82,7 @@ class SaleUpdateServiceTests {
         assertThat(response.items()).allSatisfy(saved -> assertThat(saved.allocations()).isEmpty());
         assertThat(response.charges()).isEmpty();
         verify(auditService).record(fixture.organizationId(), fixture.branchId(), AuditEntityType.SALE,
-                fixture.saleId(), AuditAction.UPDATE, Map.of("saleNumber", "SAT-002", "itemCount", 1));
+                fixture.saleId(), AuditAction.UPDATE, Map.of("saleNumber", "SAT-002", "itemCount", 1,"manualRuleCount",0));
         verifyNoInteractions(allocationRepository, lotRepository, movementRepository, chargeRepository,
                 ruleResolver, calculationService, financialLedgerService);
     }
@@ -185,7 +186,7 @@ class SaleUpdateServiceTests {
             var invalidItem = new CreateSaleItemRequest(id, BigDecimal.ZERO, UnitOfMeasure.KG,
                     new BigDecimal("1.00001"), null);
             var violations = validator.validate(new UpdateSaleRequest(id, " ", null, null,
-                    List.of(invalidItem)));
+                    List.of(invalidItem),Set.of()));
             assertThat(violations).extracting(value -> value.getPropertyPath().toString())
                     .contains("saleNumber", "saleDate", "items[0].quantity", "items[0].unitPrice");
         }
@@ -232,7 +233,7 @@ class SaleUpdateServiceTests {
     }
     private static UpdateSaleRequest request(UUID customerId, String number, LocalDate date, String notes,
                                              List<CreateSaleItemRequest> items) {
-        return new UpdateSaleRequest(customerId, number, date, notes, items);
+        return new UpdateSaleRequest(customerId, number, date, notes, items,Set.of());
     }
     private static CreateSaleItemRequest item(UUID productId, String quantity, String price) {
         return new CreateSaleItemRequest(productId, new BigDecimal(quantity), UnitOfMeasure.KG,

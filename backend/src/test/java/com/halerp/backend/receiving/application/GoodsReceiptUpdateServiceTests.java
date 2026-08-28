@@ -42,13 +42,14 @@ class GoodsReceiptUpdateServiceTests {
     private final GoodsReceiptChargeRepository chargeRepository = mock(GoodsReceiptChargeRepository.class);
     private final CommercialRuleResolver ruleResolver = mock(CommercialRuleResolver.class);
     private final CommercialChargeCalculationService calculationService = mock(CommercialChargeCalculationService.class);
+    private final ManualCommercialRuleService manualRuleService = mock(ManualCommercialRuleService.class);
     private final FinancialLedgerService financialLedgerService = mock(FinancialLedgerService.class);
     private final AuditService auditService = mock(AuditService.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final AccessControlService accessControl = mock(AccessControlService.class);
     private final GoodsReceiptService service = new GoodsReceiptService(receiptRepository, itemRepository,
             branchRepository, producerRepository, productRepository, lotRepository, lotNumberRepository,
-            movementRepository, chargeRepository, ruleResolver, calculationService, financialLedgerService,
+            movementRepository, chargeRepository, ruleResolver, calculationService, manualRuleService, financialLedgerService,
             auditService, currentUser, accessControl);
 
     @Test
@@ -78,7 +79,7 @@ class GoodsReceiptUpdateServiceTests {
         assertThat(response.status()).isEqualTo(GoodsReceiptStatus.DRAFT);
         verify(auditService).record(eq(fixture.organizationId()), eq(fixture.branchId()),
                 eq(AuditEntityType.GOODS_RECEIPT), eq(fixture.receiptId()), eq(AuditAction.UPDATE),
-                eq(Map.of("receiptNumber", "MK-002", "itemCount", 1)));
+                eq(Map.of("receiptNumber", "MK-002", "itemCount", 1,"manualRuleCount",0)));
         verifyNoInteractions(lotRepository, lotNumberRepository, movementRepository, financialLedgerService,
                 chargeRepository, ruleResolver, calculationService);
     }
@@ -177,7 +178,7 @@ class GoodsReceiptUpdateServiceTests {
             var invalidItem = new CreateGoodsReceiptItemRequest(id, BigDecimal.ZERO, UnitOfMeasure.KG,
                     null, null, null, null, new BigDecimal("1.00001"), null);
             var violations = validator.validate(new UpdateGoodsReceiptRequest(id, " ", null, null,
-                    List.of(invalidItem)));
+                    List.of(invalidItem),Set.of()));
             assertThat(violations).extracting(value -> value.getPropertyPath().toString())
                     .contains("receiptNumber", "receiptDate", "items[0].quantity", "items[0].unitCost");
         }
@@ -218,7 +219,7 @@ class GoodsReceiptUpdateServiceTests {
 
     private static UpdateGoodsReceiptRequest request(UUID producerId, String number, LocalDate date, String notes,
                                                      List<CreateGoodsReceiptItemRequest> items) {
-        return new UpdateGoodsReceiptRequest(producerId, number, date, notes, items);
+        return new UpdateGoodsReceiptRequest(producerId, number, date, notes, items,Set.of());
     }
     private static CreateGoodsReceiptItemRequest item(UUID productId, String quantity, String cost,
             String gross, String tare, String net) {

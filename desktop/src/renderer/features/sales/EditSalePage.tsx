@@ -32,6 +32,7 @@ export function EditSalePage(): React.JSX.Element {
         customerId: sale.customerId, saleNumber: sale.saleNumber, saleDate: sale.saleDate,
         notes: sale.notes ?? '', items: sale.items.map(item => ({ key: item.id, productId: item.productId,
           quantity: String(item.quantity), unit: item.unit, unitPrice: String(item.unitPrice), notes: item.notes ?? '' }))
+        ,selectedManualCommercialRuleIds:sale.selectedManualCommercialRules.map(rule=>rule.id)
       } })
     } catch (caught) { setError(loadError(caught)) }
     finally { setLoading(false) }
@@ -58,7 +59,7 @@ export function EditSalePage(): React.JSX.Element {
     saleId={saleId} onReload={() => void load()} />
 
   return <SaleForm key={`${loaded.sale.id}:${loaded.sale.updatedAt}`} mode="edit"
-    branchLabel={`${selectedBranch.code} · ${selectedBranch.name}`} initialValues={loaded.values}
+    branchLabel={`${selectedBranch.code} · ${selectedBranch.name}`} organizationId={currentUser!.organizationId} initialValues={loaded.values} persistedManualRules={loaded.sale.selectedManualCommercialRules}
     customers={loaded.customers} products={loaded.products} inventory={inventory} loadingLookups={loading}
     refreshingStock={refreshingStock} onRefreshStock={() => void refreshInventory()}
     onSubmit={payload => salesApi.updateSale(saleId, payload)}

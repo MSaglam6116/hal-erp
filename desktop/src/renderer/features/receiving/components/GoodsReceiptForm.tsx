@@ -1,16 +1,19 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../../api/client'
 import { useUnsavedChanges } from '../../../shared/UnsavedChangesContext'
 import { ReceiptItemsEditor } from './ReceiptItemsEditor'
+import { receivingApi } from '../api'
 import type { GoodsReceiptFormValues, GoodsReceiptResponse, ProducerResponse, ProductResponse,
-  UnitOfMeasure, UpdateGoodsReceiptRequest } from '../types'
+  UnitOfMeasure, UpdateGoodsReceiptRequest,ManualCommercialRuleSummary,CommercialRulePreviewItem,CommercialCalculationType } from '../types'
 
 interface GoodsReceiptFormProps {
   mode: 'create' | 'edit'
+  organizationId:string
   branchLabel: string
   initialValues: GoodsReceiptFormValues
+  persistedManualRules:ManualCommercialRuleSummary[]
   producers: ProducerResponse[]
   products: ProductResponse[]
   loadingLookups: boolean
@@ -19,7 +22,7 @@ interface GoodsReceiptFormProps {
   onReload?: () => void
 }
 
-export function GoodsReceiptForm({ mode, branchLabel, initialValues, producers, products, loadingLookups,
+export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialValues, persistedManualRules, producers, products, loadingLookups,
   onSubmit, onSaved, onReload }: GoodsReceiptFormProps): React.JSX.Element {
   const [values, setValues] = useState(initialValues)
   const baseline = useRef(serialize(initialValues))
@@ -27,9 +30,12 @@ export function GoodsReceiptForm({ mode, branchLabel, initialValues, producers, 
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [requestError, setRequestError] = useState<string | null>(null)
   const [conflict, setConflict] = useState(false)
+  const [manualRules,setManualRules]=useState<ManualCommercialRuleSummary[]>([]),[automaticRules,setAutomaticRules]=useState<CommercialRulePreviewItem[]>([]),[rulesError,setRulesError]=useState<string|null>(null)
   const dirty = serialize(values) !== baseline.current
   const { setDirty, guardAction } = useUnsavedChanges(dirty)
   const selectedProductIds = useMemo(() => values.items.map(item => item.productId).filter(Boolean), [values.items])
+  useEffect(()=>{let active=true;setRulesError(null);void Promise.all([receivingApi.selectableManualRules(organizationId,values.receiptDate),receivingApi.automaticRules(organizationId,values.receiptDate)]).then(([manual,automatic])=>{if(active){setManualRules(manual);setAutomaticRules(automatic.matchingRules)}}).catch(()=>{if(active)setRulesError('Ticari kurallar yüklenemedi.')});return()=>{active=false}},[organizationId,values.receiptDate])
+  const visibleManualRules=useMemo(()=>{const byId=new Map(manualRules.map(rule=>[rule.id,rule]));for(const rule of persistedManualRules)if(!byId.has(rule.id))byId.set(rule.id,rule);return [...byId.values()]},[manualRules,persistedManualRules])
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
@@ -39,7 +45,7 @@ export function GoodsReceiptForm({ mode, branchLabel, initialValues, producers, 
     if (Object.keys(validationErrors).length > 0) return
     const payload: UpdateGoodsReceiptRequest = {
       producerId: values.producerId, receiptNumber: values.receiptNumber.trim(), receiptDate: values.receiptDate,
-      notes: nullable(values.notes), items: values.items.map(item => ({
+      notes: nullable(values.notes), selectedManualCommercialRuleIds:values.selectedManualCommercialRuleIds, items: values.items.map(item => ({
         productId: item.productId, quantity: item.quantity, unit: item.unit as UnitOfMeasure,
         unitCost: item.unitCost, unitWeightKg: nullable(item.unitWeightKg), grossWeightKg: nullable(item.grossWeightKg),
         tareWeightKg: nullable(item.tareWeightKg), netWeightKg: nullable(item.netWeightKg), notes: nullable(item.notes)
@@ -73,9 +79,13 @@ export function GoodsReceiptForm({ mode, branchLabel, initialValues, producers, 
     </section>
     <ReceiptItemsEditor items={values.items} products={products} errors={errors} disabled={submitting || loadingLookups}
       onChange={items => setValues(current => ({ ...current, items }))} />
+    <CommercialRulesSection automaticRules={automaticRules} manualRules={visibleManualRules} selectedIds={values.selectedManualCommercialRuleIds} currentDate={values.receiptDate} error={rulesError} disabled={submitting} onToggle={id=>setValues(current=>({...current,selectedManualCommercialRuleIds:current.selectedManualCommercialRuleIds.includes(id)?current.selectedManualCommercialRuleIds.filter(value=>value!==id):[...current.selectedManualCommercialRuleIds,id]}))}/>
     <p className="organization-notice">Nihai alım tutarı ve ticari düzeltmeler mal kabul tamamlandığında sunucu tarafından hesaplanır.</p>
   </form>
 }
+
+function CommercialRulesSection({automaticRules,manualRules,selectedIds,currentDate,error,disabled,onToggle}:{automaticRules:CommercialRulePreviewItem[];manualRules:ManualCommercialRuleSummary[];selectedIds:string[];currentDate:string;error:string|null;disabled:boolean;onToggle:(id:string)=>void}):React.JSX.Element{return <section className="form-card"><div className="section-heading"><div><h2>Ticari Kurallar</h2><p>Nihai hesap ve geçerlilik tamamlamada sunucu tarafından yeniden doğrulanır.</p></div></div>{error&&<div className="page-error">{error}</div>}<h3>Otomatik Kurallar</h3>{automaticRules.length===0?<p>Bu tarih için otomatik kural yok.</p>:<div className="role-options">{automaticRules.map(rule=><div className="selection-card selected" key={rule.ruleId}><span><strong>{rule.code} · {rule.name}</strong><small>{rule.effect==='ADD'?'Ekleme':'Kesinti'} · {ruleValue(rule)} · Otomatik uygulanır</small></span></div>)}</div>}<h3>Manuel Kurallar</h3>{manualRules.length===0?<p>Bu tarih için seçilebilir manuel kural yok.</p>:<div className="role-options">{manualRules.map(rule=>{const selectable=rule.active&&rule.effectiveFrom<=currentDate&&(!rule.effectiveTo||rule.effectiveTo>=currentDate)&&rule.currentlyValid!==false;return <label className={`selection-card${selectedIds.includes(rule.id)?' selected':''}`} key={rule.id}><input type="checkbox" checked={selectedIds.includes(rule.id)} disabled={disabled} onChange={()=>onToggle(rule.id)}/><span><strong>{rule.code} · {rule.name}</strong><small>{rule.effect==='ADD'?'Ekleme':'Kesinti'} · {ruleValue(rule)} · {rule.effectiveFrom} – {rule.effectiveTo??'Süresiz'}</small>{!selectable&&<small className="field-error">Geçersiz / yeniden seçilmeli · {rule.invalidReason??'İşlem tarihi için seçilemez.'}</small>}</span></label>})}</div>}</section>}
+function ruleValue(rule:{calculationType:CommercialCalculationType;ratePercent:string|number|null;fixedAmount:string|number|null}):string{return rule.calculationType==='PERCENTAGE'?`%${rule.ratePercent}`:`${rule.fixedAmount} TL`}
 
 function validateForm(values: GoodsReceiptFormValues, selectedProductIds: string[]): Record<string, string> {
   const errors: Record<string, string> = {}

@@ -114,7 +114,7 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
         <CommercialSection receipt={receipt} />
       </>}
       {pendingAction === 'complete' && <ConfirmDialog title="Mal kabul tamamlansın mı?" confirmLabel="Tamamla" busy={acting} onClose={() => setPendingAction(null)} onConfirm={() => void executeAction()}>
-        <p>Bu işlem stok lotlarını oluşturur, stoğu artırır, üretici alacağını kaydeder ve aktif ticari kuralları uygular.</p>
+        <p>Bu işlem stok lotlarını oluşturur, stoğu artırır; otomatik ve seçili manuel ticari kuralları yeniden doğrulayıp üretici alacağını kaydeder.</p><p>Nihai ticari snapshot tamamlamada değişmez hale gelir.</p>
         <p><strong>Tamamlanan mal kabul yalnızca oluşturduğu stoklar hiç tüketilmediyse ters kayıtlarla geri alınabilir.</strong></p>
       </ConfirmDialog>}
       {pendingAction === 'cancel' && <ConfirmDialog title="Taslak iptal edilsin mi?" confirmLabel="Taslağı İptal Et" danger busy={acting} onClose={() => setPendingAction(null)} onConfirm={() => void executeAction()}>

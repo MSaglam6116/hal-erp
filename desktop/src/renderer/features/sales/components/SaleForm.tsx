@@ -1,16 +1,19 @@
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../../api/client'
 import { useUnsavedChanges } from '../../../shared/UnsavedChangesContext'
 import { SaleItemsEditor } from './SaleItemsEditor'
+import { salesApi } from '../api'
 import type { BranchInventoryResponse, CustomerResponse, ProductResponse, SaleFormValues,
-  SaleResponse, UnitOfMeasure, UpdateSaleRequest } from '../types'
+  SaleResponse, UnitOfMeasure, UpdateSaleRequest, ManualCommercialRuleSummary, CommercialRulePreviewItem, CommercialCalculationType } from '../types'
 
 interface SaleFormProps {
   mode: 'create' | 'edit'
+  organizationId:string
   branchLabel: string
   initialValues: SaleFormValues
+  persistedManualRules:ManualCommercialRuleSummary[]
   customers: CustomerResponse[]
   products: ProductResponse[]
   inventory: Map<string, BranchInventoryResponse>
@@ -22,7 +25,7 @@ interface SaleFormProps {
   onReload?: () => void
 }
 
-export function SaleForm({ mode, branchLabel, initialValues, customers, products, inventory, loadingLookups,
+export function SaleForm({ mode, organizationId, branchLabel, initialValues, persistedManualRules, customers, products, inventory, loadingLookups,
   refreshingStock, onRefreshStock, onSubmit, onSaved, onReload }: SaleFormProps): React.JSX.Element {
   const [values, setValues] = useState(initialValues)
   const baseline = useRef(serialize(initialValues))
@@ -30,8 +33,13 @@ export function SaleForm({ mode, branchLabel, initialValues, customers, products
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [requestError, setRequestError] = useState<string | null>(null)
   const [conflict, setConflict] = useState(false)
+  const [manualRules,setManualRules]=useState<ManualCommercialRuleSummary[]>([])
+  const [automaticRules,setAutomaticRules]=useState<CommercialRulePreviewItem[]>([])
+  const [rulesError,setRulesError]=useState<string|null>(null)
   const dirty = serialize(values) !== baseline.current
   const { setDirty, guardAction } = useUnsavedChanges(dirty)
+  useEffect(()=>{let active=true;setRulesError(null);void Promise.all([salesApi.selectableManualRules(organizationId,values.saleDate),salesApi.automaticRules(organizationId,values.saleDate)]).then(([manual,automatic])=>{if(active){setManualRules(manual);setAutomaticRules(automatic.matchingRules)}}).catch(()=>{if(active)setRulesError('Ticari kurallar yüklenemedi.')});return()=>{active=false}},[organizationId,values.saleDate])
+  const visibleManualRules=useMemo(()=>{const byId=new Map(manualRules.map(rule=>[rule.id,rule]));for(const rule of persistedManualRules)if(!byId.has(rule.id))byId.set(rule.id,rule);return [...byId.values()]},[manualRules,persistedManualRules])
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
@@ -41,7 +49,7 @@ export function SaleForm({ mode, branchLabel, initialValues, customers, products
     if (Object.keys(validationErrors).length > 0) return
     const payload: UpdateSaleRequest = {
       customerId: values.customerId, saleNumber: values.saleNumber.trim(), saleDate: values.saleDate,
-      notes: nullable(values.notes), items: values.items.map(item => ({
+      notes: nullable(values.notes), selectedManualCommercialRuleIds:values.selectedManualCommercialRuleIds, items: values.items.map(item => ({
         productId: item.productId, quantity: item.quantity, unit: item.unit as UnitOfMeasure,
         unitPrice: item.unitPrice, notes: nullable(item.notes)
       }))
@@ -90,9 +98,13 @@ export function SaleForm({ mode, branchLabel, initialValues, customers, products
     <SaleItemsEditor items={values.items} products={products} inventory={inventory} errors={errors}
       disabled={submitting || loadingLookups} refreshingStock={refreshingStock}
       onChange={items => setValues(current => ({ ...current, items }))} onRefreshStock={onRefreshStock} />
+    <CommercialRulesSection automaticRules={automaticRules} manualRules={visibleManualRules} selectedIds={values.selectedManualCommercialRuleIds} currentDate={values.saleDate} error={rulesError} disabled={submitting} onToggle={id=>setValues(current=>({...current,selectedManualCommercialRuleIds:current.selectedManualCommercialRuleIds.includes(id)?current.selectedManualCommercialRuleIds.filter(value=>value!==id):[...current.selectedManualCommercialRuleIds,id]}))}/>
     <p className="organization-notice">FIFO tahsisi ve ticari kurallar satış tamamlandığında sunucu tarafından uygulanır. Görüntülenen stok tamamlamaya kadar değişebilir.</p>
   </form>
 }
+
+function CommercialRulesSection({automaticRules,manualRules,selectedIds,currentDate,error,disabled,onToggle}:{automaticRules:CommercialRulePreviewItem[];manualRules:ManualCommercialRuleSummary[];selectedIds:string[];currentDate:string;error:string|null;disabled:boolean;onToggle:(id:string)=>void}):React.JSX.Element{return <section className="form-card"><div className="section-heading"><div><h2>Ticari Kurallar</h2><p>Nihai hesap ve geçerlilik tamamlamada sunucu tarafından yeniden doğrulanır.</p></div></div>{error&&<div className="page-error">{error}</div>}<h3>Otomatik Kurallar</h3>{automaticRules.length===0?<p>Bu tarih için otomatik kural yok.</p>:<div className="role-options">{automaticRules.map(rule=><div className="selection-card selected" key={rule.ruleId}><span><strong>{rule.code} · {rule.name}</strong><small>{rule.effect==='ADD'?'Ekleme':'Kesinti'} · {ruleValue(rule)} · Otomatik uygulanır</small></span></div>)}</div>}<h3>Manuel Kurallar</h3>{manualRules.length===0?<p>Bu tarih için seçilebilir manuel kural yok.</p>:<div className="role-options">{manualRules.map(rule=>{const selectable=rule.active&&rule.effectiveFrom<=currentDate&&(!rule.effectiveTo||rule.effectiveTo>=currentDate)&&rule.currentlyValid!==false;return <label className={`selection-card${selectedIds.includes(rule.id)?' selected':''}`} key={rule.id}><input type="checkbox" checked={selectedIds.includes(rule.id)} disabled={disabled} onChange={()=>onToggle(rule.id)}/><span><strong>{rule.code} · {rule.name}</strong><small>{rule.effect==='ADD'?'Ekleme':'Kesinti'} · {ruleValue(rule)} · {rule.effectiveFrom} – {rule.effectiveTo??'Süresiz'}</small>{!selectable&&<small className="field-error">Geçersiz / yeniden seçilmeli · {rule.invalidReason??'İşlem tarihi için seçilemez.'}</small>}</span></label>})}</div>}</section>}
+function ruleValue(rule:{calculationType:CommercialCalculationType;ratePercent:string|number|null;fixedAmount:string|number|null}):string{return rule.calculationType==='PERCENTAGE'?`%${rule.ratePercent}`:`${rule.fixedAmount} TL`}
 
 function validate(values: SaleFormValues): Record<string, string> {
   const errors: Record<string, string> = {}

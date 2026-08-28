@@ -46,11 +46,12 @@ export function EditGoodsReceiptPage(): React.JSX.Element {
       unitWeightKg: item.unitWeightKg == null ? '' : String(item.unitWeightKg),
       grossWeightKg: item.grossWeightKg == null ? '' : String(item.grossWeightKg),
       tareWeightKg: item.tareWeightKg == null ? '' : String(item.tareWeightKg),
-      netWeightKg: item.netWeightKg == null ? '' : String(item.netWeightKg), notes: item.notes ?? '' }))
+      netWeightKg: item.netWeightKg == null ? '' : String(item.netWeightKg), notes: item.notes ?? '' })),
+    selectedManualCommercialRuleIds:receipt.selectedManualCommercialRules.map(rule=>rule.id)
   }
   return <GoodsReceiptForm key={`${receipt.id}:${receipt.updatedAt}`} mode="edit"
     branchLabel={`${selectedBranch.code} · ${selectedBranch.name} · ${receipt.receiptNumber}`}
-    initialValues={initialValues} producers={producers} products={products} loadingLookups={loading}
+    organizationId={currentUser!.organizationId} initialValues={initialValues} persistedManualRules={receipt.selectedManualCommercialRules} producers={producers} products={products} loadingLookups={loading}
     onSubmit={payload => receivingApi.updateReceipt(receipt.id, payload)}
     onSaved={saved => navigate(`/app/receiving/${saved.id}`, { replace: true })} onReload={() => void load()} />
 }

@@ -1,6 +1,7 @@
 package com.halerp.backend.receiving.api.dto;
 
 import com.halerp.backend.commercial.api.dto.GoodsReceiptChargeResponse;
+import com.halerp.backend.commercial.api.dto.SelectedManualCommercialRuleResponse;
 import com.halerp.backend.receiving.domain.GoodsReceiptStatus;
 
 import java.math.BigDecimal;
@@ -14,5 +15,6 @@ public record GoodsReceiptResponse(
         String receiptNumber, LocalDate receiptDate, GoodsReceiptStatus status, String notes,
         BigDecimal purchaseSubtotal, BigDecimal chargeTotal, BigDecimal producerPayableAmount,
         Instant createdAt, Instant updatedAt, List<GoodsReceiptItemResponse> items,
-        List<GoodsReceiptChargeResponse> charges
+        List<GoodsReceiptChargeResponse> charges,
+        List<SelectedManualCommercialRuleResponse> selectedManualCommercialRules
 ) {}

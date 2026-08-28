@@ -17,7 +17,7 @@ export function NewSalePage(): React.JSX.Element {
   const [loading, setLoading] = useState(true)
   const [refreshingStock, setRefreshingStock] = useState(false)
   const initialValues = useMemo<SaleFormValues>(() => ({ customerId: '', saleNumber: '', saleDate: localToday(),
-    notes: '', items: [emptySaleItem()] }), [])
+    notes: '', items: [emptySaleItem()], selectedManualCommercialRuleIds:[] }), [])
 
   const loadInventory = useCallback(async () => {
     if (!selectedBranch) return
@@ -46,7 +46,7 @@ export function NewSalePage(): React.JSX.Element {
 
   if (!selectedBranch || !currentUser) return <div className="feature-page"><div className="empty-state table-card"><strong>Satış için erişilebilir şube bulunmuyor.</strong></div></div>
   return <><SaleForm mode="create" branchLabel={`${selectedBranch.code} · ${selectedBranch.name}`}
-    initialValues={initialValues} customers={customers} products={products} inventory={inventory}
+    organizationId={currentUser.organizationId} initialValues={initialValues} persistedManualRules={[]} customers={customers} products={products} inventory={inventory}
     loadingLookups={loading} refreshingStock={refreshingStock} onRefreshStock={() => void loadInventory()}
     onSubmit={payload => salesApi.createSale(selectedBranch.id, payload)}
     onSaved={created => navigate(`/app/sales/${created.id}`)} />

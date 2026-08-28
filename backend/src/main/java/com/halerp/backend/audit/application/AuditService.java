@@ -20,7 +20,8 @@ public class AuditService {
             "fromStatus", "toStatus", "fromActive", "toActive", "itemCount",
             "receiptNumber", "saleNumber", "referenceNumber", "username", "code", "amount",
             "type", "quantity", "unit", "transferNumber", "sourceBranchCode", "destinationBranchCode",
-            "oldRoles", "newRoles", "addedBranchIds", "removedBranchIds", "changedFields", "sourceCode");
+            "oldRoles", "newRoles", "addedBranchIds", "removedBranchIds", "changedFields", "sourceCode",
+            "manualRuleCount");
     private final AuditEventRepository repository;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;

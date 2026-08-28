@@ -64,6 +64,7 @@ public class GoodsReceiptService {
     private final GoodsReceiptChargeRepository chargeRepository;
     private final CommercialRuleResolver commercialRuleResolver;
     private final CommercialChargeCalculationService commercialCalculationService;
+    private final ManualCommercialRuleService manualRuleService;
     private final FinancialLedgerService financialLedgerService;
     private final AuditService auditService;
     private final CurrentUser currentUser;
@@ -80,6 +81,7 @@ public class GoodsReceiptService {
                                GoodsReceiptChargeRepository chargeRepository,
                                CommercialRuleResolver commercialRuleResolver,
                                CommercialChargeCalculationService commercialCalculationService,
+                               ManualCommercialRuleService manualRuleService,
                                FinancialLedgerService financialLedgerService,
                                AuditService auditService,
                                CurrentUser currentUser,
@@ -95,6 +97,7 @@ public class GoodsReceiptService {
         this.chargeRepository = chargeRepository;
         this.commercialRuleResolver = commercialRuleResolver;
         this.commercialCalculationService = commercialCalculationService;
+        this.manualRuleService = manualRuleService;
         this.financialLedgerService = financialLedgerService;
         this.auditService = auditService;
         this.currentUser = currentUser;
@@ -139,10 +142,12 @@ public class GoodsReceiptService {
                         item.unitCost(), trimToNull(item.notes())))
                 .toList();
         itemRepository.saveAll(items);
+        manualRuleService.replaceReceiptSelections(receipt,request.selectedManualCommercialRuleIds());
+        int manualRuleCount=normalizeIds(request.selectedManualCommercialRuleIds()).size();
         auditService.record(organizationId, branchId, AuditEntityType.GOODS_RECEIPT, receipt.getId(),
                 AuditAction.CREATE,
-                Map.of("receiptNumber", receipt.getReceiptNumber(), "itemCount", items.size()));
-        return toResponse(receipt, items, Map.of());
+                Map.of("receiptNumber", receipt.getReceiptNumber(), "itemCount", items.size(),"manualRuleCount",manualRuleCount));
+        return toResponse(receipt, items, Map.of(),manualRuleService.receiptSummaries(List.of(receipt)));
     }
 
     @Transactional
@@ -189,10 +194,12 @@ public class GoodsReceiptService {
         }
         itemRepository.deleteDraftItemsByReceiptId(id);
         itemRepository.saveAll(replacementItems);
+        manualRuleService.replaceReceiptSelections(receipt,request.selectedManualCommercialRuleIds());
+        int manualRuleCount=normalizeIds(request.selectedManualCommercialRuleIds()).size();
         auditService.record(organization.getId(), branch.getId(), AuditEntityType.GOODS_RECEIPT, id,
                 AuditAction.UPDATE,
-                Map.of("receiptNumber", receipt.getReceiptNumber(), "itemCount", replacementItems.size()));
-        return toResponse(receipt, replacementItems, Map.of());
+                Map.of("receiptNumber", receipt.getReceiptNumber(), "itemCount", replacementItems.size(),"manualRuleCount",manualRuleCount));
+        return toResponse(receipt, replacementItems, Map.of(),manualRuleService.receiptSummaries(List.of(receipt)));
     }
 
     @Transactional(readOnly = true)
@@ -206,9 +213,10 @@ public class GoodsReceiptService {
                 .collect(Collectors.groupingBy(item -> item.getGoodsReceipt().getId()));
         Map<UUID, List<GoodsReceiptCharge>> chargesByReceipt = loadChargesByReceipt(
                 receipts.stream().map(GoodsReceipt::getId).toList());
+        Map<UUID,List<com.halerp.backend.commercial.api.dto.SelectedManualCommercialRuleResponse>> selections=manualRuleService.receiptSummaries(receipts);
         return receipts.stream()
                 .map(receipt -> toResponse(receipt, itemsByReceipt.getOrDefault(receipt.getId(), List.of()),
-                        chargesByReceipt))
+                        chargesByReceipt,selections))
                 .toList();
     }
 
@@ -217,7 +225,7 @@ public class GoodsReceiptService {
         GoodsReceipt receipt = receiptRepository.findById(id)
                 .orElseThrow(() -> new GoodsReceiptNotFoundException(id));
         return toResponse(receipt, itemRepository.findAllByGoodsReceiptIdOrderById(id),
-                loadChargesByReceipt(List.of(id)));
+                loadChargesByReceipt(List.of(id)),manualRuleService.receiptSummaries(List.of(receipt)));
     }
 
     @Transactional
@@ -249,9 +257,9 @@ public class GoodsReceiptService {
         }
         BigDecimal purchaseSubtotal = calculatePurchaseTotal(items);
         if (chargeRepository.existsByGoodsReceiptId(id)) throw new ReceiptCompletionConflictException();
-        List<GoodsReceiptCharge> commercialCharges = commercialRuleResolver.resolveAutomatic(
-                        receipt.getOrganization().getId(), CommercialTransactionType.GOODS_RECEIPT,
-                        receipt.getReceiptDate()).stream()
+        List<GoodsReceiptCharge> commercialCharges = commercialRuleResolver.resolveForCompletion(
+                        receipt.getOrganization().getId(),CommercialTransactionType.GOODS_RECEIPT,receipt.getReceiptDate(),
+                        manualRuleService.receiptSelectionIds(id)).stream()
                 .map(definition -> new GoodsReceiptCharge(receipt, definition,
                         commercialCalculationService.calculate(definition, purchaseSubtotal)))
                 .toList();
@@ -283,7 +291,7 @@ public class GoodsReceiptService {
             auditService.record(receipt.getOrganization().getId(), receipt.getBranch().getId(),
                     AuditEntityType.GOODS_RECEIPT, receipt.getId(), AuditAction.COMPLETE,
                     Map.of("fromStatus", GoodsReceiptStatus.DRAFT, "toStatus", GoodsReceiptStatus.COMPLETED));
-            return toResponse(receipt, items, loadChargesByReceipt(List.of(receipt.getId())));
+            return toResponse(receipt, items, loadChargesByReceipt(List.of(receipt.getId())),manualRuleService.receiptSummaries(List.of(receipt)));
         } catch (DataIntegrityViolationException exception) {
             throw new ReceiptCompletionConflictException();
         }
@@ -350,7 +358,7 @@ public class GoodsReceiptService {
                     AuditEntityType.GOODS_RECEIPT, receipt.getId(), AuditAction.REVERSE,
                     Map.of("fromStatus", GoodsReceiptStatus.COMPLETED, "toStatus", GoodsReceiptStatus.REVERSED,
                             "receiptNumber", receipt.getReceiptNumber(), "itemCount", items.size()));
-            return toResponse(receipt, items, loadChargesByReceipt(List.of(id)));
+            return toResponse(receipt, items, loadChargesByReceipt(List.of(id)),manualRuleService.receiptSummaries(List.of(receipt)));
         } catch (DataIntegrityViolationException | PessimisticLockingFailureException exception) {
             throw new GoodsReceiptReversalConflictException();
         }
@@ -372,7 +380,7 @@ public class GoodsReceiptService {
                 AuditEntityType.GOODS_RECEIPT, receipt.getId(), AuditAction.CANCEL,
                 Map.of("fromStatus", GoodsReceiptStatus.DRAFT, "toStatus", GoodsReceiptStatus.CANCELLED));
         return toResponse(receipt, itemRepository.findAllByGoodsReceiptIdOrderById(id),
-                loadChargesByReceipt(List.of(id)));
+                loadChargesByReceipt(List.of(id)),manualRuleService.receiptSummaries(List.of(receipt)));
     }
 
     private GoodsReceipt getForUpdate(UUID id) {
@@ -469,7 +477,8 @@ public class GoodsReceiptService {
     }
 
     private static GoodsReceiptResponse toResponse(GoodsReceipt receipt, List<GoodsReceiptItem> items,
-                                                    Map<UUID, List<GoodsReceiptCharge>> charges) {
+                                                    Map<UUID, List<GoodsReceiptCharge>> charges,
+                                                    Map<UUID,List<com.halerp.backend.commercial.api.dto.SelectedManualCommercialRuleResponse>> selections) {
         List<GoodsReceiptChargeResponse> chargeResponses = charges.getOrDefault(receipt.getId(), List.of()).stream()
                 .map(charge -> new GoodsReceiptChargeResponse(charge.getId(),
                         charge.getChargeDefinition() == null ? null : charge.getChargeDefinition().getId(),
@@ -483,7 +492,8 @@ public class GoodsReceiptService {
                 receipt.getReceiptNumber(), receipt.getReceiptDate(), receipt.getStatus(), receipt.getNotes(),
                 receipt.getPurchaseSubtotal(), receipt.getChargeTotal(), receipt.getProducerPayableAmount(),
                 receipt.getCreatedAt(), receipt.getUpdatedAt(),
-                items.stream().map(GoodsReceiptService::toItemResponse).toList(), chargeResponses);
+                items.stream().map(GoodsReceiptService::toItemResponse).toList(), chargeResponses,
+                selections.getOrDefault(receipt.getId(),List.of()));
     }
 
     private static GoodsReceiptItemResponse toItemResponse(GoodsReceiptItem item) {
@@ -493,6 +503,7 @@ public class GoodsReceiptService {
     }
 
     private static String trimToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
+    private static Set<UUID> normalizeIds(Collection<UUID> ids){return ids==null?Set.of():new HashSet<>(ids);}
 
     private record ReceiptItemKey(UUID productId, com.halerp.backend.shared.domain.UnitOfMeasure unit) {}
 }

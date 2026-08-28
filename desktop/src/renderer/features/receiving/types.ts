@@ -3,6 +3,9 @@ export type UnitOfMeasure = 'KG' | 'PIECE' | 'CRATE' | 'BOX' | 'BAG'
 export type GoodsReceiptStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED' | 'REVERSED'
 export type CommercialCalculationType = 'PERCENTAGE' | 'FIXED'
 export type CommercialEffect = 'ADD' | 'DEDUCT'
+export interface ManualCommercialRuleSummary { id:string; code:string; name:string; chargeType:'COMMISSION'|'MARKET_FEE'|'SERVICE_FEE'|'OTHER'; calculationType:CommercialCalculationType; effect:CommercialEffect; baseType:'SALE_SUBTOTAL'|'PURCHASE_SUBTOTAL'; ratePercent:string|number|null; fixedAmount:string|number|null; effectiveFrom:string; effectiveTo:string|null; active:boolean; currentlyValid?:boolean; invalidReason?:string|null }
+export interface CommercialRulePreviewItem { ruleId:string; code:string; name:string; calculationType:CommercialCalculationType; effect:CommercialEffect; ratePercent:string|number|null; fixedAmount:string|number|null }
+export interface CommercialRulePreviewResponse { matchingRules:CommercialRulePreviewItem[] }
 
 export interface ProducerResponse {
   id: string
@@ -82,6 +85,7 @@ export interface GoodsReceiptResponse {
   updatedAt: string
   items: GoodsReceiptItemResponse[]
   charges: GoodsReceiptChargeResponse[]
+  selectedManualCommercialRules: ManualCommercialRuleSummary[]
 }
 
 export interface CreateGoodsReceiptItemRequest {
@@ -102,6 +106,7 @@ export interface CreateGoodsReceiptRequest {
   receiptDate: string
   notes: string | null
   items: CreateGoodsReceiptItemRequest[]
+  selectedManualCommercialRuleIds: string[]
 }
 
 export type UpdateGoodsReceiptRequest = CreateGoodsReceiptRequest
@@ -112,6 +117,7 @@ export interface GoodsReceiptFormValues {
   receiptDate: string
   notes: string
   items: EditableReceiptItem[]
+  selectedManualCommercialRuleIds: string[]
 }
 
 export interface EditableReceiptItem {

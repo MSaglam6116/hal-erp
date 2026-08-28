@@ -15,8 +15,11 @@ import java.util.*;
 @RequestMapping("/api")
 public class CommercialChargeDefinitionController {
     private final CommercialChargeDefinitionService definitionService;
-    public CommercialChargeDefinitionController(CommercialChargeDefinitionService definitionService) {
+    private final com.halerp.backend.commercial.application.ManualCommercialRuleService manualRuleService;
+    public CommercialChargeDefinitionController(CommercialChargeDefinitionService definitionService,
+            com.halerp.backend.commercial.application.ManualCommercialRuleService manualRuleService) {
         this.definitionService = definitionService;
+        this.manualRuleService = manualRuleService;
     }
     @PostMapping("/organizations/{organizationId}/commercial-charge-definitions")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.organization(#organizationId)")
@@ -60,9 +63,16 @@ public class CommercialChargeDefinitionController {
         return definitionService.findOverlaps(id);
     }
     @PostMapping("/organizations/{organizationId}/commercial-charge-definitions/preview")
-    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.organization(#organizationId)")
+    @PreAuthorize("@accessControl.organization(#organizationId) and ((#request.transactionType().name() == 'SALE' and hasAnyRole('ORG_ADMIN','MANAGER','SALES')) or (#request.transactionType().name() == 'GOODS_RECEIPT' and hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING')))")
     public CommercialRulePreviewResponse preview(@PathVariable UUID organizationId,
             @Valid @RequestBody CommercialRulePreviewRequest request) {
         return definitionService.preview(organizationId, request);
+    }
+    @GetMapping("/organizations/{organizationId}/commercial-charge-definitions/selectable")
+    @PreAuthorize("@accessControl.organization(#organizationId) and ((#transactionType.name() == 'SALE' and hasAnyRole('ORG_ADMIN','MANAGER','SALES')) or (#transactionType.name() == 'GOODS_RECEIPT' and hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING')))")
+    public List<SelectableManualCommercialRuleResponse> selectable(@PathVariable UUID organizationId,
+            @RequestParam com.halerp.backend.commercial.domain.CommercialTransactionType transactionType,
+            @RequestParam java.time.LocalDate transactionDate){
+        return manualRuleService.selectable(organizationId,transactionType,transactionDate);
     }
 }

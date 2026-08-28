@@ -32,6 +32,23 @@ public interface CommercialChargeDefinitionRepository extends JpaRepository<Comm
             @Param("organizationId") UUID organizationId,
             @Param("transactionType") CommercialTransactionType transactionType,
             @Param("transactionDate") LocalDate transactionDate);
+    @Query("""
+            select definition from CommercialChargeDefinition definition
+            where definition.organization.id=:organizationId
+              and definition.transactionType=:transactionType
+              and definition.active=true and definition.autoApply=false
+              and definition.effectiveFrom<=:transactionDate
+              and (definition.effectiveTo is null or definition.effectiveTo>=:transactionDate)
+            order by definition.code asc,definition.id asc
+            """)
+    List<CommercialChargeDefinition> findSelectableManualRules(
+            @Param("organizationId") UUID organizationId,
+            @Param("transactionType") CommercialTransactionType transactionType,
+            @Param("transactionDate") LocalDate transactionDate);
+
+    @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_READ)
+    @Query("select definition from CommercialChargeDefinition definition where definition.id in :ids order by definition.id")
+    List<CommercialChargeDefinition> findAllByIdForCompletion(@Param("ids") Collection<UUID> ids);
 
     @Query("""
             select definition from CommercialChargeDefinition definition

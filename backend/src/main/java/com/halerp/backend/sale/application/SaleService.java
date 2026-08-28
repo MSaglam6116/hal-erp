@@ -56,6 +56,7 @@ public class SaleService {
     private final SaleChargeRepository saleChargeRepository;
     private final CommercialRuleResolver commercialRuleResolver;
     private final CommercialChargeCalculationService commercialCalculationService;
+    private final ManualCommercialRuleService manualRuleService;
     private final FinancialLedgerService financialLedgerService;
     private final AuditService auditService;
     private final CurrentUser currentUser;
@@ -67,6 +68,7 @@ public class SaleService {
                        LotRepository lotRepository, InventoryMovementRepository movementRepository,
                        SaleChargeRepository saleChargeRepository, CommercialRuleResolver commercialRuleResolver,
                        CommercialChargeCalculationService commercialCalculationService,
+                       ManualCommercialRuleService manualRuleService,
                        FinancialLedgerService financialLedgerService, AuditService auditService,
                        CurrentUser currentUser, AccessControlService accessControl) {
         this.saleRepository = saleRepository;
@@ -80,6 +82,7 @@ public class SaleService {
         this.saleChargeRepository = saleChargeRepository;
         this.commercialRuleResolver = commercialRuleResolver;
         this.commercialCalculationService = commercialCalculationService;
+        this.manualRuleService = manualRuleService;
         this.financialLedgerService = financialLedgerService;
         this.auditService = auditService;
         this.currentUser = currentUser;
@@ -124,9 +127,12 @@ public class SaleService {
                         item.request().unitPrice(), item.lineTotal(), trimToNull(item.request().notes())))
                 .toList();
         itemRepository.saveAll(items);
+        manualRuleService.replaceSaleSelections(sale, request.selectedManualCommercialRuleIds());
+        int manualRuleCount = normalizeIds(request.selectedManualCommercialRuleIds()).size();
         auditService.record(organization.getId(), branch.getId(), AuditEntityType.SALE, sale.getId(),
-                AuditAction.CREATE, Map.of("saleNumber", sale.getSaleNumber(), "itemCount", items.size()));
-        return toResponse(sale, items, Map.of(), Map.of());
+                AuditAction.CREATE, Map.of("saleNumber", sale.getSaleNumber(), "itemCount", items.size(),
+                        "manualRuleCount", manualRuleCount));
+        return toResponse(sale, items, Map.of(), Map.of(), manualRuleService.saleSummaries(List.of(sale)));
     }
 
     @Transactional
@@ -172,10 +178,12 @@ public class SaleService {
         }
         itemRepository.deleteDraftItemsBySaleId(id);
         itemRepository.saveAll(replacementItems);
+        manualRuleService.replaceSaleSelections(sale, request.selectedManualCommercialRuleIds());
+        int manualRuleCount = normalizeIds(request.selectedManualCommercialRuleIds()).size();
         auditService.record(organization.getId(), branch.getId(), AuditEntityType.SALE, id,
                 AuditAction.UPDATE, Map.of("saleNumber", sale.getSaleNumber(),
-                        "itemCount", replacementItems.size()));
-        return toResponse(sale, replacementItems, Collections.emptyMap(), Map.of());
+                        "itemCount", replacementItems.size(), "manualRuleCount", manualRuleCount));
+        return toResponse(sale, replacementItems, Collections.emptyMap(), Map.of(), manualRuleService.saleSummaries(List.of(sale)));
     }
 
     @Transactional(readOnly = true)
@@ -220,8 +228,9 @@ public class SaleService {
             throw new InvalidSaleStateException("Sale subtotal does not match its persisted item totals");
         }
         if (saleChargeRepository.existsBySaleId(id)) throw new SaleCompletionConflictException();
-        List<SaleCharge> commercialCharges = commercialRuleResolver.resolveAutomatic(
-                        sale.getOrganization().getId(), CommercialTransactionType.SALE, sale.getSaleDate()).stream()
+        List<SaleCharge> commercialCharges = commercialRuleResolver.resolveForCompletion(
+                        sale.getOrganization().getId(),CommercialTransactionType.SALE,sale.getSaleDate(),
+                        manualRuleService.saleSelectionIds(id)).stream()
                 .map(definition -> new SaleCharge(sale, definition,
                         commercialCalculationService.calculate(definition, completionSubtotal)))
                 .toList();
@@ -255,7 +264,7 @@ public class SaleService {
             auditService.record(sale.getOrganization().getId(), sale.getBranch().getId(), AuditEntityType.SALE,
                     sale.getId(), AuditAction.COMPLETE,
                     Map.of("fromStatus", SaleStatus.DRAFT, "toStatus", SaleStatus.COMPLETED));
-            return toResponse(sale, items, groupAllocations(allocations), loadChargesBySale(List.of(sale.getId())));
+            return toResponse(sale, items, groupAllocations(allocations), loadChargesBySale(List.of(sale.getId())), manualRuleService.saleSummaries(List.of(sale)));
         } catch (DataIntegrityViolationException | PessimisticLockingFailureException exception) {
             throw new SaleCompletionConflictException();
         }
@@ -272,7 +281,7 @@ public class SaleService {
             sale.cancel();
             saleRepository.saveAndFlush(sale);
             recordCancellation(sale, SaleStatus.DRAFT);
-            return toResponse(sale, items, Map.of(), loadChargesBySale(List.of(sale.getId())));
+            return toResponse(sale, items, Map.of(), loadChargesBySale(List.of(sale.getId())), manualRuleService.saleSummaries(List.of(sale)));
         }
 
         List<SaleItemLotAllocation> allocations = loadAllocations(items);
@@ -302,7 +311,7 @@ public class SaleService {
             sale.cancel();
             saleRepository.saveAndFlush(sale);
             recordCancellation(sale, SaleStatus.COMPLETED);
-            return toResponse(sale, items, groupAllocations(allocations), loadChargesBySale(List.of(sale.getId())));
+            return toResponse(sale, items, groupAllocations(allocations), loadChargesBySale(List.of(sale.getId())), manualRuleService.saleSummaries(List.of(sale)));
         } catch (DataIntegrityViolationException | PessimisticLockingFailureException exception) {
             throw new SaleCancellationConflictException();
         }
@@ -346,8 +355,9 @@ public class SaleService {
                 .collect(Collectors.groupingBy(item -> item.getSale().getId()));
         Map<UUID, List<SaleItemLotAllocation>> allocations = groupAllocations(loadAllocations(items));
         Map<UUID, List<SaleCharge>> charges = loadChargesBySale(sales.stream().map(Sale::getId).toList());
+        Map<UUID,List<com.halerp.backend.commercial.api.dto.SelectedManualCommercialRuleResponse>> selections = manualRuleService.saleSummaries(sales);
         return sales.stream().map(sale -> toResponse(sale,
-                itemsBySale.getOrDefault(sale.getId(), List.of()), allocations, charges)).toList();
+                itemsBySale.getOrDefault(sale.getId(), List.of()), allocations, charges, selections)).toList();
     }
 
     private Map<UUID, List<SaleCharge>> loadChargesBySale(Collection<UUID> saleIds) {
@@ -456,7 +466,8 @@ public class SaleService {
 
     private static SaleResponse toResponse(Sale sale, List<SaleItem> items,
                                            Map<UUID, List<SaleItemLotAllocation>> allocations,
-                                           Map<UUID, List<SaleCharge>> charges) {
+                                           Map<UUID, List<SaleCharge>> charges,
+                                           Map<UUID,List<com.halerp.backend.commercial.api.dto.SelectedManualCommercialRuleResponse>> selections) {
         List<SaleItemResponse> itemResponses = items.stream().map(item -> new SaleItemResponse(
                 item.getId(), item.getProduct().getId(), item.getQuantity(), item.getUnit(), item.getUnitPrice(),
                 item.getLineTotal(), item.getNotes(), allocations.getOrDefault(item.getId(), List.of()).stream()
@@ -473,8 +484,10 @@ public class SaleService {
         return new SaleResponse(sale.getId(), sale.getOrganization().getId(), sale.getCompany().getId(),
                 sale.getBranch().getId(), sale.getCustomer().getId(), sale.getSaleNumber(), sale.getSaleDate(),
                 sale.getStatus(), sale.getNotes(), sale.getSubtotal(), sale.getChargeTotal(), sale.getTotalAmount(),
-                sale.getCreatedAt(), sale.getUpdatedAt(), itemResponses, chargeResponses);
+                sale.getCreatedAt(), sale.getUpdatedAt(), itemResponses, chargeResponses,
+                selections.getOrDefault(sale.getId(),List.of()));
     }
+    private static Set<UUID> normalizeIds(Collection<UUID> ids){return ids==null?Set.of():new HashSet<>(ids);}
 
     private record ItemKey(UUID productId, UnitOfMeasure unit) {}
     private record CalculatedItem(CreateSaleItemRequest request, Product product, BigDecimal lineTotal) {}

@@ -2,6 +2,9 @@ export type UnitOfMeasure = 'KG' | 'PIECE' | 'CRATE' | 'BOX' | 'BAG'
 export type SaleStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED'
 export type CommercialCalculationType = 'PERCENTAGE' | 'FIXED'
 export type CommercialEffect = 'ADD' | 'DEDUCT'
+export interface ManualCommercialRuleSummary { id:string; code:string; name:string; chargeType:'COMMISSION'|'MARKET_FEE'|'SERVICE_FEE'|'OTHER'; calculationType:CommercialCalculationType; effect:CommercialEffect; baseType:'SALE_SUBTOTAL'|'PURCHASE_SUBTOTAL'; ratePercent:string|number|null; fixedAmount:string|number|null; effectiveFrom:string; effectiveTo:string|null; active:boolean; currentlyValid?:boolean; invalidReason?:string|null }
+export interface CommercialRulePreviewItem { ruleId:string; code:string; name:string; calculationType:CommercialCalculationType; effect:CommercialEffect; ratePercent:string|number|null; fixedAmount:string|number|null }
+export interface CommercialRulePreviewResponse { matchingRules:CommercialRulePreviewItem[] }
 
 export interface CustomerResponse {
   id: string
@@ -94,6 +97,7 @@ export interface SaleResponse {
   updatedAt: string
   items: SaleItemResponse[]
   charges: SaleChargeResponse[]
+  selectedManualCommercialRules: ManualCommercialRuleSummary[]
 }
 
 export interface CreateSaleItemRequest {
@@ -110,6 +114,7 @@ export interface CreateSaleRequest {
   saleDate: string
   notes: string | null
   items: CreateSaleItemRequest[]
+  selectedManualCommercialRuleIds: string[]
 }
 
 export type UpdateSaleRequest = CreateSaleRequest
@@ -129,4 +134,5 @@ export interface SaleFormValues {
   saleDate: string
   notes: string
   items: EditableSaleItem[]
+  selectedManualCommercialRuleIds: string[]
 }

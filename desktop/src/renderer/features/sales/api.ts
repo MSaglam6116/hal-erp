@@ -1,5 +1,5 @@
 import { apiRequest } from '../../api/client'
-import type { BranchInventoryResponse, CreateSaleRequest, CustomerResponse, ProductResponse, SaleResponse, UpdateSaleRequest } from './types'
+import type { BranchInventoryResponse, CommercialRulePreviewResponse, CreateSaleRequest, CustomerResponse, ManualCommercialRuleSummary, ProductResponse, SaleResponse, UpdateSaleRequest } from './types'
 
 export const salesApi = {
   listSales: (branchId: string) => apiRequest<SaleResponse[]>(`/api/branches/${branchId}/sales`),
@@ -15,5 +15,7 @@ export const salesApi = {
   listProducts: (organizationId: string) =>
     apiRequest<ProductResponse[]>(`/api/organizations/${organizationId}/products`),
   getInventory: (branchId: string) =>
-    apiRequest<BranchInventoryResponse[]>(`/api/branches/${branchId}/inventory`)
+    apiRequest<BranchInventoryResponse[]>(`/api/branches/${branchId}/inventory`),
+  selectableManualRules: (organizationId:string,date:string) => apiRequest<ManualCommercialRuleSummary[]>(`/api/organizations/${organizationId}/commercial-charge-definitions/selectable?transactionType=SALE&transactionDate=${date}`),
+  automaticRules: (organizationId:string,date:string) => apiRequest<CommercialRulePreviewResponse>(`/api/organizations/${organizationId}/commercial-charge-definitions/preview`,{method:'POST',body:JSON.stringify({transactionType:'SALE',transactionDate:date,baseAmount:'0.00'})})
 }

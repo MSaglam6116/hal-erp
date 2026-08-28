@@ -1,6 +1,6 @@
 import { apiRequest } from '../../api/client'
 import type {
-  CreateGoodsReceiptRequest, GoodsReceiptResponse, ProducerResponse, ProductResponse, UpdateGoodsReceiptRequest
+  CommercialRulePreviewResponse, CreateGoodsReceiptRequest, GoodsReceiptResponse, ManualCommercialRuleSummary, ProducerResponse, ProductResponse, UpdateGoodsReceiptRequest
 } from './types'
 
 export const receivingApi = {
@@ -25,5 +25,7 @@ export const receivingApi = {
   listProducers: (organizationId: string) =>
     apiRequest<ProducerResponse[]>(`/api/organizations/${organizationId}/producers`),
   listProducts: (organizationId: string) =>
-    apiRequest<ProductResponse[]>(`/api/organizations/${organizationId}/products`)
+    apiRequest<ProductResponse[]>(`/api/organizations/${organizationId}/products`),
+  selectableManualRules: (organizationId:string,date:string) => apiRequest<ManualCommercialRuleSummary[]>(`/api/organizations/${organizationId}/commercial-charge-definitions/selectable?transactionType=GOODS_RECEIPT&transactionDate=${date}`),
+  automaticRules: (organizationId:string,date:string) => apiRequest<CommercialRulePreviewResponse>(`/api/organizations/${organizationId}/commercial-charge-definitions/preview`,{method:'POST',body:JSON.stringify({transactionType:'GOODS_RECEIPT',transactionDate:date,baseAmount:'0.00'})})
 }
