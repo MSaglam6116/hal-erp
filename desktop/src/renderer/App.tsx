@@ -16,6 +16,10 @@ import { CustomerAccountsPage } from './features/currentAccounts/CustomerAccount
 import { CustomerAccountDetailPage } from './features/currentAccounts/CustomerAccountDetailPage'
 import { ProducerAccountsPage } from './features/currentAccounts/ProducerAccountsPage'
 import { ProducerAccountDetailPage } from './features/currentAccounts/ProducerAccountDetailPage'
+import { DefinitionsLandingPage } from './features/definitions/DefinitionsLandingPage'
+import { NewPartyPage, PartyDetailPage, PartyListPage } from './features/definitions/PartyPages'
+import { NewProductPage, ProductDetailPage, ProductListPage } from './features/definitions/ProductPages'
+import { CommercialRuleDetailPage, CommercialRuleListPage, NewCommercialRulePage } from './features/definitions/CommercialRulePages'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -39,6 +43,19 @@ export default function App(): React.JSX.Element {
         <Route path="current-accounts/customers/:customerId" element={<CustomerAccountDetailPage />} />
         <Route path="current-accounts/producers" element={<ProducerAccountsPage />} />
         <Route path="current-accounts/producers/:producerId" element={<ProducerAccountDetailPage />} />
+        <Route path="definitions" element={<DefinitionsLandingPage />} />
+        <Route path="definitions/customers" element={<PartyListPage kind="customer" />} />
+        <Route path="definitions/customers/new" element={<NewPartyPage kind="customer" />} />
+        <Route path="definitions/customers/:customerId" element={<PartyDetailPage kind="customer" />} />
+        <Route path="definitions/producers" element={<PartyListPage kind="producer" />} />
+        <Route path="definitions/producers/new" element={<NewPartyPage kind="producer" />} />
+        <Route path="definitions/producers/:producerId" element={<PartyDetailPage kind="producer" />} />
+        <Route path="definitions/products" element={<ProductListPage />} />
+        <Route path="definitions/products/new" element={<NewProductPage />} />
+        <Route path="definitions/products/:productId" element={<ProductDetailPage />} />
+        <Route path="definitions/commercial-rules" element={<CommercialRuleListPage />} />
+        <Route path="definitions/commercial-rules/new" element={<NewCommercialRulePage />} />
+        <Route path="definitions/commercial-rules/:definitionId" element={<CommercialRuleDetailPage />} />
       </Route>
       <Route path="*" element={<Navigate to={authenticated ? '/app' : '/login'} replace />} />
     </Routes>
