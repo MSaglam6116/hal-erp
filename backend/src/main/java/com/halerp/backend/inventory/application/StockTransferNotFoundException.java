@@ -1,0 +1,1 @@
+package com.halerp.backend.inventory.application; import java.util.UUID; public class StockTransferNotFoundException extends RuntimeException{public StockTransferNotFoundException(UUID id){super("Stock transfer not found: "+id);}}

@@ -1,0 +1,8 @@
+package com.halerp.backend.inventory.persistence;
+import com.halerp.backend.inventory.domain.*; import jakarta.persistence.LockModeType; import org.springframework.data.domain.*; import org.springframework.data.jpa.repository.*; import org.springframework.data.repository.query.Param; import java.time.LocalDate; import java.util.*;
+public interface StockTransferRepository extends JpaRepository<StockTransfer,UUID>{
+ @Override @EntityGraph(attributePaths={"sourceBranch","destinationBranch","createdBy"}) Optional<StockTransfer> findById(UUID id);
+ @Lock(LockModeType.PESSIMISTIC_WRITE) @EntityGraph(attributePaths={"organization","sourceBranch","destinationBranch","createdBy"}) @Query("select t from StockTransfer t where t.id=:id") Optional<StockTransfer> findByIdForUpdate(@Param("id")UUID id);
+ boolean existsByOrganizationIdAndTransferNumber(UUID organizationId,String number); boolean existsByOrganizationIdAndTransferNumberAndIdNot(UUID organizationId,String number,UUID id);
+ @EntityGraph(attributePaths={"sourceBranch","destinationBranch"}) @Query("select t from StockTransfer t where t.organization.id=:org and (t.sourceBranch.id=:branch or t.destinationBranch.id=:branch) and (:status is null or t.status=:status) and (:fromDate is null or t.transferDate>=:fromDate) and (:toDate is null or t.transferDate<=:toDate) and (:number is null or lower(t.transferNumber) like lower(concat('%',:number,'%')))") Page<StockTransfer> search(@Param("org")UUID org,@Param("branch")UUID branch,@Param("status")StockTransferStatus status,@Param("fromDate")LocalDate from,@Param("toDate")LocalDate to,@Param("number")String number,Pageable pageable);
+}

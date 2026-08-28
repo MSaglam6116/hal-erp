@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthContext'
 import { formatDateTime, formatQuantity, unitLabel } from '../../shared/format'
 import { inventoryApi } from './api'
 import { StockLevelBadge } from './components/StockLevelBadge'
+import { InventoryMovementSection } from './components/InventoryMovementSection'
 import type { BranchInventoryResponse, ProductLotInventoryResponse, UnitOfMeasure } from './types'
 
 const supportedUnits: UnitOfMeasure[] = ['KG', 'PIECE', 'CRATE', 'BOX', 'BAG']
@@ -52,6 +53,7 @@ export function InventoryProductDetailPage(): React.JSX.Element {
           <table className="data-table"><thead><tr><th>FIFO Sırası</th><th>Lot Numarası</th><th>Alış Zamanı</th><th>Birim</th><th>Toplam Giriş</th><th>Toplam Çıkış</th><th>Kalan</th><th></th></tr></thead><tbody>{lots.map((lot, index) =>
             <tr key={lot.lotId}><td><span className="fifo-position">{index + 1}</span></td><td><strong>{lot.lotNumber}</strong></td><td>{formatDateTime(lot.receivedAt)}</td><td>{unitLabel(lot.unit)}</td><td>{formatQuantity(lot.totalReceived, lot.unit)}</td><td>{formatQuantity(lot.totalOutgoing, lot.unit)}</td><td className="quantity-value">{formatQuantity(lot.remainingQuantity, lot.unit)}</td>
               <td><Link className="table-link" to={`/app/inventory/lots/${lot.lotId}`}>Lotu Aç</Link></td></tr>)}</tbody></table>}</div></section>
+      <InventoryMovementSection scope="product" branchId={selectedBranch.id} productId={productId} />
       <div className="info-panel"><h2>Ledger kaynaklı stok</h2><p>Bu miktarlar inventory hareketlerinin toplamından hesaplanır. Lot sırası ve kalan miktarlar kullanıcı tarafından değiştirilemez.</p></div>
     </>}
   </div>

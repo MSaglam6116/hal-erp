@@ -1,6 +1,7 @@
 package com.halerp.backend.inventory.application;
 
 import com.halerp.backend.inventory.persistence.*;
+import com.halerp.backend.inventory.domain.*;
 import com.halerp.backend.organization.domain.*;
 import com.halerp.backend.organization.persistence.BranchRepository;
 import com.halerp.backend.product.domain.Product;
@@ -58,6 +59,30 @@ class InventoryQueryServiceTests {
         assertThatThrownBy(() -> service.getProductLots(branchId, productId, null))
                 .isInstanceOf(InventoryTenantBoundaryException.class);
         verifyNoInteractions(movementRepository);
+    }
+
+    @Test
+    void adjustmentOriginLotDetailDoesNotRequireGoodsReceiptOrProducer() {
+        UUID lotId = UUID.randomUUID();
+        Lot lot = mock(Lot.class); Organization organization = mock(Organization.class);
+        Company company = mock(Company.class); Branch branch = mock(Branch.class); Product product = mock(Product.class);
+        StockAdjustment adjustment = mock(StockAdjustment.class); LotInventoryProjection totals = mock(LotInventoryProjection.class);
+        when(lot.getId()).thenReturn(lotId); when(lot.getLotNumber()).thenReturn("ADJ-2026-TRB-000012");
+        when(lot.getOrganization()).thenReturn(organization); when(lot.getCompany()).thenReturn(company);
+        when(lot.getBranch()).thenReturn(branch); when(lot.getProduct()).thenReturn(product);
+        when(lot.getOriginType()).thenReturn(LotOriginType.STOCK_ADJUSTMENT); when(lot.getStockAdjustment()).thenReturn(adjustment);
+        when(lot.getUnit()).thenReturn(UnitOfMeasure.KG); when(adjustment.getId()).thenReturn(UUID.randomUUID());
+        when(organization.getId()).thenReturn(UUID.randomUUID()); when(company.getId()).thenReturn(UUID.randomUUID());
+        when(branch.getId()).thenReturn(UUID.randomUUID()); when(product.getId()).thenReturn(UUID.randomUUID());
+        when(totals.getTotalReceived()).thenReturn(new BigDecimal("10.000")); when(totals.getTotalOutgoing()).thenReturn(BigDecimal.ZERO);
+        when(totals.getRemainingQuantity()).thenReturn(new BigDecimal("10.000"));
+        when(lotRepository.findById(lotId)).thenReturn(Optional.of(lot)); when(movementRepository.summarizeByLot(lotId)).thenReturn(totals);
+
+        var response = service.getLotInventory(lotId);
+
+        assertThat(response.originType()).isEqualTo(LotOriginType.STOCK_ADJUSTMENT);
+        assertThat(response.goodsReceiptId()).isNull(); assertThat(response.producerId()).isNull();
+        assertThat(response.stockAdjustmentId()).isEqualTo(adjustment.getId());
     }
 
     private static Branch branch(UUID organizationId) {

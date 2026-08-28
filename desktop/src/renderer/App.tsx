@@ -11,8 +11,14 @@ import { SaleDetailPage } from './features/sales/SaleDetailPage'
 import { EditSalePage } from './features/sales/EditSalePage'
 import { SalesListPage } from './features/sales/SalesListPage'
 import { InventoryListPage } from './features/inventory/InventoryListPage'
+import { InventoryMovementsPage } from './features/inventory/InventoryMovementsPage'
 import { InventoryProductDetailPage } from './features/inventory/InventoryProductDetailPage'
 import { LotDetailPage } from './features/inventory/LotDetailPage'
+import { NewStockAdjustmentPage } from './features/inventory/NewStockAdjustmentPage'
+import { StockAdjustmentDetailPage } from './features/inventory/StockAdjustmentDetailPage'
+import { StockTransfersPage } from './features/inventory/StockTransfersPage'
+import { StockTransferFormPage } from './features/inventory/StockTransferFormPage'
+import { StockTransferDetailPage } from './features/inventory/StockTransferDetailPage'
 import { CurrentAccountsPage } from './features/currentAccounts/CurrentAccountsPage'
 import { CustomerAccountsPage } from './features/currentAccounts/CustomerAccountsPage'
 import { CustomerAccountDetailPage } from './features/currentAccounts/CustomerAccountDetailPage'
@@ -45,6 +51,13 @@ export default function App(): React.JSX.Element {
         <Route path="sales/:saleId" element={<SaleDetailPage />} />
         <Route path="sales/:saleId/edit" element={<EditSalePage />} />
         <Route path="inventory" element={<InventoryListPage />} />
+        <Route path="inventory/movements" element={<InventoryMovementsPage />} />
+        <Route path="inventory/adjustments/new" element={<NewStockAdjustmentPage />} />
+        <Route path="inventory/adjustments/:adjustmentId" element={<StockAdjustmentDetailPage />} />
+        <Route path="inventory/transfers" element={<StockTransfersPage />} />
+        <Route path="inventory/transfers/new" element={<StockTransferFormPage />} />
+        <Route path="inventory/transfers/:transferId" element={<StockTransferDetailPage />} />
+        <Route path="inventory/transfers/:transferId/edit" element={<StockTransferFormPage />} />
         <Route path="inventory/products/:productId" element={<InventoryProductDetailPage />} />
         <Route path="inventory/lots/:lotId" element={<LotDetailPage />} />
         <Route path="current-accounts" element={<CurrentAccountsPage />} />

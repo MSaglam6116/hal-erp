@@ -47,8 +47,17 @@ public class InventoryQueryService {
         Lot lot = lotRepository.findById(lotId).orElseThrow(() -> new LotNotFoundException(lotId));
         LotInventoryProjection totals = movementRepository.summarizeByLot(lotId);
         return new LotInventoryResponse(lot.getId(), lot.getLotNumber(), lot.getOrganization().getId(),
-                lot.getCompany().getId(), lot.getBranch().getId(), lot.getProducer().getId(),
-                lot.getProduct().getId(), lot.getGoodsReceipt().getId(), lot.getGoodsReceiptItem().getId(),
+                lot.getCompany().getId(), lot.getBranch().getId(),
+                lot.getProducer() == null ? null : lot.getProducer().getId(), lot.getProduct().getId(),
+                lot.getGoodsReceipt() == null ? null : lot.getGoodsReceipt().getId(),
+                lot.getGoodsReceiptItem() == null ? null : lot.getGoodsReceiptItem().getId(),
+                lot.getOriginType(), lot.getStockAdjustment() == null ? null : lot.getStockAdjustment().getId(),
+                lot.getStockTransfer() == null ? null : lot.getStockTransfer().getId(),
+                lot.getSourceLot() == null ? null : lot.getSourceLot().getId(),
+                lot.getStockTransfer() == null ? null : lot.getStockTransfer().getTransferNumber(),
+                lot.getStockTransfer() == null ? null : lot.getStockTransfer().getSourceBranch().getCode(),
+                lot.getStockTransfer() == null ? null : lot.getStockTransfer().getDestinationBranch().getCode(),
+                lot.getSourceLot() == null ? null : lot.getSourceLot().getLotNumber(),
                 lot.getUnit(), lot.getReceivedAt(), lot.isActive(), totals.getTotalReceived(),
                 totals.getTotalOutgoing(), totals.getRemainingQuantity());
     }
@@ -67,7 +76,8 @@ public class InventoryQueryService {
         return movementRepository.summarizePositiveLots(branchId, productId, unit).stream()
                 .map(row -> new ProductLotInventoryResponse(
                         row.getLotId(), row.getLotNumber(), row.getProductId(), row.getBranchId(),
-                        row.getGoodsReceiptId(), row.getGoodsReceiptItemId(), row.getUnit(),
+                        row.getGoodsReceiptId(), row.getGoodsReceiptItemId(), row.getOriginType(),
+                        row.getStockAdjustmentId(), row.getStockTransferId(), row.getSourceLotId(), row.getUnit(),
                         row.getReceivedAt(), row.getActive(), row.getTotalReceived(),
                         row.getTotalOutgoing(), row.getRemainingQuantity()))
                 .toList();

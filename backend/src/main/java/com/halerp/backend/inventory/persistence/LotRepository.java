@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.Collection;
 
 public interface LotRepository extends JpaRepository<Lot, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -30,4 +31,12 @@ public interface LotRepository extends JpaRepository<Lot, UUID> {
     List<Lot> findActiveForAllocation(@Param("branchId") UUID branchId,
                                       @Param("productId") UUID productId,
                                       @Param("unit") UnitOfMeasure unit);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select lot from Lot lot
+            where lot.id in :lotIds
+            order by lot.product.id asc, lot.receivedAt asc, lot.id asc
+            """)
+    List<Lot> findAllByIdForAdjustmentReversal(@Param("lotIds") Collection<UUID> lotIds);
 }

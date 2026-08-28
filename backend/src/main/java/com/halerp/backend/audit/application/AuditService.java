@@ -18,7 +18,8 @@ import java.util.*;
 public class AuditService {
     private static final Set<String> ALLOWED_METADATA_KEYS = Set.of(
             "fromStatus", "toStatus", "fromActive", "toActive", "itemCount",
-            "receiptNumber", "saleNumber", "referenceNumber", "username", "code", "amount");
+            "receiptNumber", "saleNumber", "referenceNumber", "username", "code", "amount",
+            "type", "quantity", "unit", "transferNumber", "sourceBranchCode", "destinationBranchCode");
     private final AuditEventRepository repository;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;

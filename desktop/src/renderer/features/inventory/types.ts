@@ -1,6 +1,10 @@
 import type { DisplayUnit } from '../../shared/format'
 
 export type UnitOfMeasure = DisplayUnit
+export type InventoryMovementType = 'GOODS_RECEIPT' | 'GOODS_RECEIPT_REVERSAL' | 'SALE' | 'SALE_RETURN' |
+  'ADJUSTMENT_IN' | 'ADJUSTMENT_OUT' | 'WASTE' | 'ADJUSTMENT_IN_REVERSAL' |
+  'ADJUSTMENT_OUT_REVERSAL' | 'WASTE_REVERSAL' | 'TRANSFER_IN' | 'TRANSFER_OUT' | 'STOCK_TRANSFER_OUT' |
+  'STOCK_TRANSFER_IN' | 'STOCK_TRANSFER_OUT_REVERSAL' | 'STOCK_TRANSFER_IN_REVERSAL'
 
 export interface BranchInventoryResponse {
   productId: string
@@ -15,8 +19,12 @@ export interface ProductLotInventoryResponse {
   lotNumber: string
   productId: string
   branchId: string
-  goodsReceiptId: string
-  goodsReceiptItemId: string
+  goodsReceiptId: string | null
+  goodsReceiptItemId: string | null
+  originType: 'GOODS_RECEIPT' | 'STOCK_ADJUSTMENT' | 'STOCK_TRANSFER'
+  stockAdjustmentId: string | null
+  stockTransferId: string | null
+  sourceLotId: string | null
   unit: UnitOfMeasure
   receivedAt: string
   active: boolean
@@ -28,5 +36,98 @@ export interface ProductLotInventoryResponse {
 export interface LotInventoryResponse extends ProductLotInventoryResponse {
   organizationId: string
   companyId: string
-  producerId: string
+  producerId: string | null
+  stockTransferNumber: string | null
+  transferSourceBranchCode: string | null
+  transferDestinationBranchCode: string | null
+  sourceLotNumber: string | null
+}
+
+export interface InventoryMovementResponse {
+  id: string
+  branchId: string
+  branchCode: string
+  branchName: string
+  productId: string
+  productCode: string
+  productName: string
+  lotId: string | null
+  lotNumber: string | null
+  movementType: InventoryMovementType
+  quantity: string | number
+  unit: UnitOfMeasure
+  occurredAt: string
+  createdAt: string
+  referenceType: string
+  referenceId: string
+  sourceType: 'GOODS_RECEIPT' | 'SALE' | 'STOCK_ADJUSTMENT' | 'STOCK_TRANSFER' | null
+  sourceId: string | null
+  sourceNumber: string | null
+}
+
+export type StockAdjustmentType = 'ADJUSTMENT_IN' | 'ADJUSTMENT_OUT' | 'WASTE'
+
+export interface CreateStockAdjustmentRequest {
+  productId: string
+  type: StockAdjustmentType
+  quantity: string
+  unit: UnitOfMeasure
+  reason: string
+  notes: string | null
+}
+
+export interface StockAdjustmentAllocationResponse {
+  id: string
+  lotId: string
+  lotNumber: string
+  quantity: string | number
+}
+
+export interface StockAdjustmentResponse {
+  id: string
+  branchId: string
+  branchCode: string
+  branchName: string
+  productId: string
+  productCode: string
+  productName: string
+  type: StockAdjustmentType
+  status: 'ACTIVE' | 'REVERSED'
+  quantity: string | number
+  unit: UnitOfMeasure
+  reason: string
+  notes: string | null
+  createdByUserId: string
+  createdByUsername: string
+  createdAt: string
+  allocations: StockAdjustmentAllocationResponse[]
+}
+
+export type StockTransferStatus = 'DRAFT' | 'COMPLETED' | 'REVERSED' | 'CANCELLED'
+export interface StockTransferItemRequest { productId: string; quantity: string; unit: UnitOfMeasure; notes: string | null }
+export interface StockTransferRequest { sourceBranchId: string; destinationBranchId: string; transferNumber: string; transferDate: string; notes: string | null; items: StockTransferItemRequest[] }
+export interface StockTransferItemResponse { id: string; productId: string; productCode: string; productName: string; quantity: string | number; unit: UnitOfMeasure; notes: string | null }
+export interface StockTransferAllocationResponse { id: string; itemId: string; productId: string; productCode: string; productName: string; quantity: string | number; sourceLotId: string; sourceLotNumber: string; destinationLotId: string; destinationLotNumber: string }
+export interface StockTransferResponse { id: string; transferNumber: string; transferDate: string; status: StockTransferStatus; sourceBranchId: string; sourceBranchCode: string; sourceBranchName: string; destinationBranchId: string; destinationBranchCode: string; destinationBranchName: string; notes: string | null; createdByUserId: string; createdByUsername: string; createdAt: string; updatedAt: string; items: StockTransferItemResponse[]; allocations: StockTransferAllocationResponse[] }
+export interface StockTransferListResponse { id: string; transferNumber: string; transferDate: string; status: StockTransferStatus; sourceBranchCode: string; sourceBranchName: string; destinationBranchCode: string; destinationBranchName: string; itemCount: number; createdAt: string }
+
+export interface PagedResponse<T> {
+  content: T[]
+  number: number
+  size: number
+  totalElements: number
+  totalPages: number
+  first: boolean
+  last: boolean
+}
+
+export interface InventoryMovementFilters {
+  from?: string
+  to?: string
+  productId?: string
+  lotId?: string
+  movementType?: InventoryMovementType
+  referenceType?: string
+  page?: number
+  size?: number
 }

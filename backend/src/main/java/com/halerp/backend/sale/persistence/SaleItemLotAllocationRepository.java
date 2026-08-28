@@ -9,4 +9,7 @@ import java.util.*;
 public interface SaleItemLotAllocationRepository extends JpaRepository<SaleItemLotAllocation, UUID> {
     @EntityGraph(attributePaths = "lot")
     List<SaleItemLotAllocation> findAllBySaleItemIdIn(Collection<UUID> saleItemIds);
+
+    @EntityGraph(attributePaths = {"saleItem", "saleItem.sale"})
+    List<SaleItemLotAllocation> findAllByIdIn(Collection<UUID> ids);
 }

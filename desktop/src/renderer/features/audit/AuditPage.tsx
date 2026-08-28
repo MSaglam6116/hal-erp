@@ -29,18 +29,20 @@ function sourcePath(event: AuditEvent, canViewUsers: boolean): string | null {
     SALE: `/app/sales/${event.entityId}`, GOODS_RECEIPT: `/app/receiving/${event.entityId}`,
     USER: canViewUsers ? `/app/users/${event.entityId}` : '', CUSTOMER: `/app/definitions/customers/${event.entityId}`,
     PRODUCER: `/app/definitions/producers/${event.entityId}`, PRODUCT: `/app/definitions/products/${event.entityId}`,
-    COMMERCIAL_RULE: `/app/definitions/commercial-rules/${event.entityId}`
+    COMMERCIAL_RULE: `/app/definitions/commercial-rules/${event.entityId}`,
+    STOCK_ADJUSTMENT: `/app/inventory/adjustments/${event.entityId}`,
+    STOCK_TRANSFER: `/app/inventory/transfers/${event.entityId}`
   }
   return paths[event.entityType] || null
 }
 
 function metadataSummary(event: AuditEvent): React.JSX.Element {
   const metadata = event.metadata
-  if (metadata.fromStatus && metadata.toStatus) return <span>{String(metadata.fromStatus)} → {String(metadata.toStatus)}</span>
+  if (metadata.fromStatus && metadata.toStatus) return <span>{statusLabel(metadata.fromStatus)} → {statusLabel(metadata.toStatus)}</span>
   if (typeof metadata.fromActive === 'boolean' && typeof metadata.toActive === 'boolean') {
     return <span>{metadata.fromActive ? 'Aktif' : 'Pasif'} → {metadata.toActive ? 'Aktif' : 'Pasif'}</span>
   }
-  const parts = [metadata.saleNumber, metadata.receiptNumber, metadata.referenceNumber, metadata.username, metadata.code]
+  const parts = [metadata.saleNumber, metadata.receiptNumber, metadata.transferNumber, metadata.referenceNumber, metadata.username, metadata.code]
     .filter(value => value != null).map(String)
   if (metadata.itemCount != null) parts.push(`${metadata.itemCount} kalem`)
   if (metadata.amount != null) parts.push(`${metadata.amount} TL`)
@@ -48,6 +50,12 @@ function metadataSummary(event: AuditEvent): React.JSX.Element {
   const entries = Object.entries(metadata)
   return entries.length ? <details className="audit-metadata"><summary>Teknik ayrıntı</summary>{entries.map(([key, value]) =>
     <span key={key}>{key}: {String(value)}</span>)}</details> : <span>—</span>
+}
+
+function statusLabel(value: unknown): string {
+  const labels: Record<string, string> = { ACTIVE: 'Aktif', REVERSED: 'Tersine Alındı', DRAFT: 'Taslak',
+    COMPLETED: 'Tamamlandı', CANCELLED: 'İptal Edildi' }
+  return labels[String(value)] ?? String(value)
 }
 
 function auditError(error: unknown): string {

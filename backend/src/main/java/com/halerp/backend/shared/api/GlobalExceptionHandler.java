@@ -12,6 +12,11 @@ import com.halerp.backend.organization.application.DuplicateOrganizationCodeExce
 import com.halerp.backend.organization.application.OrganizationNotFoundException;
 import com.halerp.backend.inventory.application.LotNotFoundException;
 import com.halerp.backend.inventory.application.InventoryTenantBoundaryException;
+import com.halerp.backend.inventory.application.InvalidInventoryMovementFilterException;
+import com.halerp.backend.inventory.application.StockAdjustmentConflictException;
+import com.halerp.backend.inventory.application.StockAdjustmentNotFoundException;
+import com.halerp.backend.inventory.application.StockTransferNotFoundException;
+import com.halerp.backend.inventory.application.StockTransferConflictException;
 import com.halerp.backend.producer.application.ProducerNotFoundException;
 import com.halerp.backend.product.application.DuplicateProductCodeException;
 import com.halerp.backend.product.application.ProductNotFoundException;
@@ -53,6 +58,8 @@ public class GlobalExceptionHandler {
             ProductNotFoundException.class,
             GoodsReceiptNotFoundException.class,
             LotNotFoundException.class,
+            StockAdjustmentNotFoundException.class,
+            StockTransferNotFoundException.class,
             SaleNotFoundException.class,
             CommercialChargeDefinitionNotFoundException.class,
             UserNotFoundException.class
@@ -92,7 +99,9 @@ public class GlobalExceptionHandler {
             DuplicateCommercialChargeCodeException.class,
             InactiveCommercialOrganizationException.class,
             InactiveCommercialChargeException.class,
-            DuplicateUsernameException.class
+            DuplicateUsernameException.class,
+            StockAdjustmentConflictException.class
+            ,StockTransferConflictException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {
@@ -108,6 +117,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidAuditFilterException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidAuditFilter(RuntimeException exception,
                                                                       HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(InvalidInventoryMovementFilterException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidInventoryMovementFilter(RuntimeException exception,
+                                                                                  HttpServletRequest request) {
         return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
     }
 

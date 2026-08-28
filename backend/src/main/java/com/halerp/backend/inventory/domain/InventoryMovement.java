@@ -59,16 +59,26 @@ public class InventoryMovement {
     }
     @PrePersist void onCreate() { createdAt = Instant.now(); }
     public UUID getId() { return id; }
+    public Organization getOrganization() { return organization; }
+    public Branch getBranch() { return branch; }
+    public Product getProduct() { return product; }
     public Lot getLot() { return lot; }
     public InventoryMovementType getMovementType() { return movementType; }
     public BigDecimal getQuantity() { return quantity; }
     public String getReferenceType() { return referenceType; }
     public UUID getReferenceId() { return referenceId; }
+    public UnitOfMeasure getUnit() { return unit; }
+    public Instant getOccurredAt() { return occurredAt; }
+    public Instant getCreatedAt() { return createdAt; }
 
     private static void validateQuantitySign(InventoryMovementType type, BigDecimal quantity) {
         boolean incoming = type == InventoryMovementType.GOODS_RECEIPT
                 || type == InventoryMovementType.SALE_RETURN
                 || type == InventoryMovementType.ADJUSTMENT_IN
+                || type == InventoryMovementType.ADJUSTMENT_OUT_REVERSAL
+                || type == InventoryMovementType.WASTE_REVERSAL
+                || type == InventoryMovementType.STOCK_TRANSFER_IN
+                || type == InventoryMovementType.STOCK_TRANSFER_OUT_REVERSAL
                 || type == InventoryMovementType.TRANSFER_IN;
         if ((incoming && quantity.signum() <= 0) || (!incoming && quantity.signum() >= 0)) {
             throw new IllegalArgumentException("Inventory movement quantity sign does not match movement type");

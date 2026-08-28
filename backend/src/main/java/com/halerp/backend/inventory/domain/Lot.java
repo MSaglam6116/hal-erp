@@ -26,14 +26,22 @@ public class Lot {
     private Company company;
     @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "branch_id", nullable = false)
     private Branch branch;
-    @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "producer_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "producer_id")
     private Producer producer;
     @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "product_id", nullable = false)
     private Product product;
-    @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "goods_receipt_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "goods_receipt_id")
     private GoodsReceipt goodsReceipt;
-    @OneToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "goods_receipt_item_id", nullable = false)
+    @OneToOne(fetch = FetchType.LAZY) @JoinColumn(name = "goods_receipt_item_id")
     private GoodsReceiptItem goodsReceiptItem;
+    @Enumerated(EnumType.STRING) @Column(name = "origin_type", nullable = false, length = 30)
+    private LotOriginType originType;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "stock_adjustment_id")
+    private StockAdjustment stockAdjustment;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "stock_transfer_id")
+    private StockTransfer stockTransfer;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "source_lot_id")
+    private Lot sourceLot;
     @Column(name = "lot_number", nullable = false, length = 100)
     private String lotNumber;
     @Column(name = "received_quantity", nullable = false, precision = 19, scale = 3)
@@ -59,6 +67,21 @@ public class Lot {
         this.unit = item.getUnit();
         this.receivedAt = receivedAt;
         this.active = true;
+        this.originType = LotOriginType.GOODS_RECEIPT;
+    }
+    public Lot(StockAdjustment adjustment, String lotNumber, Instant receivedAt) {
+        this.organization = adjustment.getOrganization(); this.company = adjustment.getCompany();
+        this.branch = adjustment.getBranch(); this.product = adjustment.getProduct();
+        this.stockAdjustment = adjustment; this.originType = LotOriginType.STOCK_ADJUSTMENT;
+        this.lotNumber = lotNumber; this.receivedQuantity = adjustment.getQuantity();
+        this.unit = adjustment.getUnit(); this.receivedAt = receivedAt; this.active = true;
+    }
+    public Lot(StockTransfer transfer, StockTransferItem item, Lot sourceLot, BigDecimal quantity,
+               String lotNumber, Instant receivedAt) {
+        this.organization = transfer.getOrganization(); this.company = transfer.getDestinationBranch().getCompany();
+        this.branch = transfer.getDestinationBranch(); this.product = item.getProduct(); this.stockTransfer = transfer;
+        this.sourceLot = sourceLot; this.originType = LotOriginType.STOCK_TRANSFER; this.lotNumber = lotNumber;
+        this.receivedQuantity = quantity; this.unit = item.getUnit(); this.receivedAt = receivedAt; this.active = true;
     }
     public UUID getId() { return id; }
     public Organization getOrganization() { return organization; }
@@ -68,6 +91,10 @@ public class Lot {
     public Product getProduct() { return product; }
     public GoodsReceipt getGoodsReceipt() { return goodsReceipt; }
     public GoodsReceiptItem getGoodsReceiptItem() { return goodsReceiptItem; }
+    public LotOriginType getOriginType() { return originType; }
+    public StockAdjustment getStockAdjustment() { return stockAdjustment; }
+    public StockTransfer getStockTransfer() { return stockTransfer; }
+    public Lot getSourceLot() { return sourceLot; }
     public String getLotNumber() { return lotNumber; }
     public BigDecimal getReceivedQuantity() { return receivedQuantity; }
     public UnitOfMeasure getUnit() { return unit; }

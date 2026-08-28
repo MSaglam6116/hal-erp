@@ -2,6 +2,13 @@ spring:
   application:
     name: backend
 
+  # Optional developer-local environment file. OS/IDE environment variables retain
+  # their higher Spring property-source precedence; production does not require it.
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:./backend/.env[.properties]
+
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}

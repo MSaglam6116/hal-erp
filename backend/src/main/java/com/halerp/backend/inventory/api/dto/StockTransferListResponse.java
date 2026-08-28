@@ -1,0 +1,2 @@
+package com.halerp.backend.inventory.api.dto; import com.halerp.backend.inventory.domain.StockTransferStatus; import java.time.*; import java.util.UUID;
+public record StockTransferListResponse(UUID id,String transferNumber,LocalDate transferDate,StockTransferStatus status,String sourceBranchCode,String sourceBranchName,String destinationBranchCode,String destinationBranchName,long itemCount,Instant createdAt){}
