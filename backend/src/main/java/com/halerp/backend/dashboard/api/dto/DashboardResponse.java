@@ -7,7 +7,8 @@ public record DashboardResponse(
         BranchSummary branch,
         OperationsSummary operations,
         InventorySummary inventory,
-        FinancialSummary financials
+        FinancialSummary financials,
+        TodaySummary today
 ) {
     public record BranchSummary(UUID id, String code, String name) {}
     public record OperationsSummary(Long draftGoodsReceiptCount, Long draftSaleCount) {}
@@ -18,4 +19,7 @@ public record DashboardResponse(
             BigDecimal producerPositiveBalanceTotal,
             Long producerPositiveBalanceCount
     ) {}
+    public record TodaySummary(Long completedSaleCount, BigDecimal completedSaleTotal,
+            Long completedReceiptCount, BigDecimal completedReceiptTotal,
+            BigDecimal customerCollections, BigDecimal producerPayments) {}
 }

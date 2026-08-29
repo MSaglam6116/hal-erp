@@ -10,6 +10,16 @@ export interface FinancialMovementResponse {
   referenceType: string; referenceId: string; description: string | null
   reversalOfMovementId: string | null; createdAt: string
 }
+export interface PageResponse<T> {
+  content: T[]; number: number; size: number; totalElements: number; totalPages: number
+  first: boolean; last: boolean; empty: boolean
+}
+export interface FinancialStatementResponse {
+  partyId: string; partyType: PartyType; from: string | null; to: string | null
+  movementType: FinancialMovementType | null; openingBalance: string | number
+  periodMovementTotal: string | number; closingBalance: string | number; currency: 'TRY'
+  movements: PageResponse<FinancialMovementResponse>
+}
 export interface CustomerResponse {
   id: string; organizationId: string; customerType: 'INDIVIDUAL' | 'COMPANY'; name: string
   nationalId: string | null; taxNumber: string | null; taxOffice: string | null

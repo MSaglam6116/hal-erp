@@ -1,8 +1,9 @@
 import { apiRequest } from '../../api/client'
-import type { BranchInventoryResponse, CommercialRulePreviewResponse, CreateSaleRequest, CustomerResponse, ManualCommercialRuleSummary, ProductResponse, SaleResponse, UpdateSaleRequest } from './types'
+import type { BranchInventoryResponse, CommercialRulePreviewResponse, CreateSaleRequest, CustomerResponse, ManualCommercialRuleSummary, PageResponse, ProductResponse, SaleResponse, UpdateSaleRequest } from './types'
 
 export const salesApi = {
   listSales: (branchId: string) => apiRequest<SaleResponse[]>(`/api/branches/${branchId}/sales`),
+  searchSales: (branchId: string, query: string) => apiRequest<PageResponse<SaleResponse>>(`/api/branches/${branchId}/sales/search?${query}`),
   createSale: (branchId: string, payload: CreateSaleRequest) =>
     apiRequest<SaleResponse>(`/api/branches/${branchId}/sales`, { method: 'POST', body: JSON.stringify(payload) }),
   getSale: (saleId: string) => apiRequest<SaleResponse>(`/api/sales/${saleId}`),

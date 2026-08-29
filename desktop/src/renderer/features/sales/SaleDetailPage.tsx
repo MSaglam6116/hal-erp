@@ -59,7 +59,7 @@ export function SaleDetailPage(): React.JSX.Element {
     <div className="feature-page">
       <header className="page-header">
         <div><p className="eyebrow">Satış Detayı</p><div className="title-with-status"><h1>{sale.saleNumber}</h1><SaleStatusBadge status={sale.status} /></div></div>
-        <div className="toolbar-actions"><Link className="secondary-link" to="/app/sales">Listeye Dön</Link>
+        <div className="toolbar-actions"><Link className="secondary-link" to="/app/sales">Listeye Dön</Link><button className="secondary-button" onClick={()=>window.print()}>Dahili Belgeyi Yazdır / PDF</button>
           {sale.status === 'DRAFT' && <Link className="secondary-link" to={`/app/sales/${sale.id}/edit`}>Taslağı Düzenle</Link>}
           {sale.status === 'DRAFT' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Taslağı İptal Et</button>}
           {sale.status === 'COMPLETED' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Satışı İptal Et</button>}

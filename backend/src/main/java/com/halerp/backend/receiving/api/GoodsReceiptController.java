@@ -8,6 +8,8 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.data.domain.Page;
+import java.time.LocalDate;
 
 import java.net.URI;
 import java.util.List;
@@ -31,6 +33,15 @@ public class GoodsReceiptController {
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING') and @accessControl.branch(#branchId)")
     public List<GoodsReceiptResponse> findByBranch(@PathVariable UUID branchId) {
         return goodsReceiptService.findByBranch(branchId);
+    }
+    @GetMapping("/branches/{branchId}/goods-receipts/search")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING') and @accessControl.branch(#branchId)")
+    public Page<GoodsReceiptResponse> search(@PathVariable UUID branchId,
+            @RequestParam(required = false) com.halerp.backend.receiving.domain.GoodsReceiptStatus status,
+            @RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to,
+            @RequestParam(required = false) String receiptNumber, @RequestParam(required = false) UUID producerId,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size) {
+        return goodsReceiptService.search(branchId, status, from, to, receiptNumber, producerId, page, size);
     }
     @GetMapping("/goods-receipts/{id}")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING') and @accessControl.receipt(#id)")

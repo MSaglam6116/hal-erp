@@ -82,7 +82,7 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
     <div className="feature-page">
       <header className="page-header">
         <div><p className="eyebrow">Mal Kabul Detayı</p><div className="title-with-status"><h1>{receipt?.receiptNumber ?? 'Mal Kabul'}</h1>{receipt && <ReceiptStatusBadge status={receipt.status} />}</div><p>{receipt ? formatDate(receipt.receiptDate) : 'Kayıt bilgisi yüklenemedi'}</p></div>
-        <div className="toolbar-actions">
+        <div className="toolbar-actions"><button className="secondary-button" onClick={()=>window.print()}>Dahili Belgeyi Yazdır / PDF</button>
           <Link className="secondary-link" to="/app/receiving">Listeye dön</Link>
           {receipt?.status === 'DRAFT' && <>
             <Link className="secondary-link" to={`/app/receiving/${receipt.id}/edit`}>Taslağı Düzenle</Link>

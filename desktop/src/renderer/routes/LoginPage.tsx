@@ -9,6 +9,11 @@ export function LoginPage(): React.JSX.Element {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [sessionExpired] = useState(() => {
+    const expired = sessionStorage.getItem('hal-erp-session-expired') === '1'
+    sessionStorage.removeItem('hal-erp-session-expired')
+    return expired
+  })
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
@@ -44,6 +49,7 @@ export function LoginPage(): React.JSX.Element {
             <h2>Oturum açın</h2>
             <p className="muted">Çalışma alanınıza devam etmek için bilgilerinizi girin.</p>
           </div>
+          {sessionExpired && <div className="form-error" role="status">Oturumunuz sona erdi. Lütfen tekrar giriş yapın.</div>}
           <label>
             Organizasyon kodu
             <input autoFocus autoComplete="organization" value={organizationCode}

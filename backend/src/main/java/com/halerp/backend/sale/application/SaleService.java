@@ -32,9 +32,11 @@ import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.*;
 
 import java.math.*;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -190,6 +192,19 @@ public class SaleService {
     public List<SaleResponse> findByBranch(UUID branchId) {
         if (!branchRepository.existsById(branchId)) throw new BranchNotFoundException(branchId);
         return loadResponses(saleRepository.findAllByBranchIdOrderBySaleDateDescCreatedAtDesc(branchId));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<SaleResponse> search(UUID branchId, SaleStatus status, LocalDate from, LocalDate to,
+            String saleNumber, UUID customerId, int page, int size) {
+        if (!branchRepository.existsById(branchId)) throw new BranchNotFoundException(branchId);
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new IllegalArgumentException("Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+        }
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Order.desc("saleDate"), Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+        Page<Sale> result = saleRepository.search(branchId, status, from, to, trimToNull(saleNumber), customerId, pageable);
+        return new PageImpl<>(loadResponses(result.getContent()), pageable, result.getTotalElements());
     }
 
     @Transactional(readOnly = true)

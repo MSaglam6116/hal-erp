@@ -1,5 +1,14 @@
 import { apiRequest } from '../../api/client'
-import type { CreateCollectionRequest, CreateProducerPaymentRequest, CustomerResponse, FinancialMovementResponse, FinancialTransactionResponse, PartyBalanceResponse, ProducerResponse } from './types'
+import type { CreateCollectionRequest, CreateProducerPaymentRequest, CustomerResponse, FinancialMovementResponse, FinancialStatementResponse, FinancialTransactionResponse, PartyBalanceResponse, ProducerResponse, FinancialMovementType } from './types'
+
+interface StatementFilters { from: string; to: string; movementType: FinancialMovementType | ''; page: number; size: number }
+function statementQuery(filters: StatementFilters): string {
+  const params = new URLSearchParams({ page: String(filters.page), size: String(filters.size) })
+  if (filters.from) params.set('from', filters.from)
+  if (filters.to) params.set('to', filters.to)
+  if (filters.movementType) params.set('movementType', filters.movementType)
+  return params.toString()
+}
 
 export const currentAccountsApi = {
   customers: (organizationId: string) => apiRequest<CustomerResponse[]>(`/api/organizations/${organizationId}/customers`),
@@ -10,8 +19,10 @@ export const currentAccountsApi = {
   producerBalances: (organizationId: string) => apiRequest<PartyBalanceResponse[]>(`/api/organizations/${organizationId}/producers/balances`),
   customerBalance: (id: string) => apiRequest<PartyBalanceResponse>(`/api/customers/${id}/balance`),
   customerMovements: (id: string) => apiRequest<FinancialMovementResponse[]>(`/api/customers/${id}/financial-movements`),
+  customerStatement: (id: string, filters: StatementFilters) => apiRequest<FinancialStatementResponse>(`/api/customers/${id}/statement?${statementQuery(filters)}`),
   producerBalance: (id: string) => apiRequest<PartyBalanceResponse>(`/api/producers/${id}/balance`),
   producerMovements: (id: string) => apiRequest<FinancialMovementResponse[]>(`/api/producers/${id}/financial-movements`),
+  producerStatement: (id: string, filters: StatementFilters) => apiRequest<FinancialStatementResponse>(`/api/producers/${id}/statement?${statementQuery(filters)}`),
   createCollection: (id: string, request: CreateCollectionRequest) => apiRequest<FinancialTransactionResponse>(`/api/customers/${id}/collections`, { method: 'POST', body: JSON.stringify(request) }),
   cancelCollection: (id: string) => apiRequest<FinancialTransactionResponse>(`/api/collections/${id}/cancel`, { method: 'POST' }),
   createPayment: (id: string, request: CreateProducerPaymentRequest) => apiRequest<FinancialTransactionResponse>(`/api/producers/${id}/payments`, { method: 'POST', body: JSON.stringify(request) }),

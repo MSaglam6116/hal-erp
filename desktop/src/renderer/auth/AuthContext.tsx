@@ -32,7 +32,7 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
   }, [])
 
   useEffect(() => {
-    setUnauthorizedHandler(logout)
+    setUnauthorizedHandler(() => { sessionStorage.setItem('hal-erp-session-expired', '1'); logout() })
     return () => setUnauthorizedHandler(null)
   }, [logout])
 

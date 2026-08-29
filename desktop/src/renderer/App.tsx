@@ -36,6 +36,8 @@ import { UserAccessEditPage } from './features/users/UserAccessEditPage'
 import { PasswordChangePage } from './features/users/PasswordChangePage'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { AuditPage } from './features/audit/AuditPage'
+import { ReportsPage } from './features/reports/ReportsPage'
+import { DiagnosticsPage } from './features/support/DiagnosticsPage'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -97,6 +99,8 @@ export default function App(): React.JSX.Element {
         <Route path="users/:userId/access" element={<UserAccessEditPage />} />
         <Route path="profile/security" element={<PasswordChangePage />} />
         <Route path="audit" element={<AuditPage />} />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route path="support" element={<DiagnosticsPage />} />
       </Route>
       <Route path="*" element={<Navigate to={authenticated ? '/app' : '/login'} replace />} />
     </Routes>

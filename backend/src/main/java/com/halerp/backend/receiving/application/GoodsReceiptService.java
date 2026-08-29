@@ -40,6 +40,7 @@ import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.*;
 
 import java.time.Instant;
 import java.math.BigDecimal;
@@ -206,6 +207,10 @@ public class GoodsReceiptService {
     public List<GoodsReceiptResponse> findByBranch(UUID branchId) {
         if (!branchRepository.existsById(branchId)) throw new BranchNotFoundException(branchId);
         List<GoodsReceipt> receipts = receiptRepository.findAllByBranchIdOrderByReceiptDateDescCreatedAtDesc(branchId);
+        return loadResponses(receipts);
+    }
+
+    private List<GoodsReceiptResponse> loadResponses(List<GoodsReceipt> receipts) {
         if (receipts.isEmpty()) return List.of();
         List<GoodsReceiptItem> items = itemRepository.findAllByGoodsReceiptIdIn(
                 receipts.stream().map(GoodsReceipt::getId).toList());
@@ -218,6 +223,20 @@ public class GoodsReceiptService {
                 .map(receipt -> toResponse(receipt, itemsByReceipt.getOrDefault(receipt.getId(), List.of()),
                         chargesByReceipt,selections))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<GoodsReceiptResponse> search(UUID branchId, GoodsReceiptStatus status, java.time.LocalDate from,
+            java.time.LocalDate to, String receiptNumber, UUID producerId, int page, int size) {
+        if (!branchRepository.existsById(branchId)) throw new BranchNotFoundException(branchId);
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new IllegalArgumentException("Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+        }
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Order.desc("receiptDate"), Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+        Page<GoodsReceipt> result = receiptRepository.search(branchId, status, from, to,
+                trimToNull(receiptNumber), producerId, pageable);
+        return new PageImpl<>(loadResponses(result.getContent()), pageable, result.getTotalElements());
     }
 
     @Transactional(readOnly = true)

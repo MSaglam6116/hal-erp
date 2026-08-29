@@ -13,19 +13,25 @@ export function SalesListPage(): React.JSX.Element {
   const [customers, setCustomers] = useState<CustomerResponse[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [filters, setFilters] = useState({ saleNumber: '', status: '', from: '', to: '', customerId: '' })
+  const [applied, setApplied] = useState(filters)
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
+  const [totalElements, setTotalElements] = useState(0)
 
   const load = useCallback(async () => {
     if (!currentUser || !selectedBranch) return
     setLoading(true); setError(null)
     try {
-      const [saleRows, customerRows] = await Promise.all([
-        salesApi.listSales(selectedBranch.id), salesApi.listCustomers(currentUser.organizationId)
+      const params = new URLSearchParams({ page: String(page), size: '25' }); Object.entries(applied).forEach(([key, value]) => { if (value) params.set(key, value) })
+      const [salePage, customerRows] = await Promise.all([
+        salesApi.searchSales(selectedBranch.id, params.toString()), salesApi.listCustomers(currentUser.organizationId)
       ])
-      setSales(saleRows); setCustomers(customerRows)
+      setSales(salePage.content); setTotalPages(salePage.totalPages); setTotalElements(salePage.totalElements); setCustomers(customerRows)
     } catch (caught) {
       setError(errorMessage(caught))
     } finally { setLoading(false) }
-  }, [currentUser, selectedBranch])
+  }, [currentUser, selectedBranch, applied, page])
 
   useEffect(() => { void load() }, [load])
 
@@ -41,6 +47,7 @@ export function SalesListPage(): React.JSX.Element {
         </div>
       </header>
       {error && <div className="page-error" role="alert">{error}</div>}
+      <div className="filter-bar"><label className="field"><span>Satış No</span><input value={filters.saleNumber} onChange={event => setFilters({...filters, saleNumber:event.target.value})}/></label><label className="field"><span>Durum</span><select value={filters.status} onChange={event => setFilters({...filters,status:event.target.value})}><option value="">Tümü</option><option value="DRAFT">Taslak</option><option value="COMPLETED">Tamamlandı</option><option value="CANCELLED">İptal Edildi</option></select></label><label className="field"><span>Başlangıç</span><input type="date" value={filters.from} onChange={event => setFilters({...filters,from:event.target.value})}/></label><label className="field"><span>Bitiş</span><input type="date" value={filters.to} onChange={event => setFilters({...filters,to:event.target.value})}/></label><label className="field"><span>Müşteri</span><select value={filters.customerId} onChange={event => setFilters({...filters,customerId:event.target.value})}><option value="">Tümü</option>{customers.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label><button className="primary-button compact" onClick={()=>{setPage(0);setApplied(filters)}}>Ara</button></div>
       <section className="table-card table-scroll">
         {loading ? <div className="loading-state">Satışlar yükleniyor…</div> : sales.length === 0 ? (
           <div className="empty-state"><strong>Bu şubede satış bulunmuyor.</strong><p>İlk taslağı “Yeni Satış” ile oluşturabilirsiniz.</p></div>
@@ -52,6 +59,7 @@ export function SalesListPage(): React.JSX.Element {
             <td>{formatDateTime(sale.createdAt)}</td><td><Link className="table-link" to={`/app/sales/${sale.id}`}>Aç</Link></td>
           </tr>)}</tbody></table>}
       </section>
+      <div className="pagination-controls"><button className="secondary-button" disabled={page===0||loading} onClick={()=>setPage(value=>value-1)}>Önceki</button><span>Sayfa {page+1} / {Math.max(totalPages,1)} · {totalElements} kayıt</span><button className="secondary-button" disabled={page+1>=totalPages||loading} onClick={()=>setPage(value=>value+1)}>Sonraki</button></div>
     </div>
   )
 }

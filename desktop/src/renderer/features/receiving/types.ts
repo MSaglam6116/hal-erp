@@ -132,3 +132,4 @@ export interface EditableReceiptItem {
   netWeightKg: string
   notes: string
 }
+export interface PageResponse<T> { content: T[]; number: number; totalElements: number; totalPages: number; first: boolean; last: boolean }

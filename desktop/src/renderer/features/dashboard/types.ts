@@ -8,4 +8,5 @@ export interface DashboardResponse {
     producerPositiveBalanceTotal: number | null
     producerPositiveBalanceCount: number | null
   } | null
+  today: { completedSaleCount:number|null;completedSaleTotal:number|null;completedReceiptCount:number|null;completedReceiptTotal:number|null;customerCollections:number|null;producerPayments:number|null }
 }

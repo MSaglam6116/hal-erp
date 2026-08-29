@@ -13,8 +13,10 @@ import com.halerp.backend.organization.application.OrganizationNotFoundException
 import com.halerp.backend.organization.persistence.OrganizationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.*;
 
 @Service
@@ -62,6 +64,24 @@ public class FinancialQueryService {
     }
 
     @Transactional(readOnly = true)
+    public FinancialStatementResponse customerStatement(UUID customerId, LocalDate from, LocalDate to,
+            FinancialMovementType movementType, int page, int size) {
+        Customer customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new CustomerNotFoundException(customerId));
+        return statement(customer.getOrganization().getId(), FinancialPartyType.CUSTOMER, customerId,
+                from, to, movementType, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public FinancialStatementResponse producerStatement(UUID producerId, LocalDate from, LocalDate to,
+            FinancialMovementType movementType, int page, int size) {
+        Producer producer = producerRepository.findById(producerId)
+                .orElseThrow(() -> new ProducerNotFoundException(producerId));
+        return statement(producer.getOrganization().getId(), FinancialPartyType.PRODUCER, producerId,
+                from, to, movementType, page, size);
+    }
+
+    @Transactional(readOnly = true)
     public List<PartyBalanceResponse> customerBalances(UUID organizationId) {
         requireOrganization(organizationId);
         return movementRepository.summarizeCustomerBalances(organizationId).stream()
@@ -88,6 +108,30 @@ public class FinancialQueryService {
                         .findAllByFinancialAccountIdOrderByMovementDateDescCreatedAtDescIdDesc(account.getId()).stream()
                         .map(FinancialQueryService::toResponse).toList())
                 .orElse(List.of());
+    }
+
+    private FinancialStatementResponse statement(UUID organizationId, FinancialPartyType type, UUID partyId,
+            LocalDate from, LocalDate to, FinancialMovementType movementType, int page, int size) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new IllegalArgumentException("Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+        }
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        Pageable pageable = PageRequest.of(safePage, safeSize,
+                Sort.by(Sort.Order.desc("movementDate"), Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+        return accountRepository.findByOrganizationIdAndPartyTypeAndPartyId(organizationId, type, partyId)
+                .map(account -> {
+                    BigDecimal opening = movementRepository.calculateOpeningBalance(account.getId(), from).setScale(2);
+                    BigDecimal period = movementRepository.calculateStatementMovementTotal(
+                            account.getId(), from, to, null).setScale(2);
+                    Page<FinancialMovementResponse> rows = movementRepository.findStatementMovements(
+                            account.getId(), from, to, movementType, pageable).map(FinancialQueryService::toResponse);
+                    return new FinancialStatementResponse(partyId, type, from, to, movementType, opening,
+                            period, opening.add(period).setScale(2), "TRY", rows);
+                })
+                .orElseGet(() -> new FinancialStatementResponse(partyId, type, from, to, movementType,
+                        BigDecimal.ZERO.setScale(2), BigDecimal.ZERO.setScale(2), BigDecimal.ZERO.setScale(2),
+                        "TRY", Page.empty(pageable)));
     }
     private static FinancialMovementResponse toResponse(FinancialMovement movement) {
         return new FinancialMovementResponse(movement.getId(), movement.getMovementType(), movement.getAmount(),

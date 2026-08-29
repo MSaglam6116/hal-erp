@@ -4,7 +4,8 @@ import { ApiClientError } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
 import { ConfirmDialog } from '../../../shared/ConfirmDialog'
 import { currentAccountsApi } from '../api'
-import type { CustomerResponse, FinancialMovementResponse, PartyBalanceResponse, PartyType, ProducerResponse } from '../types'
+import type { CustomerResponse, FinancialMovementResponse, FinancialMovementType, FinancialStatementResponse, PartyBalanceResponse, PartyType, ProducerResponse } from '../types'
+import { formatMoney } from '../../../shared/format'
 import { BalanceCard } from './BalanceCard'
 import { FinancialMovementTable } from './FinancialMovementTable'
 import { TransactionDialog } from './TransactionDialog'
@@ -15,7 +16,10 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
   const { currentUser, selectedBranch } = useAuth()
   const [party, setParty] = useState<Party | null>(null)
   const [balance, setBalance] = useState<PartyBalanceResponse | null>(null)
-  const [movements, setMovements] = useState<FinancialMovementResponse[]>([])
+  const [statement, setStatement] = useState<FinancialStatementResponse | null>(null)
+  const [filters, setFilters] = useState<{ from: string; to: string; movementType: FinancialMovementType | '' }>({ from: '', to: '', movementType: '' })
+  const [appliedFilters, setAppliedFilters] = useState(filters)
+  const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
@@ -30,12 +34,13 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
     if (!partyId) return
     setLoading(true); setError(null)
     try {
-      const result = customer ? await Promise.all([currentAccountsApi.customer(partyId), currentAccountsApi.customerBalance(partyId), currentAccountsApi.customerMovements(partyId)])
-        : await Promise.all([currentAccountsApi.producer(partyId), currentAccountsApi.producerBalance(partyId), currentAccountsApi.producerMovements(partyId)])
-      setParty(result[0]); setBalance(result[1]); setMovements(result[2])
+      const statementFilters = { ...appliedFilters, page, size: 25 }
+      const result = customer ? await Promise.all([currentAccountsApi.customer(partyId), currentAccountsApi.customerBalance(partyId), currentAccountsApi.customerStatement(partyId, statementFilters)])
+        : await Promise.all([currentAccountsApi.producer(partyId), currentAccountsApi.producerBalance(partyId), currentAccountsApi.producerStatement(partyId, statementFilters)])
+      setParty(result[0]); setBalance(result[1]); setStatement(result[2])
     } catch (caught) { setError(errorMessage(caught)); setParty(null) }
     finally { setLoading(false) }
-  }, [partyId, customer])
+  }, [partyId, customer, appliedFilters, page])
   useEffect(() => { void load() }, [load])
   useEffect(() => { setDialogOpen(false); setDialogError(null) }, [selectedBranch?.id])
 
@@ -69,8 +74,15 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
     {error && <div className="page-error" role="alert">{error}</div>}{success && <div className="success-message" role="status">{success}</div>}
     <BalanceCard type={type} balance={balance.balance} />
     <div className="organization-notice">Cari bakiye organizasyon genelindeki hareketlerden hesaplanır. Yeni işlemler seçili şube üzerinden kaydedilir.</div>
-    <section className="detail-section"><div className="section-heading"><div><h2>Finansal hareketler</h2><p>Satış, mal kabul, tahsilat, ödeme ve ters kayıt geçmişi.</p></div></div>
-      <FinancialMovementTable movements={movements} type={type} canMutate={canMutate} cancellingId={cancelMovement?.id ?? null} onCancel={setCancelMovement} /></section>
+    <section className="detail-section"><div className="section-heading"><div><h2>Ekstre</h2><p>Devir ve kapanış bakiyeleri bütün dönem hareketlerinden sunucu tarafından hesaplanır.</p></div><button className="secondary-button" onClick={()=>window.print()}>Ekstreyi Yazdır / PDF</button></div>
+      <div className="filter-bar"><label className="field"><span>Başlangıç</span><input type="date" value={filters.from} onChange={event => setFilters({ ...filters, from: event.target.value })} /></label>
+        <label className="field"><span>Bitiş</span><input type="date" value={filters.to} onChange={event => setFilters({ ...filters, to: event.target.value })} /></label>
+        <label className="field"><span>Hareket Türü</span><select value={filters.movementType} onChange={event => setFilters({ ...filters, movementType: event.target.value as FinancialMovementType | '' })}><option value="">Tümü</option>{movementOptions(type).map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>
+        <button className="primary-button compact" type="button" disabled={loading} onClick={() => { setPage(0); setAppliedFilters(filters) }}>Ara</button></div>
+      {statement && <><div className="metric-grid statement-summary"><div className="metric-card"><span>Devir Bakiye</span><strong>{formatMoney(statement.openingBalance)}</strong></div><div className="metric-card"><span>Dönem Hareketleri</span><strong>{formatMoney(statement.periodMovementTotal)}</strong></div><div className="metric-card"><span>Kapanış Bakiye</span><strong>{formatMoney(statement.closingBalance)}</strong></div></div>
+        <FinancialMovementTable movements={statement.movements.content} type={type} canMutate={canMutate} cancellingId={cancelMovement?.id ?? null} onCancel={setCancelMovement} />
+        <div className="pagination-controls"><button className="secondary-button" disabled={statement.movements.first || loading} onClick={() => setPage(value => value - 1)}>Önceki</button><span>Sayfa {statement.movements.number + 1} / {Math.max(statement.movements.totalPages, 1)} · {statement.movements.totalElements} hareket</span><button className="secondary-button" disabled={statement.movements.last || loading} onClick={() => setPage(value => value + 1)}>Sonraki</button></div></>}
+    </section>
     {canMutate && !selectedBranch && <div className="readonly-note">Tahsilat veya ödeme kaydetmek için erişilebilir bir şube gereklidir.</div>}
     {canMutate && !party.active && <div className="readonly-note">Bu cari taraf pasiftir; yeni tahsilat veya ödeme kaydedilemez.</div>}
     {dialogOpen && selectedBranch && <TransactionDialog kind={customer ? 'collection' : 'payment'} branch={selectedBranch} balance={balance.balance} busy={busy} error={dialogError} onClose={() => setDialogOpen(false)} onSubmit={values => void submit(values)} />}
@@ -78,4 +90,9 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
   </div>
 }
 function partyType(party: Party): string { const type = 'customerType' in party ? party.customerType : party.producerType; return type === 'COMPANY' ? 'Tüzel Kişi' : 'Gerçek Kişi' }
+function movementOptions(type: PartyType): FinancialMovementType[] {
+  return type === 'CUSTOMER'
+    ? ['CUSTOMER_SALE', 'CUSTOMER_COLLECTION', 'CUSTOMER_SALE_REVERSAL', 'CUSTOMER_COLLECTION_REVERSAL']
+    : ['PRODUCER_PURCHASE', 'PRODUCER_PAYMENT', 'PRODUCER_PURCHASE_REVERSAL', 'PRODUCER_PAYMENT_REVERSAL']
+}
 function errorMessage(error: unknown): string { if (error instanceof ApiClientError) { if (error.details.status === 403) return 'Bu cari işlem için yetkiniz bulunmuyor.'; if (error.details.status === 404) return 'Cari taraf bulunamadı.'; return error.details.message } return 'Cari işlem tamamlanamadı.' }

@@ -2,6 +2,7 @@ import type { ApiError, CurrentUser, LoginRequest, LoginResponse } from '../auth
 
 const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim() || 'http://localhost:8080'
 const apiBaseUrl = configuredBaseUrl.replace(/\/$/, '')
+export function apiHost(): string { try { return new URL(apiBaseUrl).host } catch { return 'Yapılandırılamadı' } }
 
 let accessToken: string | null = null
 let unauthorizedHandler: (() => void) | null = null

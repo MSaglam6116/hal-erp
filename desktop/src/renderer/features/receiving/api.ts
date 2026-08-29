@@ -1,11 +1,13 @@
 import { apiRequest } from '../../api/client'
 import type {
-  CommercialRulePreviewResponse, CreateGoodsReceiptRequest, GoodsReceiptResponse, ManualCommercialRuleSummary, ProducerResponse, ProductResponse, UpdateGoodsReceiptRequest
+  CommercialRulePreviewResponse, CreateGoodsReceiptRequest, GoodsReceiptResponse, ManualCommercialRuleSummary, PageResponse, ProducerResponse, ProductResponse, UpdateGoodsReceiptRequest
 } from './types'
 
 export const receivingApi = {
   listReceipts: (branchId: string) =>
     apiRequest<GoodsReceiptResponse[]>(`/api/branches/${branchId}/goods-receipts`),
+  searchReceipts: (branchId: string, query: string) =>
+    apiRequest<PageResponse<GoodsReceiptResponse>>(`/api/branches/${branchId}/goods-receipts/search?${query}`),
   createReceipt: (branchId: string, payload: CreateGoodsReceiptRequest) =>
     apiRequest<GoodsReceiptResponse>(`/api/branches/${branchId}/goods-receipts`, {
       method: 'POST', body: JSON.stringify(payload)

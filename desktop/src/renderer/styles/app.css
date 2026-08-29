@@ -296,3 +296,8 @@ button { cursor: pointer; }
   .login-page { grid-template-columns: 1fr; }
   .login-brand { display: none; }
 }
+.filter-bar { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin: 16px 0; }
+.filter-bar .field { min-width: 180px; flex: 1; }
+.statement-summary { margin: 16px 0; }
+.pagination-controls { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 16px; }
+@media print { .sidebar,.topbar,.toolbar-actions,.filter-bar,.pagination-controls,button { display:none !important; } .workspace,.content-area,.feature-page { display:block; margin:0; padding:0; } .feature-page::before { content:'HAL ERP — Dahili Operasyon Belgesi (resmi e-belge değildir)'; display:block; margin-bottom:16px; font-weight:700; } }

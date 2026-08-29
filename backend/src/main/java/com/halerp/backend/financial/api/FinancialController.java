@@ -8,6 +8,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.*;
 
 @RestController
@@ -62,6 +63,22 @@ public class FinancialController {
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','CASHIER') and @accessControl.producer(#producerId)")
     public List<FinancialMovementResponse> producerMovements(@PathVariable UUID producerId) {
         return queryService.producerMovements(producerId);
+    }
+    @GetMapping("/customers/{customerId}/statement")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','CASHIER') and @accessControl.customer(#customerId)")
+    public FinancialStatementResponse customerStatement(@PathVariable UUID customerId,
+            @RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to,
+            @RequestParam(required = false) com.halerp.backend.financial.domain.FinancialMovementType movementType,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size) {
+        return queryService.customerStatement(customerId, from, to, movementType, page, size);
+    }
+    @GetMapping("/producers/{producerId}/statement")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','CASHIER') and @accessControl.producer(#producerId)")
+    public FinancialStatementResponse producerStatement(@PathVariable UUID producerId,
+            @RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to,
+            @RequestParam(required = false) com.halerp.backend.financial.domain.FinancialMovementType movementType,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size) {
+        return queryService.producerStatement(producerId, from, to, movementType, page, size);
     }
     @GetMapping("/organizations/{organizationId}/customers/balances")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','CASHIER') and @accessControl.organization(#organizationId)")
