@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../../../auth/AuthContext'
+import { formatMoney } from '../../../shared/format'
 import type { AccessibleBranch } from '../../../auth/types'
 import { decimalExceeds, paymentMethodLabels } from '../format'
 import type { PaymentMethod, TreasuryAccountResponse, TreasuryAccountType } from '../types'
@@ -11,6 +14,8 @@ interface Props {
 const paymentMethods = Object.keys(paymentMethodLabels) as PaymentMethod[]
 
 export function TransactionDialog({ kind, branch, balance, busy, error, treasuryAccounts, accountsLoading, onClose, onSubmit }: Props): React.JSX.Element {
+  const roles = useAuth().currentUser?.roles ?? []
+  const canCreateAccount = roles.includes('ORG_ADMIN') || roles.includes('MANAGER')
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(localToday())
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH')
@@ -44,11 +49,11 @@ export function TransactionDialog({ kind, branch, balance, busy, error, treasury
         <label className="field">Tutar<input ref={amountRef} inputMode="decimal" value={amount} disabled={busy} onChange={event => setAmount(normalizeMoney(event.target.value))} placeholder="0,00" /></label>
         <label className="field">Tarih<input type="date" value={date} disabled={busy} onChange={event => setDate(event.target.value)} /></label>
         <label className="field">Ödeme yöntemi<select value={paymentMethod} disabled={busy} onChange={event => { setPaymentMethod(event.target.value as PaymentMethod); setTreasuryAccountId('') }}>{paymentMethods.map(method => <option key={method} value={method}>{paymentMethodLabels[method]}</option>)}</select></label>
-        <label className="field">Kasa / Hesap<select value={treasuryAccountId} disabled={busy || accountsLoading} onChange={event => setTreasuryAccountId(event.target.value)}><option value="">{accountsLoading ? 'Hesaplar yükleniyor…' : 'Seçiniz'}</option>{compatibleAccounts.map(account => <option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}</select></label>
+        <label className="field">Kasa / Hesap<select value={treasuryAccountId} disabled={busy || accountsLoading} onChange={event => setTreasuryAccountId(event.target.value)}><option value="">{accountsLoading ? 'Hesaplar yükleniyor…' : 'Seçiniz'}</option>{compatibleAccounts.map(account => <option key={account.id} value={account.id}>{account.code} · {treasuryTypeLabels[account.accountType]} · {account.branchId ? `${account.branchCode} Şube` : 'Organizasyon Geneli'} · {formatMoney(account.currentBalance)}</option>)}</select></label>
         <label className="field">Referans numarası<input value={referenceNumber} maxLength={100} disabled={busy} onChange={event => setReferenceNumber(event.target.value)} /></label>
         <label className="field notes-field">Notlar<textarea rows={2} value={notes} maxLength={500} disabled={busy} onChange={event => setNotes(event.target.value)} /></label>
       </div>
-      {!accountsLoading && compatibleAccounts.length === 0 && <div className="readonly-note">Bu ödeme yöntemi için erişilebilir aktif Treasury hesabı yok. ORG_ADMIN veya MANAGER bir hesap oluşturmalıdır.</div>}
+      {!accountsLoading && compatibleAccounts.length === 0 && <div className="readonly-note">Bu ödeme yöntemi için kullanılabilir aktif Kasa/Hesap bulunmuyor. {canCreateAccount ? <Link to="/app/treasury/new">Kasa / Hesap Oluştur</Link> : 'Bir yönetici tarafından hesap tanımlanması gerekiyor.'}</div>}
       {overpayment && <div className="overpayment-warning">{kind === 'collection' ? 'Tahsilat mevcut bakiyeyi aşıyor ve müşteri lehine avans bakiyesi oluşturacak.' : 'Bu ödeme mevcut borcu aşacak ve müstahsil için avans/fazla ödeme bakiyesi oluşturacak.'}</div>}
       <div className="dialog-actions"><button className="secondary-button" type="button" disabled={busy} onClick={onClose}>Vazgeç</button><button className="primary-button compact" type="submit" disabled={busy || accountsLoading || compatibleAccounts.length === 0}>{busy ? 'Kaydediliyor…' : title}</button></div>
     </form>
@@ -57,3 +62,4 @@ export function TransactionDialog({ kind, branch, balance, busy, error, treasury
 function normalizeMoney(value: string): string { return value.replace(',', '.').replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1') }
 function localToday(): string { const now = new Date(); const offset = now.getTimezoneOffset() * 60_000; return new Date(now.getTime() - offset).toISOString().slice(0, 10) }
 function compatibleType(method: PaymentMethod): TreasuryAccountType { return method === 'CASH' ? 'CASH' : method === 'BANK_TRANSFER' ? 'BANK' : method === 'CREDIT_CARD' ? 'POS' : 'OTHER' }
+const treasuryTypeLabels: Record<TreasuryAccountType,string> = { CASH:'Kasa', BANK:'Banka', POS:'POS', OTHER:'Diğer' }

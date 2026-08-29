@@ -255,6 +255,11 @@ button { cursor: pointer; }
 .branch-posting { margin: 0; color: #5d6a63; font-size: 13px; }
 .transaction-form { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 20px; }
 .overpayment-warning { margin-top: 15px; padding: 11px 13px; border-radius: 8px; color: #80502f; background: #fff2df; font-size: 12px; }
+.treasury-type-badge { display:inline-flex; padding:4px 9px; border-radius:999px; color:#315b47; background:#e7f2ec; font-size:11px; font-weight:750; }
+.treasury-balance-card { display:grid; gap:8px; padding:24px; border:1px solid #cddfd6; border-left:5px solid #397c5d; border-radius:12px; background:#f4faf7; }
+.treasury-balance-card span { color:#68776f; font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; }
+.treasury-balance-card strong { color:#1d583e; font-size:32px; }
+.treasury-balance-card p { margin:0; color:#627168; font-size:12px; }
 
 .detail-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; padding: 20px; }
 .detail-item { display: grid; gap: 6px; }

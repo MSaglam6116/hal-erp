@@ -1,7 +1,6 @@
 export type PartyType = 'CUSTOMER' | 'PRODUCER'
 export type PaymentMethod = 'CASH' | 'BANK_TRANSFER' | 'CREDIT_CARD' | 'OTHER'
-export type TreasuryAccountType = 'CASH' | 'BANK' | 'POS' | 'OTHER'
-export interface TreasuryAccountResponse { id: string; branchId: string | null; code: string; name: string; accountType: TreasuryAccountType; active: boolean; currentBalance: string | number }
+export type { TreasuryAccount as TreasuryAccountResponse, TreasuryAccountType } from '../treasury/types'
 export type FinancialMovementType = 'CUSTOMER_SALE' | 'CUSTOMER_COLLECTION' | 'CUSTOMER_SALE_REVERSAL' |
   'CUSTOMER_COLLECTION_REVERSAL' | 'PRODUCER_PURCHASE' | 'PRODUCER_PAYMENT' |
   'PRODUCER_PURCHASE_REVERSAL' | 'PRODUCER_PAYMENT_REVERSAL'

@@ -4,7 +4,8 @@ public interface TreasuryMovementRepository extends JpaRepository<TreasuryMoveme
  @Query("select coalesce(sum(m.amount),0) from TreasuryMovement m where m.treasuryAccount.id=:accountId") BigDecimal calculateBalance(@Param("accountId") UUID accountId);
  boolean existsByTreasuryAccountId(UUID accountId);
  @Query(value="""
-  select account.id as "accountId", coalesce(sum(movement.amount),0.00) as balance
+  select account.id as "accountId", coalesce(sum(movement.amount),0.00) as balance,
+         count(movement.id)>0 as "hasMovements"
   from treasury_accounts account left join treasury_movements movement on movement.treasury_account_id=account.id
   where account.organization_id=:organizationId group by account.id
   """,nativeQuery=true)

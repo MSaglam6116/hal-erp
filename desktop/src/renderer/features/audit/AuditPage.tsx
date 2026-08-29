@@ -10,7 +10,7 @@ const actions: AuditAction[] = ['CREATE', 'UPDATE', 'COMPLETE', 'CANCEL', 'REVER
   'DEACTIVATE', 'ACCESS_UPDATE', 'PASSWORD_RESET', 'PASSWORD_CHANGE']
 const entities: AuditEntityType[] = ['GOODS_RECEIPT', 'SALE', 'CUSTOMER_COLLECTION', 'PRODUCER_PAYMENT',
   'STOCK_ADJUSTMENT', 'STOCK_TRANSFER', 'CUSTOMER', 'PRODUCER', 'PRODUCT', 'COMMERCIAL_RULE',
-  'USER', 'COMPANY', 'BRANCH']
+  'USER', 'COMPANY', 'BRANCH', 'TREASURY_ACCOUNT']
 
 const actionLabels: Record<AuditAction, string> = {
   CREATE: 'Oluşturma', UPDATE: 'Güncelleme', COMPLETE: 'Tamamlama', CANCEL: 'İptal',
@@ -21,7 +21,8 @@ const entityLabels: Record<AuditEntityType, string> = {
   GOODS_RECEIPT: 'Mal Kabul', SALE: 'Satış', CUSTOMER_COLLECTION: 'Müşteri Tahsilatı',
   PRODUCER_PAYMENT: 'Müstahsil Ödemesi', STOCK_ADJUSTMENT: 'Stok Düzeltmesi',
   STOCK_TRANSFER: 'Şube Transferi', CUSTOMER: 'Müşteri', PRODUCER: 'Müstahsil', PRODUCT: 'Ürün',
-  COMMERCIAL_RULE: 'Ticari Kural', USER: 'Kullanıcı', COMPANY: 'Şirket', BRANCH: 'Şube'
+  COMMERCIAL_RULE: 'Ticari Kural', USER: 'Kullanıcı', COMPANY: 'Şirket', BRANCH: 'Şube',
+  TREASURY_ACCOUNT: 'Kasa / Hesap'
 }
 
 function sourcePath(event: AuditEvent, canViewUsers: boolean): string | null {
@@ -33,7 +34,8 @@ function sourcePath(event: AuditEvent, canViewUsers: boolean): string | null {
     COMPANY: canViewUsers ? `/app/definitions/companies/${event.entityId}` : '',
     BRANCH: canViewUsers ? `/app/definitions/branches/${event.entityId}` : '',
     STOCK_ADJUSTMENT: `/app/inventory/adjustments/${event.entityId}`,
-    STOCK_TRANSFER: `/app/inventory/transfers/${event.entityId}`
+    STOCK_TRANSFER: `/app/inventory/transfers/${event.entityId}`,
+    TREASURY_ACCOUNT: `/app/treasury/${event.entityId}`
   }
   return paths[event.entityType] || null
 }
