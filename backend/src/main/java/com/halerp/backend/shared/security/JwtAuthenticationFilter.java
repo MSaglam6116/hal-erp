@@ -70,11 +70,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     .map(role -> new SimpleGrantedAuthority("ROLE_" + role.name())).toList();
             SecurityContextHolder.getContext().setAuthentication(
                     new UsernamePasswordAuthenticationToken(principal, null, authorities));
-            filterChain.doFilter(request, response);
         } catch (JwtException | IllegalArgumentException | AuthenticationException exception) {
             SecurityContextHolder.clearContext();
             authenticationEntryPoint.commence(request, response, new BadCredentialsException("Invalid token"));
+            return;
         }
+        filterChain.doFilter(request, response);
     }
 
     private static Set<UserRole> parseRoles(List<String> values) {

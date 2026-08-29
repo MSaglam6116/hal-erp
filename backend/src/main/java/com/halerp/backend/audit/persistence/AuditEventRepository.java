@@ -13,10 +13,10 @@ public interface AuditEventRepository extends JpaRepository<AuditEvent, UUID> {
     @Query("""
             select event from AuditEvent event
             where event.organization.id = :organizationId
-              and (:fromTime is null or event.occurredAt >= :fromTime)
-              and (:toTime is null or event.occurredAt <= :toTime)
+              and event.occurredAt >= coalesce(:fromTime, event.occurredAt)
+              and event.occurredAt <= coalesce(:toTime, event.occurredAt)
               and (:actorUserId is null or event.actorUser.id = :actorUserId)
-              and (:actorUsername is null or lower(event.actorUser.username) like lower(concat('%', :actorUsername, '%')))
+              and (:actorUsername = '' or lower(event.actorUser.username) like lower(concat('%', :actorUsername, '%')))
               and (:branchId is null or event.branch.id = :branchId)
               and (:entityType is null or event.entityType = :entityType)
               and (:entityId is null or event.entityId = :entityId)

@@ -20,8 +20,8 @@ public interface FinancialMovementRepository extends JpaRepository<FinancialMove
 
     @Query("select movement from FinancialMovement movement " +
             "where movement.financialAccount.id = :accountId " +
-            "and (:fromDate is null or movement.movementDate >= :fromDate) " +
-            "and (:toDate is null or movement.movementDate <= :toDate) " +
+            "and movement.movementDate >= coalesce(:fromDate, movement.movementDate) " +
+            "and movement.movementDate <= coalesce(:toDate, movement.movementDate) " +
             "and (:movementType is null or movement.movementType = :movementType)")
     Page<FinancialMovement> findStatementMovements(@Param("accountId") UUID accountId,
             @Param("fromDate") LocalDate fromDate, @Param("toDate") LocalDate toDate,
@@ -29,14 +29,14 @@ public interface FinancialMovementRepository extends JpaRepository<FinancialMove
 
     @Query("select coalesce(sum(movement.amount), 0) from FinancialMovement movement " +
             "where movement.financialAccount.id = :accountId " +
-            "and (:beforeDate is null or movement.movementDate < :beforeDate)")
+            "and movement.movementDate < coalesce(:beforeDate, movement.movementDate)")
     BigDecimal calculateOpeningBalance(@Param("accountId") UUID accountId,
             @Param("beforeDate") LocalDate beforeDate);
 
     @Query("select coalesce(sum(movement.amount), 0) from FinancialMovement movement " +
             "where movement.financialAccount.id = :accountId " +
-            "and (:fromDate is null or movement.movementDate >= :fromDate) " +
-            "and (:toDate is null or movement.movementDate <= :toDate) " +
+            "and movement.movementDate >= coalesce(:fromDate, movement.movementDate) " +
+            "and movement.movementDate <= coalesce(:toDate, movement.movementDate) " +
             "and (:movementType is null or movement.movementType = :movementType)")
     BigDecimal calculateStatementMovementTotal(@Param("accountId") UUID accountId,
             @Param("fromDate") LocalDate fromDate, @Param("toDate") LocalDate toDate,
@@ -100,7 +100,7 @@ public interface FinancialMovementRepository extends JpaRepository<FinancialMove
             """, nativeQuery = true)
     DashboardFinancialProjection summarizeProducerDashboard(@Param("organizationId") UUID organizationId);
 
-    @Query("select coalesce(sum(movement.amount), 0) from FinancialMovement movement where movement.organization.id=:organizationId and movement.movementType=:type and (:fromDate is null or movement.movementDate>=:fromDate) and (:toDate is null or movement.movementDate<=:toDate)")
+    @Query("select coalesce(sum(movement.amount), 0) from FinancialMovement movement where movement.organization.id=:organizationId and movement.movementType=:type and movement.movementDate>=coalesce(:fromDate,movement.movementDate) and movement.movementDate<=coalesce(:toDate,movement.movementDate)")
     BigDecimal summarizeMovementType(@Param("organizationId") UUID organizationId,
             @Param("type") FinancialMovementType type, @Param("fromDate") LocalDate from,
             @Param("toDate") LocalDate to);

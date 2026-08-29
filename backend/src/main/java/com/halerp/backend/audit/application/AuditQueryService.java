@@ -26,7 +26,7 @@ public class AuditQueryService {
         }
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Order.desc("occurredAt"), Sort.Order.desc("id")));
-        String username = actorUsername == null || actorUsername.isBlank() ? null : actorUsername.trim();
+        String username = actorUsername == null || actorUsername.isBlank() ? "" : actorUsername.trim();
         return repository.search(currentUser.organizationId(), from, to, actorUserId, username,
                 branchId, entityType, entityId, action, pageable).map(AuditQueryService::toResponse);
     }

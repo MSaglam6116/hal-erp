@@ -14,6 +14,7 @@ import java.util.*;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class JwtSecurityVersionTests {
     private JwtDecoder decoder; private AppUserRepository users; private RestAuthenticationEntryPoint entryPoint;
@@ -24,5 +25,6 @@ class JwtSecurityVersionTests {
     @Test void matchingVersionAuthenticates() throws Exception {Jwt token=jwt(0L,List.of("ORG_ADMIN"));when(decoder.decode("token")).thenReturn(token);filter.doFilter(request,response,chain);verify(chain).doFilter(request,response);verifyNoInteractions(entryPoint);}
     @Test void accessOrPasswordVersionChangeRejectsOldToken() throws Exception {user.accessChanged();Jwt token=jwt(0L,List.of("ORG_ADMIN"));when(decoder.decode("token")).thenReturn(token);filter.doFilter(request,response,chain);verify(entryPoint).commence(eq(request),eq(response),any());verify(chain,never()).doFilter(any(),any());}
     @Test void databaseRoleChangeRejectsOldClaims() throws Exception {user.replaceRoles(Set.of(UserRole.SALES));Jwt token=jwt(1L,List.of("ORG_ADMIN"));when(decoder.decode("token")).thenReturn(token);filter.doFilter(request,response,chain);verify(entryPoint).commence(eq(request),eq(response),any());verify(chain,never()).doFilter(any(),any());}
+    @Test void downstreamIllegalArgumentIsNotMisreportedAsInvalidToken() throws Exception {Jwt token=jwt(0L,List.of("ORG_ADMIN"));when(decoder.decode("token")).thenReturn(token);doThrow(new IllegalArgumentException("downstream")).when(chain).doFilter(request,response);assertThrows(IllegalArgumentException.class,()->filter.doFilter(request,response,chain));verifyNoInteractions(entryPoint);}
     private Jwt jwt(long version,List<String> roles){Jwt jwt=mock(Jwt.class);when(jwt.getSubject()).thenReturn(userId.toString());when(jwt.getClaimAsString("organizationId")).thenReturn(organizationId.toString());when(jwt.getClaimAsString("username")).thenReturn("ADMIN");when(jwt.getClaimAsStringList("roles")).thenReturn(roles);when(jwt.getClaim("securityVersion")).thenReturn(version);return jwt;}
 }

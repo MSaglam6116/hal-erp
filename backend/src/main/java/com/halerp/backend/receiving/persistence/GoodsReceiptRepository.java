@@ -27,7 +27,7 @@ public interface GoodsReceiptRepository extends JpaRepository<GoodsReceipt, UUID
     Page<GoodsReceipt> search(@Param("branchId") UUID branchId, @Param("status") GoodsReceiptStatus status,
             @Param("fromDate") LocalDate from, @Param("toDate") LocalDate to,
             @Param("number") String number, @Param("producerId") UUID producerId, Pageable pageable);
-    @Query(value="select count(*) as \"transactionCount\", coalesce(sum(purchase_subtotal),0) as subtotal, coalesce(sum(charge_total),0) as \"chargeTotal\", coalesce(sum(producer_payable_amount),0) as \"totalAmount\" from goods_receipts where branch_id=:branchId and status='COMPLETED' and (:fromDate is null or receipt_date>=:fromDate) and (:toDate is null or receipt_date<=:toDate)", nativeQuery=true)
+    @Query(value="select count(*) as \"transactionCount\", coalesce(sum(purchase_subtotal),0) as subtotal, coalesce(sum(charge_total),0) as \"chargeTotal\", coalesce(sum(producer_payable_amount),0) as \"totalAmount\" from goods_receipts where branch_id=:branchId and status='COMPLETED' and receipt_date>=coalesce(cast(:fromDate as date),receipt_date) and receipt_date<=coalesce(cast(:toDate as date),receipt_date)", nativeQuery=true)
     TransactionReportProjection summarizeCompleted(@Param("branchId") UUID branchId,
             @Param("fromDate") LocalDate from, @Param("toDate") LocalDate to);
     long countByBranchIdAndStatus(UUID branchId, GoodsReceiptStatus status);

@@ -23,7 +23,7 @@ public interface SaleRepository extends JpaRepository<Sale, UUID> {
     Page<Sale> search(@Param("branchId") UUID branchId, @Param("status") SaleStatus status,
             @Param("fromDate") LocalDate from, @Param("toDate") LocalDate to,
             @Param("number") String number, @Param("customerId") UUID customerId, Pageable pageable);
-    @Query(value="select count(*) as \"transactionCount\", coalesce(sum(subtotal),0) as subtotal, coalesce(sum(charge_total),0) as \"chargeTotal\", coalesce(sum(total_amount),0) as \"totalAmount\" from sales where branch_id=:branchId and status='COMPLETED' and (:fromDate is null or sale_date>=:fromDate) and (:toDate is null or sale_date<=:toDate)", nativeQuery=true)
+    @Query(value="select count(*) as \"transactionCount\", coalesce(sum(subtotal),0) as subtotal, coalesce(sum(charge_total),0) as \"chargeTotal\", coalesce(sum(total_amount),0) as \"totalAmount\" from sales where branch_id=:branchId and status='COMPLETED' and sale_date>=coalesce(cast(:fromDate as date),sale_date) and sale_date<=coalesce(cast(:toDate as date),sale_date)", nativeQuery=true)
     TransactionReportProjection summarizeCompleted(@Param("branchId") UUID branchId,
             @Param("fromDate") LocalDate from, @Param("toDate") LocalDate to);
     long countByBranchIdAndStatus(UUID branchId, SaleStatus status);

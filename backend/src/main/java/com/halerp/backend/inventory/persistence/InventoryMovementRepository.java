@@ -114,8 +114,8 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
               and (:lotId is null or movement.lot.id = :lotId)
               and (:movementType is null or movement.movementType = :movementType)
               and (:referenceType is null or movement.referenceType = :referenceType)
-              and (:fromTime is null or movement.occurredAt >= :fromTime)
-              and (:toTime is null or movement.occurredAt <= :toTime)
+              and movement.occurredAt >= coalesce(:fromTime, movement.occurredAt)
+              and movement.occurredAt <= coalesce(:toTime, movement.occurredAt)
             """)
     Page<InventoryMovement> searchHistory(
             @Param("branchId") UUID branchId, @Param("productId") UUID productId,
