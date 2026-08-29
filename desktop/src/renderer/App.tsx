@@ -11,6 +11,7 @@ import { SaleDetailPage } from './features/sales/SaleDetailPage'
 import { EditSalePage } from './features/sales/EditSalePage'
 import { SalesListPage } from './features/sales/SalesListPage'
 import { InventoryListPage } from './features/inventory/InventoryListPage'
+import { InventoryOperationSummaryPage } from './features/inventory/InventoryOperationSummaryPage'
 import { InventoryMovementsPage } from './features/inventory/InventoryMovementsPage'
 import { InventoryProductDetailPage } from './features/inventory/InventoryProductDetailPage'
 import { LotDetailPage } from './features/inventory/LotDetailPage'
@@ -58,6 +59,7 @@ export default function App(): React.JSX.Element {
         <Route path="sales/:saleId" element={<SaleDetailPage />} />
         <Route path="sales/:saleId/edit" element={<EditSalePage />} />
         <Route path="inventory" element={<InventoryListPage />} />
+        <Route path="inventory/summary" element={<InventoryOperationSummaryPage />} />
         <Route path="inventory/movements" element={<InventoryMovementsPage />} />
         <Route path="inventory/adjustments/new" element={<NewStockAdjustmentPage />} />
         <Route path="inventory/adjustments/:adjustmentId" element={<StockAdjustmentDetailPage />} />

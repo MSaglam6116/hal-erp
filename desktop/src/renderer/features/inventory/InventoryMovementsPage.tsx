@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { inventoryApi } from './api'
@@ -12,37 +12,43 @@ interface FilterValues { from: string; to: string; productId: string; movementTy
 const emptyFilters: FilterValues = { from: '', to: '', productId: '', movementType: '' }
 
 export function InventoryMovementsPage(): React.JSX.Element {
-  const { selectedBranch } = useAuth()
+  const { currentUser, selectedBranch } = useAuth()
+  const [searchParams] = useSearchParams()
+  const linkedBranchId = searchParams.get('branchId') ?? ''
+  const branchId = currentUser?.accessibleBranches.some(branch => branch.id === linkedBranchId) ? linkedBranchId : selectedBranch?.id ?? ''
+  const linkedFilters: FilterValues = { from: searchParams.get('from') ?? '', to: searchParams.get('to') ?? '',
+    productId: searchParams.get('productId') ?? '', movementType: '' }
   const [products, setProducts] = useState<BranchInventoryResponse[]>([])
-  const [draft, setDraft] = useState<FilterValues>(emptyFilters)
-  const [applied, setApplied] = useState<FilterValues>(emptyFilters)
+  const [draft, setDraft] = useState<FilterValues>(linkedFilters)
+  const [applied, setApplied] = useState<FilterValues>(linkedFilters)
   const [data, setData] = useState<PagedResponse<InventoryMovementResponse> | null>(null)
   const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    if (!selectedBranch) return
+    if (!branchId) return
     setLoading(true); setError(null)
     try {
       const filters: InventoryMovementFilters = { page, size: 25,
         from: applied.from ? startOfDay(applied.from) : undefined,
         to: applied.to ? endOfDay(applied.to) : undefined,
         productId: applied.productId || undefined, movementType: applied.movementType || undefined }
-      setData(await inventoryApi.getBranchMovements(selectedBranch.id, filters))
+      setData(await inventoryApi.getBranchMovements(branchId, filters))
     } catch (caught) { setError(historyError(caught)) } finally { setLoading(false) }
-  }, [selectedBranch, applied, page])
+  }, [branchId, applied, page])
 
   useEffect(() => { void load() }, [load])
   useEffect(() => {
-    if (!selectedBranch) return
+    if (!branchId) return
     setProducts([])
-    void inventoryApi.getBranchInventory(selectedBranch.id).then(setProducts).catch(() => undefined)
-  }, [selectedBranch])
-  if (!selectedBranch) return <div className="feature-page"><div className="empty-state table-card"><strong>Stok için erişilebilir şube bulunmuyor.</strong></div></div>
+    void inventoryApi.getBranchInventory(branchId).then(setProducts).catch(() => undefined)
+  }, [branchId])
+  if (!branchId) return <div className="feature-page"><div className="empty-state table-card"><strong>Stok için erişilebilir şube bulunmuyor.</strong></div></div>
+  const effectiveBranch = currentUser?.accessibleBranches.find(branch => branch.id === branchId)
   const uniqueProducts = [...new Map(products.map(product => [product.productId, product])).values()]
   return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Envanter</p><h1>Stok Hareketleri</h1>
-    <p>{selectedBranch.code} · {selectedBranch.name}</p></div><div className="toolbar-actions"><Link className="secondary-link" to="/app/inventory">Stok Listesine Dön</Link>
+    <p>{effectiveBranch?.code} · {effectiveBranch?.name}</p></div><div className="toolbar-actions"><Link className="secondary-link" to="/app/inventory">Stok Listesine Dön</Link>
       <button className="secondary-button" disabled={loading} onClick={() => void load()}>Yenile</button></div></header>
     <form className="audit-filters form-card" onSubmit={event => { event.preventDefault(); setPage(0); setApplied(draft) }}>
       <label className="field">Başlangıç tarihi<input type="date" value={draft.from} onChange={event => setDraft(value => ({ ...value, from: event.target.value }))} /></label>

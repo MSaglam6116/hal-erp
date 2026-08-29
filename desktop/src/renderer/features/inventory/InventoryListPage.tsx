@@ -33,6 +33,7 @@ export function InventoryListPage(): React.JSX.Element {
   return <div className="feature-page">
     <header className="page-header"><div><p className="eyebrow">Envanter</p><h1>Stok</h1><p>{selectedBranch.code} · {selectedBranch.name}</p></div>
       <div className="toolbar-actions"><Link className="secondary-link" to="/app/inventory/movements">Stok Hareketleri</Link>
+        <Link className="secondary-link" to="/app/inventory/summary">Satış / Stok Özeti</Link>
         <Link className="secondary-link" to="/app/inventory/transfers">Şube Transferleri</Link>
         {currentUser?.roles.some(role => role === 'ORG_ADMIN' || role === 'MANAGER') &&
           <Link className="primary-link" to="/app/inventory/adjustments/new">Stok Düzelt</Link>}

@@ -6,6 +6,8 @@ import com.halerp.backend.inventory.api.dto.ProductLotInventoryResponse;
 import com.halerp.backend.inventory.api.dto.InventoryMovementResponse;
 import com.halerp.backend.inventory.application.InventoryMovementQueryService;
 import com.halerp.backend.inventory.application.InventoryQueryService;
+import com.halerp.backend.inventory.application.InventoryOperationSummaryService;
+import com.halerp.backend.inventory.api.dto.InventoryOperationSummaryResponse;
 import com.halerp.backend.inventory.domain.InventoryMovementType;
 import com.halerp.backend.shared.domain.UnitOfMeasure;
 import org.springframework.data.domain.Page;
@@ -16,16 +18,33 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import java.util.List;
 import java.util.UUID;
 import java.time.Instant;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api")
 public class InventoryController {
     private final InventoryQueryService inventoryQueryService;
     private final InventoryMovementQueryService movementQueryService;
+    private final InventoryOperationSummaryService operationSummaryService;
     public InventoryController(InventoryQueryService inventoryQueryService,
-                               InventoryMovementQueryService movementQueryService) {
+                               InventoryMovementQueryService movementQueryService,
+                               InventoryOperationSummaryService operationSummaryService) {
         this.inventoryQueryService = inventoryQueryService;
         this.movementQueryService = movementQueryService;
+        this.operationSummaryService = operationSummaryService;
+    }
+
+    @GetMapping("/inventory/operation-summary")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','RECEIVING') and @accessControl.branch(#branchId)")
+    public Page<InventoryOperationSummaryResponse> getOperationSummary(
+            @RequestParam UUID branchId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) UUID productId,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size) {
+        return operationSummaryService.summarize(branchId, from, to, productId, search, page, size);
     }
     @GetMapping("/branches/{branchId}/inventory")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','RECEIVING') and @accessControl.branch(#branchId)")

@@ -16,6 +16,56 @@ import java.util.Collection;
 import java.util.UUID;
 
 public interface InventoryMovementRepository extends JpaRepository<InventoryMovement, UUID> {
+    @Query(value = """
+            select m.product_id as "productId", p.code as "productCode", p.name as "productName",
+                   m.unit as "unit",
+                   coalesce(sum(case when cast(:fromTime as timestamptz) is not null and m.occurred_at < :fromTime then m.quantity else 0 end), 0) as "openingStock",
+                   coalesce(sum(case when m.movement_type = 'GOODS_RECEIPT' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then m.quantity else 0 end), 0) as "received",
+                   coalesce(sum(case when m.movement_type = 'GOODS_RECEIPT_REVERSAL' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then -m.quantity else 0 end), 0) as "goodsReceiptReversed",
+                   coalesce(sum(case when m.movement_type = 'SALE' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then -m.quantity else 0 end), 0) as "sold",
+                   coalesce(sum(case when m.movement_type = 'SALE_RETURN' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then m.quantity else 0 end), 0) as "saleReturned",
+                   coalesce(sum(case when m.movement_type = 'ADJUSTMENT_IN' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then m.quantity else 0 end), 0) as "adjustmentIn",
+                   coalesce(sum(case when m.movement_type = 'ADJUSTMENT_OUT' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then -m.quantity else 0 end), 0) as "adjustmentOut",
+                   coalesce(sum(case when m.movement_type = 'WASTE' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then -m.quantity else 0 end), 0) as "waste",
+                   coalesce(sum(case when m.movement_type = 'ADJUSTMENT_IN_REVERSAL' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then -m.quantity else 0 end), 0) as "adjustmentInReversed",
+                   coalesce(sum(case when m.movement_type = 'ADJUSTMENT_OUT_REVERSAL' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then m.quantity else 0 end), 0) as "adjustmentOutReversed",
+                   coalesce(sum(case when m.movement_type = 'WASTE_REVERSAL' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then m.quantity else 0 end), 0) as "wasteReversed",
+                   coalesce(sum(case when m.movement_type in ('TRANSFER_IN','STOCK_TRANSFER_IN') and m.occurred_at >= :fromTime and m.occurred_at < :toTime then m.quantity else 0 end), 0) as "transferIn",
+                   coalesce(sum(case when m.movement_type in ('TRANSFER_OUT','STOCK_TRANSFER_OUT') and m.occurred_at >= :fromTime and m.occurred_at < :toTime then -m.quantity else 0 end), 0) as "transferOut",
+                   coalesce(sum(case when m.movement_type = 'STOCK_TRANSFER_IN_REVERSAL' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then -m.quantity else 0 end), 0) as "transferInReversed",
+                   coalesce(sum(case when m.movement_type = 'STOCK_TRANSFER_OUT_REVERSAL' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then m.quantity else 0 end), 0) as "transferOutReversed",
+                   coalesce(sum(case when m.occurred_at >= :fromTime and m.occurred_at < :toTime then m.quantity else 0 end), 0) as "periodNetMovement",
+                   coalesce(sum(case when m.occurred_at < :toTime then m.quantity else 0 end), 0) as "closingStock",
+                   coalesce(sum(m.quantity), 0) as "currentStock"
+            from inventory_movements m join products p on p.id = m.product_id
+            where m.branch_id = :branchId
+              and (:productId = '00000000-0000-0000-0000-000000000000'::uuid or m.product_id = :productId)
+              and (:search = '' or upper(p.code) like concat('%', :search, '%') or upper(p.name) like concat('%', :search, '%'))
+            group by m.product_id, p.code, p.name, m.unit
+            having :productId <> '00000000-0000-0000-0000-000000000000'::uuid
+                or sum(case when m.occurred_at >= :fromTime and m.occurred_at < :toTime then 1 else 0 end) > 0
+                or sum(m.quantity) <> 0
+                or sum(case when cast(:fromTime as timestamptz) is not null and m.occurred_at < :fromTime then m.quantity else 0 end) <> 0
+            order by p.code asc, p.name asc, m.unit asc, m.product_id asc
+            """, countQuery = """
+            select count(*) from (
+                select m.product_id, m.unit
+                from inventory_movements m join products p on p.id = m.product_id
+                where m.branch_id = :branchId
+                  and (:productId = '00000000-0000-0000-0000-000000000000'::uuid or m.product_id = :productId)
+                  and (:search = '' or upper(p.code) like concat('%', :search, '%') or upper(p.name) like concat('%', :search, '%'))
+                group by m.product_id, m.unit
+                having :productId <> '00000000-0000-0000-0000-000000000000'::uuid
+                    or sum(case when m.occurred_at >= :fromTime and m.occurred_at < :toTime then 1 else 0 end) > 0
+                    or sum(m.quantity) <> 0
+                    or sum(case when cast(:fromTime as timestamptz) is not null and m.occurred_at < :fromTime then m.quantity else 0 end) <> 0
+            ) grouped
+            """, nativeQuery = true)
+    Page<InventoryOperationSummaryProjection> operationSummary(
+            @Param("branchId") UUID branchId, @Param("productId") UUID productId,
+            @Param("search") String search, @Param("fromTime") Instant fromTime,
+            @Param("toTime") Instant toTime, Pageable pageable);
+
     boolean existsByProductId(UUID productId);
     @Query(value = """
             select exists (

@@ -131,3 +131,38 @@ export interface InventoryMovementFilters {
   page?: number
   size?: number
 }
+
+export interface InventoryOperationSummaryResponse {
+  productId: string
+  productCode: string
+  productName: string
+  unit: UnitOfMeasure
+  openingStock: string | number
+  received: string | number
+  goodsReceiptReversed: string | number
+  sold: string | number
+  saleReturned: string | number
+  adjustmentIn: string | number
+  adjustmentOut: string | number
+  waste: string | number
+  adjustmentInReversed: string | number
+  adjustmentOutReversed: string | number
+  wasteReversed: string | number
+  transferIn: string | number
+  transferOut: string | number
+  transferInReversed: string | number
+  transferOutReversed: string | number
+  periodNetMovement: string | number
+  closingStock: string | number
+  currentStock: string | number
+}
+
+export interface InventoryOperationSummaryFilters {
+  branchId: string
+  from?: string
+  to?: string
+  productId?: string
+  search?: string
+  page?: number
+  size?: number
+}

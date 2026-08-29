@@ -2,8 +2,11 @@ import { apiRequest } from '../../api/client'
 import type { BranchInventoryResponse, InventoryMovementFilters, InventoryMovementResponse, LotInventoryResponse,
   CreateStockAdjustmentRequest, PagedResponse, ProductLotInventoryResponse, StockAdjustmentResponse,
   StockTransferListResponse, StockTransferRequest, StockTransferResponse, UnitOfMeasure } from './types'
+import type { InventoryOperationSummaryFilters, InventoryOperationSummaryResponse } from './types'
 
 export const inventoryApi = {
+  getOperationSummary: (filters: InventoryOperationSummaryFilters) =>
+    apiRequest<PagedResponse<InventoryOperationSummaryResponse>>(`/api/inventory/operation-summary?${query(filters)}`),
   getBranchInventory: (branchId: string) =>
     apiRequest<BranchInventoryResponse[]>(`/api/branches/${branchId}/inventory`),
   getProductLots: (branchId: string, productId: string, unit?: UnitOfMeasure) => {
@@ -34,7 +37,7 @@ export const inventoryApi = {
   reverseTransfer: (id: string) => apiRequest<StockTransferResponse>(`/api/stock-transfers/${id}/reverse`, { method: 'POST' })
 }
 
-function query(values: InventoryMovementFilters & { branchId?: string }): string {
+function query(values: InventoryMovementFilters | InventoryOperationSummaryFilters | (InventoryMovementFilters & { branchId?: string })): string {
   const params = new URLSearchParams()
   Object.entries(values).forEach(([key, value]) => { if (value !== undefined && value !== '') params.set(key, String(value)) })
   return params.toString()

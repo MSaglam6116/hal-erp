@@ -306,3 +306,6 @@ button { cursor: pointer; }
 .statement-summary { margin: 16px 0; }
 .pagination-controls { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 16px; }
 @media print { .sidebar,.topbar,.toolbar-actions,.filter-bar,.pagination-controls,button { display:none !important; } .workspace,.content-area,.feature-page { display:block; margin:0; padding:0; } .feature-page::before { content:'HAL ERP — Dahili Operasyon Belgesi (resmi e-belge değildir)'; display:block; margin-bottom:16px; font-weight:700; } }
+.operation-summary-table .data-table { min-width: 1900px; }
+.operation-summary-table .quantity-value { white-space: nowrap; }
+.negative-stock { color: #b42318; background: #fff1f0; font-weight: 700; }

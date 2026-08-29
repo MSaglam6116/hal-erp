@@ -19,4 +19,13 @@ class InventoryMovementControllerAuthorizationTests {
             assertThat(policy).containsAnyOf("@accessControl.branch", "@accessControl.lot");
         });
     }
+
+    @Test
+    void operationSummaryUsesInventoryReadRolesAndBranchAccess() throws NoSuchMethodException {
+        var method = Arrays.stream(InventoryController.class.getDeclaredMethods())
+                .filter(candidate -> candidate.getName().equals("getOperationSummary")).findFirst().orElseThrow();
+        String policy = method.getAnnotation(PreAuthorize.class).value();
+        assertThat(policy).contains("ORG_ADMIN", "MANAGER", "SALES", "RECEIVING", "@accessControl.branch")
+                .doesNotContain("CASHIER");
+    }
 }

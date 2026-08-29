@@ -67,6 +67,17 @@ class BackendApplicationTests {
     }
 
     @Test
+    void inventoryOperationSummaryGroupedPaginationExecutesAgainstPostgresql() {
+        UUID missingBranch = UUID.randomUUID();
+        assertThat(inventoryMovements.operationSummary(missingBranch, new UUID(0L, 0L), "",
+                Instant.parse("0001-01-01T00:00:00Z"), Instant.parse("9999-12-31T23:59:59Z"),
+                PageRequest.of(0, 25))).isEmpty();
+        assertThat(inventoryMovements.operationSummary(missingBranch, new UUID(0L, 0L), "DOMATES",
+                Instant.parse("2026-08-28T21:00:00Z"), Instant.parse("2026-08-29T21:00:00Z"),
+                PageRequest.of(0, 25))).isEmpty();
+    }
+
+    @Test
     void stockTransferPaginationQueryAcceptsOptionalDatesOnPostgresql() {
         UUID missingScope = UUID.randomUUID();
 
