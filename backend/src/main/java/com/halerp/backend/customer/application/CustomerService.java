@@ -24,11 +24,12 @@ public class CustomerService {
     private final OrganizationRepository organizationRepository;
     private final CurrentUser currentUser;
     private final AuditService auditService;
+    private final CustomerRiskService riskService;
     public CustomerService(CustomerRepository customerRepository, OrganizationRepository organizationRepository,
-                           CurrentUser currentUser, AuditService auditService) {
+                           CurrentUser currentUser, AuditService auditService,CustomerRiskService riskService) {
         this.customerRepository = customerRepository;
         this.organizationRepository = organizationRepository;
-        this.currentUser = currentUser; this.auditService = auditService;
+        this.currentUser = currentUser; this.auditService = auditService;this.riskService=riskService;
     }
     @Transactional
     public CustomerResponse create(UUID organizationId, CreateCustomerRequest request) {
@@ -43,11 +44,11 @@ public class CustomerService {
     @Transactional(readOnly = true)
     public List<CustomerResponse> findByOrganization(UUID organizationId) {
         if (!organizationRepository.existsById(organizationId)) throw new OrganizationNotFoundException(organizationId);
-        return customerRepository.findAllByOrganizationIdOrderByNameAsc(organizationId).stream()
-                .map(CustomerService::toResponse).toList();
+        List<Customer> rows=customerRepository.findAllByOrganizationIdOrderByNameAsc(organizationId);Map<UUID,CustomerRiskResponse> risks=riskMap(rows.stream().map(Customer::getId).toList());return rows.stream().map(c->toResponse(c,risks.getOrDefault(c.getId(),CustomerRiskService.normal()))).toList();
     }
     @Transactional(readOnly = true)
-    public CustomerResponse findById(UUID id) { return toResponse(getCustomer(id)); }
+    public CustomerResponse findById(UUID id) { Customer c=getCustomer(id);return toResponse(c,riskMap(List.of(id)).getOrDefault(id,CustomerRiskService.normal())); }
+    public CustomerRiskResponse updateRisk(UUID id,UpdateCustomerRiskRequest request){return riskService.update(id,request);}
     @Transactional
     public CustomerResponse updateActive(UUID id, boolean active) {
         Customer customer = getCustomer(id);
@@ -82,10 +83,12 @@ public class CustomerService {
     private static String normalizeEmail(String value) { String email = trimToNull(value); return email == null ? null : email.toLowerCase(Locale.ROOT); }
     private void requireCurrentOrganization(UUID organizationId) { if (!currentUser.organizationId().equals(organizationId)) throw new AccessDeniedException("Access denied"); }
     private static void changed(List<String> fields, String field, Object before, Object after) { if (!Objects.equals(before, after)) fields.add(field); }
-    private static CustomerResponse toResponse(Customer customer) {
+    private Map<UUID,CustomerRiskResponse> riskMap(Collection<UUID> ids){Map<UUID,CustomerRiskResponse> result=riskService.responses(ids);return result==null?Map.of():result;}
+    private CustomerResponse toResponse(Customer customer) {return toResponse(customer,riskMap(List.of(customer.getId())).getOrDefault(customer.getId(),CustomerRiskService.normal()));}
+    private static CustomerResponse toResponse(Customer customer,CustomerRiskResponse risk) {
         return new CustomerResponse(customer.getId(), customer.getOrganization().getId(), customer.getCustomerType(),
                 customer.getName(), customer.getNationalId(), customer.getTaxNumber(), customer.getTaxOffice(),
                 customer.getPhone(), customer.getEmail(), customer.getCity(), customer.getDistrict(),
-                customer.getAddress(), customer.isActive(), customer.getCreatedAt(), customer.getUpdatedAt());
+                customer.getAddress(), customer.isActive(), customer.getCreatedAt(), customer.getUpdatedAt(),risk);
     }
 }

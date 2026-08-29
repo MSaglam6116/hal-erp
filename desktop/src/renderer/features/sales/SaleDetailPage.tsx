@@ -37,6 +37,7 @@ export function SaleDetailPage(): React.JSX.Element {
 
   useEffect(() => { void load() }, [load])
   const customerNames = useMemo(() => new Map(customers.map(row => [row.id, row.name])), [customers])
+  const saleCustomer=customers.find(row=>row.id===sale?.customerId)
   const productNames = useMemo(() => new Map(products.map(row => [row.id, `${row.code} · ${row.name}`])), [products])
 
   async function runAction(): Promise<void> {
@@ -63,10 +64,11 @@ export function SaleDetailPage(): React.JSX.Element {
           {sale.status === 'DRAFT' && <Link className="secondary-link" to={`/app/sales/${sale.id}/edit`}>Taslağı Düzenle</Link>}
           {sale.status === 'DRAFT' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Taslağı İptal Et</button>}
           {sale.status === 'COMPLETED' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Satışı İptal Et</button>}
-          {sale.status === 'DRAFT' && <button className="primary-button compact" type="button" onClick={() => setPendingAction('complete')}>Satışı Tamamla</button>}
+          {sale.status === 'DRAFT' && <button className="primary-button compact" type="button" disabled={saleCustomer?.risk.effectiveStatus==='BLOCKED'} onClick={() => setPendingAction('complete')}>Satışı Tamamla</button>}
         </div>
       </header>
       {error && <div className="page-error" role="alert">{error}</div>}
+      {sale.status==='DRAFT'&&saleCustomer?.risk.effectiveStatus==='BLOCKED'&&<div className="customer-risk-banner blocked" role="alert"><strong>⛔ Satış tamamlanamaz: müşteri satış bloklu.</strong>{saleCustomer.risk.reason&&<p>{saleCustomer.risk.reason}</p>}</div>}
       <section className="form-card detail-grid">
         <div className="detail-item"><span>Satış No</span><strong>{sale.saleNumber}</strong></div>
         <div className="detail-item"><span>Satış Tarihi</span><strong>{formatDate(sale.saleDate)}</strong></div>

@@ -1,5 +1,5 @@
 import { apiRequest } from '../../api/client'
-import type { BranchResponse, CloneCommercialRuleRequest, CommercialRuleOverlapResponse, CommercialRulePreviewRequest, CommercialRulePreviewResponse, CommercialRuleResponse, CompanyResponse, CreateBranchRequest, CreateCommercialRuleRequest, CreateCompanyRequest, CreateCustomerRequest, CreateProducerRequest, CreateProductRequest, CustomerResponse, ProducerResponse, ProductResponse, UpdateCustomerRequest, UpdateProducerRequest, UpdateProductRequest } from './types'
+import type { BranchResponse, CloneCommercialRuleRequest, CommercialRuleOverlapResponse, CommercialRulePreviewRequest, CommercialRulePreviewResponse, CommercialRuleResponse, CompanyResponse, CreateBranchRequest, CreateCommercialRuleRequest, CreateCompanyRequest, CreateCustomerRequest, CreateProducerRequest, CreateProductRequest, CustomerResponse, ProducerResponse, ProductResponse, UpdateCustomerRequest, UpdateProducerRequest, UpdateProductRequest,UpdateCustomerRiskRequest,CustomerRiskResponse } from './types'
 
 function active<T>(path: string, value: boolean): Promise<T> {
   return apiRequest<T>(path, { method: 'PATCH', body: JSON.stringify({ active: value }) })
@@ -10,6 +10,7 @@ export const definitionsApi = {
   createCustomer: (organizationId: string, body: CreateCustomerRequest) => apiRequest<CustomerResponse>(`/api/organizations/${organizationId}/customers`, { method: 'POST', body: JSON.stringify(body) }),
   updateCustomer: (id: string, body: UpdateCustomerRequest) => apiRequest<CustomerResponse>(`/api/customers/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   setCustomerActive: (id: string, value: boolean) => active<CustomerResponse>(`/api/customers/${id}/active`, value),
+  updateCustomerRisk:(id:string,body:UpdateCustomerRiskRequest)=>apiRequest<CustomerRiskResponse>(`/api/customers/${id}/risk`,{method:'PUT',body:JSON.stringify(body)}),
   listProducers: (organizationId: string) => apiRequest<ProducerResponse[]>(`/api/organizations/${organizationId}/producers`),
   getProducer: (id: string) => apiRequest<ProducerResponse>(`/api/producers/${id}`),
   createProducer: (organizationId: string, body: CreateProducerRequest) => apiRequest<ProducerResponse>(`/api/organizations/${organizationId}/producers`, { method: 'POST', body: JSON.stringify(body) }),

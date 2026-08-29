@@ -270,6 +270,7 @@ button { cursor: pointer; }
 .info-panel { padding: 22px; border: 1px solid #cddfd6; border-radius: 12px; color: #416052; background: #eef6f2; }
 .info-panel h2 { margin: 0 0 7px; font-size: 17px; }
 .info-panel p { margin: 0; line-height: 1.55; }
+.risk-panel{display:grid;gap:16px}.risk-badge{display:inline-flex;padding:3px 8px;border-radius:999px;font-size:12px}.risk-normal{background:#e9f5ef;color:#286046}.risk-warning,.customer-risk-banner.warning{background:#fff3d8;color:#7c5411}.risk-blocked,.customer-risk-banner.blocked{background:#fde8e7;color:#8a2924}.customer-risk-banner{padding:14px 16px;border-radius:10px;border:1px solid currentColor}.customer-risk-banner p{margin:6px 0}.customer-risk-banner small{display:block}
 .commercial-card { overflow: hidden; }
 .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid #e3e8e5; }
 .summary-item { display: grid; gap: 7px; padding: 20px; border-right: 1px solid #e3e8e5; }

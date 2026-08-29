@@ -4,6 +4,8 @@ import com.halerp.backend.auth.application.InvalidCredentialsException;
 import com.halerp.backend.audit.application.InvalidAuditFilterException;
 import com.halerp.backend.commercial.application.*;
 import com.halerp.backend.customer.application.CustomerNotFoundException;
+import com.halerp.backend.customer.application.CustomerRiskBlockedException;
+import com.halerp.backend.customer.application.InvalidCustomerRiskRequestException;
 import com.halerp.backend.financial.application.*;
 import com.halerp.backend.organization.application.BranchNotFoundException;
 import com.halerp.backend.organization.application.CompanyNotFoundException;
@@ -106,12 +108,15 @@ public class GlobalExceptionHandler {
             StockAdjustmentConflictException.class
             ,StockTransferConflictException.class, UserAccessConflictException.class,
             OrganizationStructureConflictException.class, ProductUnitChangeConflictException.class, TreasuryConflictException.class
-            ,InvalidManualCommercialRuleSelectionException.class
+            ,InvalidManualCommercialRuleSelectionException.class, CustomerRiskBlockedException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {
         return response(HttpStatus.CONFLICT, exception.getMessage(), request, Map.of());
     }
+
+    @ExceptionHandler(InvalidCustomerRiskRequestException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidCustomerRiskRequest(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.BAD_REQUEST,exception.getMessage(),request,Map.of());}
 
     @ExceptionHandler(TreasuryTenantBoundaryException.class)
     public ResponseEntity<ApiErrorResponse> handleTreasuryTenantBoundary(RuntimeException exception, HttpServletRequest request) {

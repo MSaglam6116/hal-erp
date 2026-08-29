@@ -7,7 +7,7 @@ import { auditApi } from './api'
 import type { AuditAction, AuditEntityType, AuditEvent, AuditPageResponse } from './types'
 
 const actions: AuditAction[] = ['CREATE', 'UPDATE', 'COMPLETE', 'CANCEL', 'REVERSE', 'ACTIVATE',
-  'DEACTIVATE', 'ACCESS_UPDATE', 'PASSWORD_RESET', 'PASSWORD_CHANGE']
+  'DEACTIVATE', 'ACCESS_UPDATE', 'PASSWORD_RESET', 'PASSWORD_CHANGE','RISK_UPDATE']
 const entities: AuditEntityType[] = ['GOODS_RECEIPT', 'SALE', 'CUSTOMER_COLLECTION', 'PRODUCER_PAYMENT',
   'STOCK_ADJUSTMENT', 'STOCK_TRANSFER', 'CUSTOMER', 'PRODUCER', 'PRODUCT', 'COMMERCIAL_RULE',
   'USER', 'COMPANY', 'BRANCH', 'TREASURY_ACCOUNT', 'TREASURY_TRANSFER']
@@ -15,7 +15,7 @@ const entities: AuditEntityType[] = ['GOODS_RECEIPT', 'SALE', 'CUSTOMER_COLLECTI
 const actionLabels: Record<AuditAction, string> = {
   CREATE: 'Oluşturma', UPDATE: 'Güncelleme', COMPLETE: 'Tamamlama', CANCEL: 'İptal',
   REVERSE: 'Ters Kayıt', ACTIVATE: 'Aktifleştirme', DEACTIVATE: 'Pasifleştirme',
-  ACCESS_UPDATE: 'Erişim Güncelleme', PASSWORD_RESET: 'Parola Sıfırlama', PASSWORD_CHANGE: 'Parola Değiştirme'
+  ACCESS_UPDATE: 'Erişim Güncelleme', PASSWORD_RESET: 'Parola Sıfırlama', PASSWORD_CHANGE: 'Parola Değiştirme',RISK_UPDATE:'Risk Durumu Güncellendi'
 }
 const entityLabels: Record<AuditEntityType, string> = {
   GOODS_RECEIPT: 'Mal Kabul', SALE: 'Satış', CUSTOMER_COLLECTION: 'Müşteri Tahsilatı',
@@ -43,6 +43,7 @@ function sourcePath(event: AuditEvent, canViewUsers: boolean): string | null {
 
 function metadataSummary(event: AuditEvent): React.JSX.Element {
   const metadata = event.metadata
+  if(event.action==='RISK_UPDATE')return <span>Risk: {statusLabel(metadata.fromRiskStatus)} → {statusLabel(metadata.toRiskStatus)}{metadata.validFrom||metadata.validTo?` · ${metadata.validFrom??'Başlangıçsız'} – ${metadata.validTo??'Süresiz'}`:''}</span>
   if (event.action === 'ACCESS_UPDATE') {
     const oldRoles = Array.isArray(metadata.oldRoles) ? metadata.oldRoles.join(', ') : '—'
     const newRoles = Array.isArray(metadata.newRoles) ? metadata.newRoles.join(', ') : '—'
@@ -66,7 +67,7 @@ function metadataSummary(event: AuditEvent): React.JSX.Element {
 
 function statusLabel(value: unknown): string {
   const labels: Record<string, string> = { ACTIVE: 'Aktif', REVERSED: 'Tersine Alındı', DRAFT: 'Taslak',
-    COMPLETED: 'Tamamlandı', CANCELLED: 'İptal Edildi' }
+    COMPLETED: 'Tamamlandı', CANCELLED: 'İptal Edildi',NORMAL:'Normal',WARNING:'Uyarı',BLOCKED:'Satış Bloklu' }
   return labels[String(value)] ?? String(value)
 }
 

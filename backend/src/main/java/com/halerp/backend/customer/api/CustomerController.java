@@ -40,4 +40,7 @@ public class CustomerController {
     @PutMapping("/customers/{id}")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.customer(#id)")
     public CustomerResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateCustomerRequest request) { return customerService.update(id, request); }
+    @PutMapping("/customers/{id}/risk")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.customer(#id)")
+    public CustomerRiskResponse updateRisk(@PathVariable UUID id,@Valid @RequestBody UpdateCustomerRiskRequest request){return customerService.updateRisk(id,request);}
 }

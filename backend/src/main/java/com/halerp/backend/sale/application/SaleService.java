@@ -8,6 +8,7 @@ import com.halerp.backend.commercial.application.*;
 import com.halerp.backend.commercial.domain.*;
 import com.halerp.backend.commercial.persistence.SaleChargeRepository;
 import com.halerp.backend.customer.application.CustomerNotFoundException;
+import com.halerp.backend.customer.application.CustomerRiskService;
 import com.halerp.backend.customer.domain.Customer;
 import com.halerp.backend.customer.persistence.CustomerRepository;
 import com.halerp.backend.financial.application.FinancialLedgerService;
@@ -63,6 +64,7 @@ public class SaleService {
     private final AuditService auditService;
     private final CurrentUser currentUser;
     private final AccessControlService accessControl;
+    private final CustomerRiskService customerRiskService;
 
     public SaleService(SaleRepository saleRepository, SaleItemRepository itemRepository,
                        SaleItemLotAllocationRepository allocationRepository, BranchRepository branchRepository,
@@ -72,7 +74,7 @@ public class SaleService {
                        CommercialChargeCalculationService commercialCalculationService,
                        ManualCommercialRuleService manualRuleService,
                        FinancialLedgerService financialLedgerService, AuditService auditService,
-                       CurrentUser currentUser, AccessControlService accessControl) {
+                       CurrentUser currentUser, AccessControlService accessControl,CustomerRiskService customerRiskService) {
         this.saleRepository = saleRepository;
         this.itemRepository = itemRepository;
         this.allocationRepository = allocationRepository;
@@ -89,6 +91,7 @@ public class SaleService {
         this.auditService = auditService;
         this.currentUser = currentUser;
         this.accessControl = accessControl;
+        this.customerRiskService=customerRiskService;
     }
 
     @Transactional
@@ -98,10 +101,11 @@ public class SaleService {
         Organization organization = company.getOrganization();
         validateActiveHierarchy(branch, company, organization);
 
-        Customer customer = customerRepository.findById(request.customerId())
+        Customer customer = customerRepository.findByIdForUpdate(request.customerId())
                 .orElseThrow(() -> new CustomerNotFoundException(request.customerId()));
         requireOrganization("Customer", customer.getOrganization().getId(), organization.getId());
         requireActive("Customer", customer.getId(), customer.isActive());
+        customerRiskService.requireSaleAllowed(customer,request.saleDate());
 
         validateDistinctItems(request.items());
         Map<UUID, Product> products = loadProducts(request.items(), organization.getId(), true, false);
@@ -151,10 +155,11 @@ public class SaleService {
         Branch branch = sale.getBranch();
         validateActiveHierarchy(branch, company, organization);
 
-        Customer customer = customerRepository.findById(request.customerId())
+        Customer customer = customerRepository.findByIdForUpdate(request.customerId())
                 .orElseThrow(() -> new CustomerNotFoundException(request.customerId()));
         requireUpdateOrganization("Customer", customer.getOrganization().getId(), organization.getId());
         requireActive("Customer", customer.getId(), customer.isActive());
+        customerRiskService.requireSaleAllowed(customer,request.saleDate());
         validateDistinctItems(request.items());
         Map<UUID, Product> products = loadProducts(request.items(), organization.getId(), true, true);
         List<CalculatedItem> calculatedItems = request.items().stream()
@@ -221,8 +226,10 @@ public class SaleService {
             throw new InvalidSaleStateException("Only a DRAFT sale can be completed; current status is " + sale.getStatus());
         }
         validateActiveHierarchy(sale.getBranch(), sale.getCompany(), sale.getOrganization());
-        requireOrganization("Customer", sale.getCustomer().getOrganization().getId(), sale.getOrganization().getId());
-        requireActive("Customer", sale.getCustomer().getId(), sale.getCustomer().isActive());
+        Customer completionCustomer=customerRepository.findByIdForUpdate(sale.getCustomer().getId()).orElseThrow(()->new CustomerNotFoundException(sale.getCustomer().getId()));
+        requireOrganization("Customer", completionCustomer.getOrganization().getId(), sale.getOrganization().getId());
+        requireActive("Customer", completionCustomer.getId(), completionCustomer.isActive());
+        customerRiskService.requireSaleAllowed(completionCustomer,sale.getSaleDate());
 
         List<SaleItem> items = itemRepository.findAllBySaleIdOrderById(id);
         if (items.isEmpty()) throw new InvalidSaleStateException("A sale without items cannot be completed");

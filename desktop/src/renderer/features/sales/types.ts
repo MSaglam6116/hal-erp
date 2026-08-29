@@ -1,5 +1,7 @@
 export type UnitOfMeasure = 'KG' | 'PIECE' | 'CRATE' | 'BOX' | 'BAG'
 export type SaleStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED'
+export type CustomerRiskStatus='NORMAL'|'WARNING'|'BLOCKED'
+export interface CustomerRiskResponse{configuredStatus:CustomerRiskStatus;effectiveStatus:CustomerRiskStatus;reason:string|null;validFrom:string|null;validTo:string|null;expired:boolean;updatedByUserId:string|null;updatedByUsername:string|null;updatedAt:string|null}
 export type CommercialCalculationType = 'PERCENTAGE' | 'FIXED'
 export type CommercialEffect = 'ADD' | 'DEDUCT'
 export interface ManualCommercialRuleSummary { id:string; code:string; name:string; chargeType:'COMMISSION'|'MARKET_FEE'|'SERVICE_FEE'|'OTHER'; calculationType:CommercialCalculationType; effect:CommercialEffect; baseType:'SALE_SUBTOTAL'|'PURCHASE_SUBTOTAL'; ratePercent:string|number|null; fixedAmount:string|number|null; effectiveFrom:string; effectiveTo:string|null; active:boolean; currentlyValid?:boolean; invalidReason?:string|null }
@@ -22,6 +24,7 @@ export interface CustomerResponse {
   active: boolean
   createdAt: string
   updatedAt: string
+  risk:CustomerRiskResponse
 }
 
 export interface ProductResponse {

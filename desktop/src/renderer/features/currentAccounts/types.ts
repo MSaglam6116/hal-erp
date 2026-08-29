@@ -1,5 +1,7 @@
 export type PartyType = 'CUSTOMER' | 'PRODUCER'
 export type PaymentMethod = 'CASH' | 'BANK_TRANSFER' | 'CREDIT_CARD' | 'OTHER'
+export type CustomerRiskStatus='NORMAL'|'WARNING'|'BLOCKED'
+export interface CustomerRiskResponse{configuredStatus:CustomerRiskStatus;effectiveStatus:CustomerRiskStatus;reason:string|null;validFrom:string|null;validTo:string|null;expired:boolean;updatedByUserId:string|null;updatedByUsername:string|null;updatedAt:string|null}
 export type { TreasuryAccount as TreasuryAccountResponse, TreasuryAccountType } from '../treasury/types'
 export type FinancialMovementType = 'CUSTOMER_SALE' | 'CUSTOMER_COLLECTION' | 'CUSTOMER_SALE_REVERSAL' |
   'CUSTOMER_COLLECTION_REVERSAL' | 'PRODUCER_PURCHASE' | 'PRODUCER_PAYMENT' |
@@ -25,7 +27,7 @@ export interface CustomerResponse {
   id: string; organizationId: string; customerType: 'INDIVIDUAL' | 'COMPANY'; name: string
   nationalId: string | null; taxNumber: string | null; taxOffice: string | null
   phone: string | null; email: string | null; city: string | null; district: string | null
-  address: string | null; active: boolean; createdAt: string; updatedAt: string
+  address: string | null; active: boolean; createdAt: string; updatedAt: string;risk:CustomerRiskResponse
 }
 export interface ProducerResponse {
   id: string; organizationId: string; producerType: 'INDIVIDUAL' | 'COMPANY'; name: string

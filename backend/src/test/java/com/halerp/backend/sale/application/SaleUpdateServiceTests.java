@@ -5,6 +5,7 @@ import com.halerp.backend.audit.domain.*;
 import com.halerp.backend.commercial.application.*;
 import com.halerp.backend.commercial.persistence.SaleChargeRepository;
 import com.halerp.backend.customer.domain.Customer;
+import com.halerp.backend.customer.application.CustomerRiskService;
 import com.halerp.backend.customer.persistence.CustomerRepository;
 import com.halerp.backend.financial.application.FinancialLedgerService;
 import com.halerp.backend.inventory.persistence.*;
@@ -47,10 +48,11 @@ class SaleUpdateServiceTests {
     private final AuditService auditService = mock(AuditService.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final AccessControlService accessControl = mock(AccessControlService.class);
+    private final CustomerRiskService customerRiskService=mock(CustomerRiskService.class);
     private final SaleService service = new SaleService(saleRepository, itemRepository, allocationRepository,
             branchRepository, customerRepository, productRepository, lotRepository, movementRepository,
             chargeRepository, ruleResolver, calculationService, manualRuleService, financialLedgerService, auditService,
-            currentUser, accessControl);
+            currentUser, accessControl,customerRiskService);
 
     @Test
     void replacesDraftHeaderCustomerAndItemsAndRecalculatesTotalsWithoutOperationalEffects() {
@@ -147,6 +149,8 @@ class SaleUpdateServiceTests {
         verifyNoInteractions(itemRepository, auditService);
     }
 
+    @Test void blockedRiskRejectsDraftUpdateBeforeAnyMutationOrAudit(){Fixture fixture=allowDraft();doThrow(new com.halerp.backend.customer.application.CustomerRiskBlockedException()).when(customerRiskService).requireSaleAllowed(eq(fixture.customer()),any());assertThatThrownBy(()->service.update(fixture.saleId(),request(fixture.customerId(),"SAT-2",LocalDate.now(),null,List.of(item(fixture.productId(),"1","2"))))).isInstanceOf(com.halerp.backend.customer.application.CustomerRiskBlockedException.class);verifyNoInteractions(itemRepository,auditService);verify(fixture.sale(),never()).updateDraft(any(),any(),any(),any(),any());}
+
     @Test
     void completedAndCancelledSalesAreRecheckedAfterLock() {
         for (SaleStatus status : List.of(SaleStatus.COMPLETED, SaleStatus.CANCELLED)) {
@@ -216,7 +220,7 @@ class SaleUpdateServiceTests {
         when(company.getId()).thenReturn(UUID.randomUUID()); when(company.isActive()).thenReturn(true);
         when(branch.getId()).thenReturn(branchId); when(branch.isActive()).thenReturn(true);
         when(currentUser.organizationId()).thenReturn(organizationId); when(accessControl.branch(branchId)).thenReturn(true);
-        when(customerRepository.findById(customerId)).thenReturn(Optional.of(customer));
+        when(customerRepository.findByIdForUpdate(customerId)).thenReturn(Optional.of(customer));
         when(customer.getId()).thenReturn(customerId); when(customer.isActive()).thenReturn(true);
         when(customer.getOrganization()).thenReturn(organization);
         when(productRepository.findAllById(any())).thenReturn(List.of(product));

@@ -51,6 +51,7 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
   useEffect(() => { if (!loadingLookups) customerRef.current?.focus() }, [loadingLookups])
   useEffect(()=>{let active=true;setRulesError(null);void Promise.all([salesApi.selectableManualRules(organizationId,values.saleDate),salesApi.automaticRules(organizationId,values.saleDate)]).then(([manual,automatic])=>{if(active){setManualRules(manual);setAutomaticRules(automatic.matchingRules)}}).catch(()=>{if(active)setRulesError('Ticari kurallar yüklenemedi.')});return()=>{active=false}},[organizationId,values.saleDate])
   const visibleManualRules=useMemo(()=>{const byId=new Map(manualRules.map(rule=>[rule.id,rule]));for(const rule of persistedManualRules)if(!byId.has(rule.id))byId.set(rule.id,rule);return [...byId.values()]},[manualRules,persistedManualRules])
+  const selectedCustomer=customers.find(customer=>customer.id===values.customerId)
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
@@ -84,7 +85,7 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
         {mode === 'edit' && <span className="status-badge status-draft">Taslak</span>}</div><p>{branchLabel}</p></div>
       <div className="toolbar-actions"><Link className="secondary-link" to={mode === 'edit' ? '..' : '/app/sales'}
         relative={mode === 'edit' ? 'path' : undefined}>Vazgeç</Link>
-        <button className="primary-button compact" disabled={submitting || loadingLookups}>
+        <button className="primary-button compact" disabled={submitting || loadingLookups || selectedCustomer?.risk.effectiveStatus==='BLOCKED'}>
           {submitting ? 'Kaydediliyor…' : mode === 'edit' ? 'Değişiklikleri Kaydet' : 'Taslak Olarak Kaydet'}
         </button></div></header>
     {requestError && <div className="page-error" role="alert"><span>{requestError}</span>
@@ -96,7 +97,7 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
       <label className="field">Müşteri<select ref={customerRef} value={values.customerId} disabled={loadingLookups || submitting}
         onChange={event => setValues(current => ({ ...current, customerId: event.target.value }))}>
         <option value="">Müşteri seçin</option>{customers.map(customer => <option value={customer.id} key={customer.id}
-          disabled={!customer.active && customer.id !== values.customerId}>{customer.name}{customer.city ? ` · ${customer.city}` : ''}{!customer.active ? ' · Pasif' : ''}</option>)}</select>
+          disabled={!customer.active && customer.id !== values.customerId}>{customer.name}{customer.risk.effectiveStatus==='WARNING'?' · ⚠ Risk Uyarısı':customer.risk.effectiveStatus==='BLOCKED'?' · ⛔ Satış Bloklu':''}{customer.city ? ` · ${customer.city}` : ''}{!customer.active ? ' · Pasif' : ''}</option>)}</select>
         {errors.customerId && <span className="field-error">{errors.customerId}</span>}</label>
       <label className="field">Satış numarası<input value={values.saleNumber} maxLength={100} disabled={submitting}
         onChange={event => setValues(current => ({ ...current, saleNumber: event.target.value }))} />
@@ -107,6 +108,7 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
       <label className="field notes-field">Notlar<textarea rows={2} value={values.notes} maxLength={1000} disabled={submitting}
         onChange={event => setValues(current => ({ ...current, notes: event.target.value }))} /></label>
     </section>
+    {selectedCustomer?.risk.effectiveStatus!=='NORMAL'&&<section className={`customer-risk-banner ${selectedCustomer?.risk.effectiveStatus==='BLOCKED'?'blocked':'warning'}`} role="alert"><strong>{selectedCustomer?.risk.effectiveStatus==='BLOCKED'?'⛔ Bu müşteriye satış işlemi yapılamaz.':'⚠ Bu müşteri risk uyarısında.'}</strong>{selectedCustomer?.risk.reason&&<p>{selectedCustomer.risk.reason}</p>}<small>{selectedCustomer?.risk.validTo?`${selectedCustomer.risk.validTo} tarihine kadar`:'Süresiz'}</small></section>}
     <SaleItemsEditor items={values.items} products={products} inventory={inventory} errors={errors}
       disabled={submitting || loadingLookups} refreshingStock={refreshingStock}
       onChange={items => setValues(current => ({ ...current, items }))} onRefreshStock={onRefreshStock} />

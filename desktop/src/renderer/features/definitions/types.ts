@@ -1,13 +1,16 @@
 export type PartyType = 'INDIVIDUAL' | 'COMPANY'
 export type UnitOfMeasure = 'KG' | 'PIECE' | 'CRATE' | 'BOX' | 'BAG'
+export type CustomerRiskStatus='NORMAL'|'WARNING'|'BLOCKED'
+export interface CustomerRiskResponse{configuredStatus:CustomerRiskStatus;effectiveStatus:CustomerRiskStatus;reason:string|null;validFrom:string|null;validTo:string|null;expired:boolean;updatedByUserId:string|null;updatedByUsername:string|null;updatedAt:string|null}
+export interface UpdateCustomerRiskRequest{status:CustomerRiskStatus;reason:string|null;validFrom:string|null;validTo:string|null}
 
 export interface CustomerResponse {
   id: string; organizationId: string; customerType: PartyType; name: string
   nationalId: string | null; taxNumber: string | null; taxOffice: string | null
   phone: string | null; email: string | null; city: string | null; district: string | null
-  address: string | null; active: boolean; createdAt: string; updatedAt: string
+  address: string | null; active: boolean; createdAt: string; updatedAt: string;risk:CustomerRiskResponse
 }
-export interface CreateCustomerRequest extends Omit<CustomerResponse, 'id' | 'organizationId' | 'active' | 'createdAt' | 'updatedAt'> {}
+export interface CreateCustomerRequest extends Omit<CustomerResponse, 'id' | 'organizationId' | 'active' | 'createdAt' | 'updatedAt'|'risk'> {}
 export type UpdateCustomerRequest = Pick<CustomerResponse, 'name' | 'taxOffice' | 'phone' | 'email' | 'city' | 'district' | 'address'>
 
 export interface ProducerResponse {
