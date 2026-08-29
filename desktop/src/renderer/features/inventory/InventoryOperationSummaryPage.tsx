@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { formatQuantity, unitLabel } from '../../shared/format'
 import { inventoryApi } from './api'
 import type { InventoryOperationSummaryResponse, PagedResponse } from './types'
+import { useShortcutActions } from '../../shortcuts/KeyboardShortcutsContext'
 
 interface Filters { branchId: string; from: string; to: string; search: string }
 
@@ -18,6 +19,7 @@ export function InventoryOperationSummaryPage(): React.JSX.Element {
   const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
   const allowed = currentUser?.roles.some(role => ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING'].includes(role)) ?? false
 
   useEffect(() => {
@@ -36,6 +38,7 @@ export function InventoryOperationSummaryPage(): React.JSX.Element {
     } catch (caught) { setError(summaryError(caught)) } finally { setLoading(false) }
   }, [applied, page, allowed])
   useEffect(() => { void load() }, [load])
+  useShortcutActions({ focusSearch: () => searchRef.current?.focus(), refresh: () => { if (!loading) void load() } })
 
   if (!allowed) return <div className="feature-page"><div className="empty-state table-card"><strong>Bu stok özetini görüntüleme yetkiniz bulunmuyor.</strong></div></div>
   if (!currentUser?.accessibleBranches.length) return <div className="feature-page"><div className="empty-state table-card"><strong>Stok özeti için erişilebilir şube bulunmuyor.</strong></div></div>
@@ -50,7 +53,7 @@ export function InventoryOperationSummaryPage(): React.JSX.Element {
         {currentUser.accessibleBranches.map(item => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label>
       <label className="field">Başlangıç<input type="date" value={draft.from} onChange={event => setDraft(value => ({ ...value, from: event.target.value }))} /></label>
       <label className="field">Bitiş<input type="date" value={draft.to} onChange={event => setDraft(value => ({ ...value, to: event.target.value }))} /></label>
-      <label className="field">Ürün ara<input type="search" value={draft.search} placeholder="Kod veya ürün adı" onChange={event => setDraft(value => ({ ...value, search: event.target.value }))} /></label>
+      <label className="field">Ürün ara<input ref={searchRef} type="search" value={draft.search} placeholder="Kod veya ürün adı" onChange={event => setDraft(value => ({ ...value, search: event.target.value }))} /></label>
       <div className="filter-actions"><button className="primary-button compact">Filtrele</button>
         <button type="button" className="secondary-button" onClick={() => { const next = { ...draft, from: today, to: today, search: '' }; setDraft(next); setApplied(next); setPage(0) }}>Bugün</button></div>
     </form>

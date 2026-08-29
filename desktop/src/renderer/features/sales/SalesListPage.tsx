@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
@@ -6,6 +6,7 @@ import { formatDate, formatDateTime, formatMoney } from '../../shared/format'
 import { salesApi } from './api'
 import { SaleStatusBadge } from './components/SaleStatusBadge'
 import type { CustomerResponse, SaleResponse } from './types'
+import { useShortcutActions } from '../../shortcuts/KeyboardShortcutsContext'
 
 export function SalesListPage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
@@ -18,6 +19,7 @@ export function SalesListPage(): React.JSX.Element {
   const [page, setPage] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
   const [totalElements, setTotalElements] = useState(0)
+  const pageRef = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
     if (!currentUser || !selectedBranch) return
@@ -34,11 +36,12 @@ export function SalesListPage(): React.JSX.Element {
   }, [currentUser, selectedBranch, applied, page])
 
   useEffect(() => { void load() }, [load])
+  useShortcutActions({ focusSearch: () => pageRef.current?.querySelector<HTMLInputElement>('.filter-bar input')?.focus(), refresh: () => { if (!loading) void load() } })
 
   if (!selectedBranch) return <BlockingState />
   const customerNames = new Map(customers.map(customer => [customer.id, customer.name]))
   return (
-    <div className="feature-page">
+    <div ref={pageRef} className="feature-page">
       <header className="page-header">
         <div><p className="eyebrow">Satış</p><h1>Satışlar</h1><p>{selectedBranch.code} · {selectedBranch.name}</p></div>
         <div className="toolbar-actions">

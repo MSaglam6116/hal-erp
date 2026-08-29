@@ -1,51 +1,32 @@
 import { useAuth } from '../auth/AuthContext'
-import type { UserRole } from '../auth/types'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useUnsavedChanges } from '../shared/UnsavedChangesContext'
-
-interface NavigationItem {
-  label: string
-  path?: string
-  roles?: UserRole[]
-}
-
-const navigation: NavigationItem[] = [
-  { label: 'Dashboard', path: '/app' },
-  { label: 'Mal Kabul', path: '/app/receiving', roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING'] },
-  { label: 'Satış', path: '/app/sales', roles: ['ORG_ADMIN', 'MANAGER', 'SALES'] },
-  { label: 'Stok', path: '/app/inventory', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING'] },
-  { label: 'Cari', path: '/app/current-accounts', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'CASHIER'] },
-  { label: 'Kasa ve Hesaplar', path: '/app/treasury', roles: ['ORG_ADMIN', 'MANAGER', 'CASHIER'] },
-  { label: 'Hesap Transferleri', path: '/app/treasury/transfers', roles: ['ORG_ADMIN', 'MANAGER', 'CASHIER'] },
-  { label: 'Raporlar', path: '/app/reports', roles: ['ORG_ADMIN', 'MANAGER'] },
-  { label: 'Tanımlar', path: '/app/definitions', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING', 'CASHIER'] },
-  { label: 'Kullanıcılar', path: '/app/users', roles: ['ORG_ADMIN'] },
-  { label: 'Denetim Kaydı', path: '/app/audit', roles: ['ORG_ADMIN', 'MANAGER'] }
-  ,{ label: 'Destek', path: '/app/support' }
-]
+import { navigationItems, roleAllowed } from '../navigation'
+import { useShortcutHelp } from '../shortcuts/KeyboardShortcutsContext'
 
 export function AppShell(): React.JSX.Element {
   const { currentUser, selectedBranch, selectBranch, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const { guardAction } = useUnsavedChanges()
+  const openShortcutHelp = useShortcutHelp()
   if (!currentUser) return <></>
 
-  const visibleNavigation = navigation.filter(item =>
-    !item.roles || item.roles.some(role => currentUser.roles.includes(role)))
+  const visibleNavigation = navigationItems.filter(item => roleAllowed(currentUser.roles, item.roles))
 
   return (
     <div className="app-layout">
       <aside className="sidebar">
         <div className="sidebar-brand"><span>HAL</span> ERP</div>
         <nav aria-label="Ana menü">
-          {visibleNavigation.map(item => item.path ? (
+          {visibleNavigation.map(item => (
             <NavLink key={item.label} to={item.path} end={item.path === '/app'}
               className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
-              {item.label}
+              <span>{item.label}</span>{item.shortcut && <kbd>{item.shortcut}</kbd>}
             </NavLink>
-          ) : <span key={item.label} className="nav-item nav-item-disabled">{item.label}</span>)}
+          ))}
         </nav>
+        <button type="button" className="shortcut-help-link" onClick={openShortcutHelp}>Klavye Kısayolları <kbd>F1</kbd></button>
         <p className="sidebar-note">Masaüstü temel sürümü</p>
       </aside>
       <section className="workspace">

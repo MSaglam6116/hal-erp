@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ApiClientError } from '../../../api/client'
 import { useUnsavedChanges } from '../../../shared/UnsavedChangesContext'
 import { ReceiptItemsEditor } from './ReceiptItemsEditor'
 import { receivingApi } from '../api'
+import { useShortcutActions } from '../../../shortcuts/KeyboardShortcutsContext'
 import type { GoodsReceiptFormValues, GoodsReceiptResponse, ProducerResponse, ProductResponse,
   UnitOfMeasure, UpdateGoodsReceiptRequest,ManualCommercialRuleSummary,CommercialRulePreviewItem,CommercialCalculationType } from '../types'
 
@@ -25,21 +26,30 @@ interface GoodsReceiptFormProps {
 export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialValues, persistedManualRules, producers, products, loadingLookups,
   onSubmit, onSaved, onReload }: GoodsReceiptFormProps): React.JSX.Element {
   const [values, setValues] = useState(initialValues)
+  const navigate = useNavigate()
+  const formRef = useRef<HTMLFormElement>(null)
+  const producerRef = useRef<HTMLSelectElement>(null)
   const baseline = useRef(serialize(initialValues))
   const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [requestError, setRequestError] = useState<string | null>(null)
   const [conflict, setConflict] = useState(false)
   const [manualRules,setManualRules]=useState<ManualCommercialRuleSummary[]>([]),[automaticRules,setAutomaticRules]=useState<CommercialRulePreviewItem[]>([]),[rulesError,setRulesError]=useState<string|null>(null)
   const dirty = serialize(values) !== baseline.current
   const { setDirty, guardAction } = useUnsavedChanges(dirty)
+  useShortcutActions({
+    save: () => { if (!submittingRef.current && !loadingLookups) formRef.current?.requestSubmit() },
+    cancel: () => guardAction(() => navigate(mode === 'edit' ? '..' : '/app/receiving', { relative: mode === 'edit' ? 'path' : undefined }))
+  })
+  useEffect(() => { if (!loadingLookups) producerRef.current?.focus() }, [loadingLookups])
   const selectedProductIds = useMemo(() => values.items.map(item => item.productId).filter(Boolean), [values.items])
   useEffect(()=>{let active=true;setRulesError(null);void Promise.all([receivingApi.selectableManualRules(organizationId,values.receiptDate),receivingApi.automaticRules(organizationId,values.receiptDate)]).then(([manual,automatic])=>{if(active){setManualRules(manual);setAutomaticRules(automatic.matchingRules)}}).catch(()=>{if(active)setRulesError('Ticari kurallar yüklenemedi.')});return()=>{active=false}},[organizationId,values.receiptDate])
   const visibleManualRules=useMemo(()=>{const byId=new Map(manualRules.map(rule=>[rule.id,rule]));for(const rule of persistedManualRules)if(!byId.has(rule.id))byId.set(rule.id,rule);return [...byId.values()]},[manualRules,persistedManualRules])
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
-    if (submitting) return
+    if (submittingRef.current) return
     const validationErrors = validateForm(values, selectedProductIds)
     setErrors(validationErrors); setRequestError(null); setConflict(false)
     if (Object.keys(validationErrors).length > 0) return
@@ -51,6 +61,7 @@ export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialVal
         tareWeightKg: nullable(item.tareWeightKg), netWeightKg: nullable(item.netWeightKg), notes: nullable(item.notes)
       }))
     }
+    submittingRef.current = true
     setSubmitting(true)
     try {
       const saved = await onSubmit(payload)
@@ -60,17 +71,17 @@ export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialVal
     } catch (caught) {
       if (caught instanceof ApiClientError && caught.details.status === 409) setConflict(true)
       setRequestError(requestErrorMessage(caught, mode))
-    } finally { setSubmitting(false) }
+    } finally { submittingRef.current = false; setSubmitting(false) }
   }
 
-  return <form className="feature-page" onSubmit={event => void submit(event)}>
+  return <form ref={formRef} className="feature-page" onSubmit={event => void submit(event)}>
     <header className="page-header"><div><p className="eyebrow">Mal Kabul</p>
       <div className="title-with-status"><h1>{mode === 'edit' ? 'Mal Kabul Taslağını Düzenle' : 'Yeni Mal Kabul'}</h1>{mode === 'edit' && <span className="status-badge status-draft">Taslak</span>}</div>
       <p>{branchLabel}</p></div><div className="toolbar-actions"><Link className="secondary-link" to={mode === 'edit' ? '..' : '/app/receiving'} relative={mode === 'edit' ? 'path' : undefined}>Vazgeç</Link>
       <button className="primary-button compact" disabled={submitting || loadingLookups}>{submitting ? 'Kaydediliyor…' : mode === 'edit' ? 'Değişiklikleri Kaydet' : 'Taslağı Kaydet'}</button></div></header>
     {requestError && <div className="page-error" role="alert"><span>{requestError}</span>{conflict && onReload && <button type="button" className="secondary-button" onClick={() => guardAction(onReload)}>Kaydı Yenile</button>}</div>}
     <section className="form-card header-form">
-      <label className="field">Üretici<select value={values.producerId} disabled={loadingLookups || submitting}
+      <label className="field">Üretici<select ref={producerRef} value={values.producerId} disabled={loadingLookups || submitting}
         onChange={event => setValues(current => ({ ...current, producerId: event.target.value }))}><option value="">Üretici seçin</option>
         {producers.map(producer => <option key={producer.id} value={producer.id} disabled={!producer.active && producer.id !== values.producerId}>{producer.name}{producer.city ? ` · ${producer.city}` : ''}{!producer.active ? ' · Pasif' : ''}</option>)}</select>{errors.producerId && <span className="field-error">{errors.producerId}</span>}</label>
       <label className="field">Fiş numarası<input value={values.receiptNumber} maxLength={100} disabled={submitting} onChange={event => setValues(current => ({ ...current, receiptNumber: event.target.value }))} />{errors.receiptNumber && <span className="field-error">{errors.receiptNumber}</span>}</label>

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ApiClientError } from '../../../api/client'
 import { useUnsavedChanges } from '../../../shared/UnsavedChangesContext'
 import { SaleItemsEditor } from './SaleItemsEditor'
 import { salesApi } from '../api'
+import { useShortcutActions } from '../../../shortcuts/KeyboardShortcutsContext'
 import type { BranchInventoryResponse, CustomerResponse, ProductResponse, SaleFormValues,
   SaleResponse, UnitOfMeasure, UpdateSaleRequest, ManualCommercialRuleSummary, CommercialRulePreviewItem, CommercialCalculationType } from '../types'
 
@@ -28,8 +29,12 @@ interface SaleFormProps {
 export function SaleForm({ mode, organizationId, branchLabel, initialValues, persistedManualRules, customers, products, inventory, loadingLookups,
   refreshingStock, onRefreshStock, onSubmit, onSaved, onReload }: SaleFormProps): React.JSX.Element {
   const [values, setValues] = useState(initialValues)
+  const navigate = useNavigate()
+  const formRef = useRef<HTMLFormElement>(null)
+  const customerRef = useRef<HTMLSelectElement>(null)
   const baseline = useRef(serialize(initialValues))
   const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [requestError, setRequestError] = useState<string | null>(null)
   const [conflict, setConflict] = useState(false)
@@ -38,12 +43,18 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
   const [rulesError,setRulesError]=useState<string|null>(null)
   const dirty = serialize(values) !== baseline.current
   const { setDirty, guardAction } = useUnsavedChanges(dirty)
+  useShortcutActions({
+    save: () => { if (!submittingRef.current && !loadingLookups) formRef.current?.requestSubmit() },
+    cancel: () => guardAction(() => navigate(mode === 'edit' ? '..' : '/app/sales', { relative: mode === 'edit' ? 'path' : undefined })),
+    refresh: () => { if (!submitting) onRefreshStock() }
+  })
+  useEffect(() => { if (!loadingLookups) customerRef.current?.focus() }, [loadingLookups])
   useEffect(()=>{let active=true;setRulesError(null);void Promise.all([salesApi.selectableManualRules(organizationId,values.saleDate),salesApi.automaticRules(organizationId,values.saleDate)]).then(([manual,automatic])=>{if(active){setManualRules(manual);setAutomaticRules(automatic.matchingRules)}}).catch(()=>{if(active)setRulesError('Ticari kurallar yüklenemedi.')});return()=>{active=false}},[organizationId,values.saleDate])
   const visibleManualRules=useMemo(()=>{const byId=new Map(manualRules.map(rule=>[rule.id,rule]));for(const rule of persistedManualRules)if(!byId.has(rule.id))byId.set(rule.id,rule);return [...byId.values()]},[manualRules,persistedManualRules])
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
-    if (submitting) return
+    if (submittingRef.current) return
     const validationErrors = validate(values)
     setErrors(validationErrors); setRequestError(null); setConflict(false)
     if (Object.keys(validationErrors).length > 0) return
@@ -54,6 +65,7 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
         unitPrice: item.unitPrice, notes: nullable(item.notes)
       }))
     }
+    submittingRef.current = true
     setSubmitting(true)
     try {
       const saved = await onSubmit(payload)
@@ -63,10 +75,10 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
     } catch (caught) {
       if (caught instanceof ApiClientError && caught.details.status === 409) setConflict(true)
       setRequestError(requestErrorMessage(caught, mode))
-    } finally { setSubmitting(false) }
+    } finally { submittingRef.current = false; setSubmitting(false) }
   }
 
-  return <form className="feature-page" onSubmit={event => void submit(event)}>
+  return <form ref={formRef} className="feature-page" onSubmit={event => void submit(event)}>
     <header className="page-header"><div><p className="eyebrow">Satış</p>
       <div className="title-with-status"><h1>{mode === 'edit' ? 'Satış Taslağını Düzenle' : 'Yeni Satış'}</h1>
         {mode === 'edit' && <span className="status-badge status-draft">Taslak</span>}</div><p>{branchLabel}</p></div>
@@ -81,7 +93,7 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
         <Link className="secondary-link" to=".." relative="path">Detaya Dön</Link>
       </div>}</div>}
     <section className="form-card header-form">
-      <label className="field">Müşteri<select value={values.customerId} disabled={loadingLookups || submitting}
+      <label className="field">Müşteri<select ref={customerRef} value={values.customerId} disabled={loadingLookups || submitting}
         onChange={event => setValues(current => ({ ...current, customerId: event.target.value }))}>
         <option value="">Müşteri seçin</option>{customers.map(customer => <option value={customer.id} key={customer.id}
           disabled={!customer.active && customer.id !== values.customerId}>{customer.name}{customer.city ? ` · ${customer.city}` : ''}{!customer.active ? ' · Pasif' : ''}</option>)}</select>

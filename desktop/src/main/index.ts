@@ -40,8 +40,8 @@ function createWindow(): void {
   })
   window.on('closed', () => ipcMain.removeAllListeners('unsaved-changes:set'))
   window.webContents.on('before-input-event', (event, input) => {
-    const reload = input.type === 'keyDown' && (input.key === 'F5'
-      || ((input.control || input.meta) && input.key.toLowerCase() === 'r'))
+    const reload = input.type === 'keyDown'
+      && (input.control || input.meta) && input.key.toLowerCase() === 'r'
     if (!hasUnsavedChanges || !reload) return
     event.preventDefault()
     if (confirmDiscard()) { hasUnsavedChanges = false; window.webContents.reload() }
