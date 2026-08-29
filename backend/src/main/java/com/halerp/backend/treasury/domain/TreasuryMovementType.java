@@ -1,0 +1,2 @@
+package com.halerp.backend.treasury.domain;
+public enum TreasuryMovementType { CUSTOMER_COLLECTION, CUSTOMER_COLLECTION_REVERSAL, PRODUCER_PAYMENT, PRODUCER_PAYMENT_REVERSAL, OPENING_BALANCE }

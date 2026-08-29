@@ -34,6 +34,7 @@ import com.halerp.backend.receiving.application.ReceiptCompletionConflictExcepti
 import com.halerp.backend.receiving.application.TenantBoundaryViolationException;
 import com.halerp.backend.sale.application.*;
 import com.halerp.backend.user.application.*;
+import com.halerp.backend.treasury.application.*;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -50,7 +51,7 @@ import java.util.Map;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler({
-            OrganizationNotFoundException.class,
+            OrganizationNotFoundException.class, TreasuryNotFoundException.class,
             CompanyNotFoundException.class,
             BranchNotFoundException.class,
             CustomerNotFoundException.class,
@@ -104,12 +105,17 @@ public class GlobalExceptionHandler {
             DuplicateUsernameException.class,
             StockAdjustmentConflictException.class
             ,StockTransferConflictException.class, UserAccessConflictException.class,
-            OrganizationStructureConflictException.class, ProductUnitChangeConflictException.class
+            OrganizationStructureConflictException.class, ProductUnitChangeConflictException.class, TreasuryConflictException.class
             ,InvalidManualCommercialRuleSelectionException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {
         return response(HttpStatus.CONFLICT, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(TreasuryTenantBoundaryException.class)
+    public ResponseEntity<ApiErrorResponse> handleTreasuryTenantBoundary(RuntimeException exception, HttpServletRequest request) {
+        return response(HttpStatus.FORBIDDEN, exception.getMessage(), request, Map.of());
     }
 
     @ExceptionHandler(InvalidCommercialChargeConfigurationException.class)
