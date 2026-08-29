@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AccessibleBranch } from '../../../auth/types'
 import { decimalExceeds, paymentMethodLabels } from '../format'
-import type { PaymentMethod } from '../types'
+import type { PaymentMethod, TreasuryAccountResponse, TreasuryAccountType } from '../types'
 
-interface TransactionValues { amount: string; date: string; paymentMethod: PaymentMethod; referenceNumber: string; notes: string }
+interface TransactionValues { amount: string; date: string; paymentMethod: PaymentMethod; treasuryAccountId: string; referenceNumber: string; notes: string }
 interface Props {
   kind: 'collection' | 'payment'; branch: AccessibleBranch; balance: string | number; busy: boolean
-  error: string | null; onClose: () => void; onSubmit: (values: TransactionValues) => void
+  error: string | null; treasuryAccounts: TreasuryAccountResponse[]; accountsLoading: boolean; onClose: () => void; onSubmit: (values: TransactionValues) => void
 }
 const paymentMethods = Object.keys(paymentMethodLabels) as PaymentMethod[]
 
-export function TransactionDialog({ kind, branch, balance, busy, error, onClose, onSubmit }: Props): React.JSX.Element {
+export function TransactionDialog({ kind, branch, balance, busy, error, treasuryAccounts, accountsLoading, onClose, onSubmit }: Props): React.JSX.Element {
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(localToday())
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH')
+  const [treasuryAccountId, setTreasuryAccountId] = useState('')
   const [referenceNumber, setReferenceNumber] = useState('')
   const [notes, setNotes] = useState('')
   const [validation, setValidation] = useState<string | null>(null)
@@ -30,8 +31,10 @@ export function TransactionDialog({ kind, branch, balance, busy, error, onClose,
     event.preventDefault(); setValidation(null)
     if (!/^\d+(\.\d{1,2})?$/.test(amount) || !/[1-9]/.test(amount)) { setValidation('Tutar sıfırdan büyük ve en fazla 2 ondalık olmalıdır.'); return }
     if (!date) { setValidation('İşlem tarihi zorunludur.'); return }
-    onSubmit({ amount, date, paymentMethod, referenceNumber, notes })
+    if (!treasuryAccountId) { setValidation('Kasa / Hesap seçimi zorunludur.'); return }
+    onSubmit({ amount, date, paymentMethod, treasuryAccountId, referenceNumber, notes })
   }
+  const compatibleAccounts = treasuryAccounts.filter(account => account.accountType === compatibleType(paymentMethod))
   const overpayment = amount && /^[0-9]+(\.[0-9]{1,2})?$/.test(amount) && !String(balance).startsWith('-') && decimalExceeds(amount, balance)
   return <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose() }}>
     <form className="transaction-dialog" role="dialog" aria-modal="true" aria-labelledby="transaction-title" onSubmit={submit}>
@@ -40,14 +43,17 @@ export function TransactionDialog({ kind, branch, balance, busy, error, onClose,
       <div className="transaction-form">
         <label className="field">Tutar<input ref={amountRef} inputMode="decimal" value={amount} disabled={busy} onChange={event => setAmount(normalizeMoney(event.target.value))} placeholder="0,00" /></label>
         <label className="field">Tarih<input type="date" value={date} disabled={busy} onChange={event => setDate(event.target.value)} /></label>
-        <label className="field">Ödeme yöntemi<select value={paymentMethod} disabled={busy} onChange={event => setPaymentMethod(event.target.value as PaymentMethod)}>{paymentMethods.map(method => <option key={method} value={method}>{paymentMethodLabels[method]}</option>)}</select></label>
+        <label className="field">Ödeme yöntemi<select value={paymentMethod} disabled={busy} onChange={event => { setPaymentMethod(event.target.value as PaymentMethod); setTreasuryAccountId('') }}>{paymentMethods.map(method => <option key={method} value={method}>{paymentMethodLabels[method]}</option>)}</select></label>
+        <label className="field">Kasa / Hesap<select value={treasuryAccountId} disabled={busy || accountsLoading} onChange={event => setTreasuryAccountId(event.target.value)}><option value="">{accountsLoading ? 'Hesaplar yükleniyor…' : 'Seçiniz'}</option>{compatibleAccounts.map(account => <option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}</select></label>
         <label className="field">Referans numarası<input value={referenceNumber} maxLength={100} disabled={busy} onChange={event => setReferenceNumber(event.target.value)} /></label>
         <label className="field notes-field">Notlar<textarea rows={2} value={notes} maxLength={500} disabled={busy} onChange={event => setNotes(event.target.value)} /></label>
       </div>
+      {!accountsLoading && compatibleAccounts.length === 0 && <div className="readonly-note">Bu ödeme yöntemi için erişilebilir aktif Treasury hesabı yok. ORG_ADMIN veya MANAGER bir hesap oluşturmalıdır.</div>}
       {overpayment && <div className="overpayment-warning">{kind === 'collection' ? 'Tahsilat mevcut bakiyeyi aşıyor ve müşteri lehine avans bakiyesi oluşturacak.' : 'Bu ödeme mevcut borcu aşacak ve müstahsil için avans/fazla ödeme bakiyesi oluşturacak.'}</div>}
-      <div className="dialog-actions"><button className="secondary-button" type="button" disabled={busy} onClick={onClose}>Vazgeç</button><button className="primary-button compact" type="submit" disabled={busy}>{busy ? 'Kaydediliyor…' : title}</button></div>
+      <div className="dialog-actions"><button className="secondary-button" type="button" disabled={busy} onClick={onClose}>Vazgeç</button><button className="primary-button compact" type="submit" disabled={busy || accountsLoading || compatibleAccounts.length === 0}>{busy ? 'Kaydediliyor…' : title}</button></div>
     </form>
   </div>
 }
 function normalizeMoney(value: string): string { return value.replace(',', '.').replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1') }
 function localToday(): string { const now = new Date(); const offset = now.getTimezoneOffset() * 60_000; return new Date(now.getTime() - offset).toISOString().slice(0, 10) }
+function compatibleType(method: PaymentMethod): TreasuryAccountType { return method === 'CASH' ? 'CASH' : method === 'BANK_TRANSFER' ? 'BANK' : method === 'CREDIT_CARD' ? 'POS' : 'OTHER' }

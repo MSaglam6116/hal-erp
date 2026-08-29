@@ -21,7 +21,7 @@ public class AuditService {
             "receiptNumber", "saleNumber", "referenceNumber", "username", "code", "amount",
             "type", "quantity", "unit", "transferNumber", "sourceBranchCode", "destinationBranchCode",
             "oldRoles", "newRoles", "addedBranchIds", "removedBranchIds", "changedFields", "sourceCode",
-            "manualRuleCount");
+            "manualRuleCount", "treasuryAccountCode");
     private final AuditEventRepository repository;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;

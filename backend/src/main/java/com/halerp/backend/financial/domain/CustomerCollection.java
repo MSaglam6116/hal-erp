@@ -2,6 +2,7 @@ package com.halerp.backend.financial.domain;
 
 import com.halerp.backend.customer.domain.Customer;
 import com.halerp.backend.organization.domain.*;
+import com.halerp.backend.treasury.domain.TreasuryAccount;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
@@ -24,6 +25,8 @@ public class CustomerCollection {
     @Column(name = "collection_date", nullable = false) private LocalDate collectionDate;
     @Enumerated(EnumType.STRING) @Column(name = "payment_method", nullable = false, length = 30)
     private PaymentMethod paymentMethod;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "treasury_account_id")
+    private TreasuryAccount treasuryAccount;
     @Column(name = "reference_number", length = 100) private String referenceNumber;
     @Column(length = 500) private String notes;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20)
@@ -35,9 +38,15 @@ public class CustomerCollection {
     public CustomerCollection(Organization organization, Company company, Branch branch, Customer customer,
                               BigDecimal amount, LocalDate date, PaymentMethod method,
                               String referenceNumber, String notes) {
+        this(organization, company, branch, customer, amount, date, method, referenceNumber, notes, null);
+    }
+    public CustomerCollection(Organization organization, Company company, Branch branch, Customer customer,
+                              BigDecimal amount, LocalDate date, PaymentMethod method,
+                              String referenceNumber, String notes, TreasuryAccount treasuryAccount) {
         this.organization = organization; this.company = company; this.branch = branch; this.customer = customer;
         this.amount = amount; this.collectionDate = date; this.paymentMethod = method;
-        this.referenceNumber = referenceNumber; this.notes = notes; this.status = FinancialTransactionStatus.COMPLETED;
+        this.referenceNumber = referenceNumber; this.notes = notes; this.treasuryAccount = treasuryAccount;
+        this.status = FinancialTransactionStatus.COMPLETED;
     }
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
     @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
@@ -46,6 +55,7 @@ public class CustomerCollection {
     public Company getCompany() { return company; } public Branch getBranch() { return branch; }
     public Customer getCustomer() { return customer; } public BigDecimal getAmount() { return amount; }
     public LocalDate getCollectionDate() { return collectionDate; } public PaymentMethod getPaymentMethod() { return paymentMethod; }
+    public TreasuryAccount getTreasuryAccount() { return treasuryAccount; }
     public String getReferenceNumber() { return referenceNumber; } public String getNotes() { return notes; }
     public FinancialTransactionStatus getStatus() { return status; } public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

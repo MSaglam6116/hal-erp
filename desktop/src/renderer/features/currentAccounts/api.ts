@@ -1,5 +1,5 @@
 import { apiRequest } from '../../api/client'
-import type { CreateCollectionRequest, CreateProducerPaymentRequest, CustomerResponse, FinancialMovementResponse, FinancialStatementResponse, FinancialTransactionResponse, PartyBalanceResponse, ProducerResponse, FinancialMovementType } from './types'
+import type { CreateCollectionRequest, CreateProducerPaymentRequest, CustomerResponse, FinancialMovementResponse, FinancialStatementResponse, FinancialTransactionResponse, PartyBalanceResponse, ProducerResponse, FinancialMovementType, TreasuryAccountResponse } from './types'
 
 interface StatementFilters { from: string; to: string; movementType: FinancialMovementType | ''; page: number; size: number }
 function statementQuery(filters: StatementFilters): string {
@@ -11,6 +11,7 @@ function statementQuery(filters: StatementFilters): string {
 }
 
 export const currentAccountsApi = {
+  treasuryAccounts: (branchId: string) => apiRequest<TreasuryAccountResponse[]>(`/api/treasury/accounts?branchId=${encodeURIComponent(branchId)}&active=true`),
   customers: (organizationId: string) => apiRequest<CustomerResponse[]>(`/api/organizations/${organizationId}/customers`),
   customer: (id: string) => apiRequest<CustomerResponse>(`/api/customers/${id}`),
   customerBalances: (organizationId: string) => apiRequest<PartyBalanceResponse[]>(`/api/organizations/${organizationId}/customers/balances`),

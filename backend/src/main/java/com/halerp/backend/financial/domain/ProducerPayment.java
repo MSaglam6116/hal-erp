@@ -2,6 +2,7 @@ package com.halerp.backend.financial.domain;
 
 import com.halerp.backend.organization.domain.*;
 import com.halerp.backend.producer.domain.Producer;
+import com.halerp.backend.treasury.domain.TreasuryAccount;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
@@ -24,6 +25,8 @@ public class ProducerPayment {
     @Column(name = "payment_date", nullable = false) private LocalDate paymentDate;
     @Enumerated(EnumType.STRING) @Column(name = "payment_method", nullable = false, length = 30)
     private PaymentMethod paymentMethod;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "treasury_account_id")
+    private TreasuryAccount treasuryAccount;
     @Column(name = "reference_number", length = 100) private String referenceNumber;
     @Column(length = 500) private String notes;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20)
@@ -35,9 +38,15 @@ public class ProducerPayment {
     public ProducerPayment(Organization organization, Company company, Branch branch, Producer producer,
                            BigDecimal amount, LocalDate date, PaymentMethod method,
                            String referenceNumber, String notes) {
+        this(organization, company, branch, producer, amount, date, method, referenceNumber, notes, null);
+    }
+    public ProducerPayment(Organization organization, Company company, Branch branch, Producer producer,
+                           BigDecimal amount, LocalDate date, PaymentMethod method,
+                           String referenceNumber, String notes, TreasuryAccount treasuryAccount) {
         this.organization = organization; this.company = company; this.branch = branch; this.producer = producer;
         this.amount = amount; this.paymentDate = date; this.paymentMethod = method;
-        this.referenceNumber = referenceNumber; this.notes = notes; this.status = FinancialTransactionStatus.COMPLETED;
+        this.referenceNumber = referenceNumber; this.notes = notes; this.treasuryAccount = treasuryAccount;
+        this.status = FinancialTransactionStatus.COMPLETED;
     }
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
     @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
@@ -46,6 +55,7 @@ public class ProducerPayment {
     public Company getCompany() { return company; } public Branch getBranch() { return branch; }
     public Producer getProducer() { return producer; } public BigDecimal getAmount() { return amount; }
     public LocalDate getPaymentDate() { return paymentDate; } public PaymentMethod getPaymentMethod() { return paymentMethod; }
+    public TreasuryAccount getTreasuryAccount() { return treasuryAccount; }
     public String getReferenceNumber() { return referenceNumber; } public String getNotes() { return notes; }
     public FinancialTransactionStatus getStatus() { return status; } public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

@@ -8,6 +8,7 @@ import java.util.UUID;
 
 public record CreateCustomerCollectionRequest(
         @NotNull UUID branchId,
+        @NotNull UUID treasuryAccountId,
         @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 17, fraction = 2) BigDecimal amount,
         @NotNull LocalDate collectionDate,
         @NotNull PaymentMethod paymentMethod,
