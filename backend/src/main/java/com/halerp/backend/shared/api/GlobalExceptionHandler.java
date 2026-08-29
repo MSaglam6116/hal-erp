@@ -130,6 +130,11 @@ public class GlobalExceptionHandler {
         return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
     }
 
+    @ExceptionHandler(TreasuryRequestException.class)
+    public ResponseEntity<ApiErrorResponse> handleTreasuryRequest(RuntimeException exception, HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
+    }
+
     @ExceptionHandler(InvalidInventoryMovementFilterException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidInventoryMovementFilter(RuntimeException exception,
                                                                                   HttpServletRequest request) {

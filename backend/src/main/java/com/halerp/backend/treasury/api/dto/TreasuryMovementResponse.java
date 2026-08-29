@@ -1,0 +1,1 @@
+package com.halerp.backend.treasury.api.dto; import com.halerp.backend.treasury.domain.*; import java.math.BigDecimal; import java.time.*; import java.util.UUID; public record TreasuryMovementResponse(UUID id,LocalDate movementDate,TreasuryMovementType movementType,BigDecimal amount,TreasuryReferenceType referenceType,UUID referenceId,String description,Instant createdAt){}

@@ -10,7 +10,7 @@ const actions: AuditAction[] = ['CREATE', 'UPDATE', 'COMPLETE', 'CANCEL', 'REVER
   'DEACTIVATE', 'ACCESS_UPDATE', 'PASSWORD_RESET', 'PASSWORD_CHANGE']
 const entities: AuditEntityType[] = ['GOODS_RECEIPT', 'SALE', 'CUSTOMER_COLLECTION', 'PRODUCER_PAYMENT',
   'STOCK_ADJUSTMENT', 'STOCK_TRANSFER', 'CUSTOMER', 'PRODUCER', 'PRODUCT', 'COMMERCIAL_RULE',
-  'USER', 'COMPANY', 'BRANCH', 'TREASURY_ACCOUNT']
+  'USER', 'COMPANY', 'BRANCH', 'TREASURY_ACCOUNT', 'TREASURY_TRANSFER']
 
 const actionLabels: Record<AuditAction, string> = {
   CREATE: 'Oluşturma', UPDATE: 'Güncelleme', COMPLETE: 'Tamamlama', CANCEL: 'İptal',
@@ -22,7 +22,7 @@ const entityLabels: Record<AuditEntityType, string> = {
   PRODUCER_PAYMENT: 'Müstahsil Ödemesi', STOCK_ADJUSTMENT: 'Stok Düzeltmesi',
   STOCK_TRANSFER: 'Şube Transferi', CUSTOMER: 'Müşteri', PRODUCER: 'Müstahsil', PRODUCT: 'Ürün',
   COMMERCIAL_RULE: 'Ticari Kural', USER: 'Kullanıcı', COMPANY: 'Şirket', BRANCH: 'Şube',
-  TREASURY_ACCOUNT: 'Kasa / Hesap'
+  TREASURY_ACCOUNT: 'Kasa / Hesap', TREASURY_TRANSFER: 'Hesap Transferi'
 }
 
 function sourcePath(event: AuditEvent, canViewUsers: boolean): string | null {
@@ -35,7 +35,8 @@ function sourcePath(event: AuditEvent, canViewUsers: boolean): string | null {
     BRANCH: canViewUsers ? `/app/definitions/branches/${event.entityId}` : '',
     STOCK_ADJUSTMENT: `/app/inventory/adjustments/${event.entityId}`,
     STOCK_TRANSFER: `/app/inventory/transfers/${event.entityId}`,
-    TREASURY_ACCOUNT: `/app/treasury/${event.entityId}`
+    TREASURY_ACCOUNT: `/app/treasury/${event.entityId}`,
+    TREASURY_TRANSFER: `/app/treasury/transfers/${event.entityId}`
   }
   return paths[event.entityType] || null
 }

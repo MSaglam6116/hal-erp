@@ -14,4 +14,5 @@ public class TreasuryMovement {
  @Column(name="created_at",nullable=false,updatable=false) private Instant createdAt;
  protected TreasuryMovement(){} public TreasuryMovement(TreasuryAccount a, Branch b, TreasuryMovementType t, BigDecimal amount, LocalDate date, TreasuryReferenceType rt, UUID rid, String d, AppUser actor){organization=a.getOrganization();treasuryAccount=a;branch=b;movementType=t;this.amount=amount;movementDate=date;referenceType=rt;referenceId=rid;description=d;createdBy=actor;}
  @PrePersist void create(){createdAt=Instant.now();} public UUID getId(){return id;} public TreasuryAccount getTreasuryAccount(){return treasuryAccount;} public BigDecimal getAmount(){return amount;} public TreasuryMovementType getMovementType(){return movementType;} public LocalDate getMovementDate(){return movementDate;} public TreasuryReferenceType getReferenceType(){return referenceType;} public UUID getReferenceId(){return referenceId;} public Instant getCreatedAt(){return createdAt;}
+ public String getDescription(){return description;}
 }

@@ -39,6 +39,7 @@ import { AuditPage } from './features/audit/AuditPage'
 import { ReportsPage } from './features/reports/ReportsPage'
 import { DiagnosticsPage } from './features/support/DiagnosticsPage'
 import { NewTreasuryAccountPage, TreasuryAccountDetailPage, TreasuryListPage } from './features/treasury/TreasuryPages'
+import { NewTreasuryTransferPage, TreasuryTransferDetailPage, TreasuryTransferListPage } from './features/treasury/TreasuryTransferPages'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -73,6 +74,9 @@ export default function App(): React.JSX.Element {
         <Route path="current-accounts/producers/:producerId" element={<ProducerAccountDetailPage />} />
         <Route path="treasury" element={<TreasuryListPage />} />
         <Route path="treasury/new" element={<NewTreasuryAccountPage />} />
+        <Route path="treasury/transfers" element={<TreasuryTransferListPage />} />
+        <Route path="treasury/transfers/new" element={<NewTreasuryTransferPage />} />
+        <Route path="treasury/transfers/:id" element={<TreasuryTransferDetailPage />} />
         <Route path="treasury/:accountId" element={<TreasuryAccountDetailPage />} />
         <Route path="definitions" element={<DefinitionsLandingPage />} />
         <Route path="definitions/customers" element={<PartyListPage kind="customer" />} />
