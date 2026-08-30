@@ -9,6 +9,8 @@ export const navigationItems: NavigationItem[] = [
   { label: 'Stok', path: '/app/inventory', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING'], shortcut: 'F6' },
   { label: 'Cari', path: '/app/current-accounts', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'CASHIER'] },
   { label: 'Kasa ve Hesaplar', path: '/app/treasury', roles: ['ORG_ADMIN', 'MANAGER', 'CASHIER'], shortcut: 'F7' },
+  { label: 'Hatırlatmalar', path: '/app/reminders' },
+  { label: 'Bildirimler', path: '/app/notifications' },
   { label: 'Hesap Transferleri', path: '/app/treasury/transfers', roles: ['ORG_ADMIN', 'MANAGER', 'CASHIER'] },
   { label: 'Raporlar', path: '/app/reports', roles: ['ORG_ADMIN', 'MANAGER'], shortcut: 'F9' },
   { label: 'Tanımlar', path: '/app/definitions', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING', 'CASHIER'] },

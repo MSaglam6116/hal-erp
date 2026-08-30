@@ -22,7 +22,8 @@ public class AuditService {
             "type", "quantity", "unit", "transferNumber", "sourceBranchCode", "destinationBranchCode",
             "oldRoles", "newRoles", "addedBranchIds", "removedBranchIds", "changedFields", "sourceCode",
             "manualRuleCount", "treasuryAccountCode", "sourceAccountCode", "destinationAccountCode",
-            "fromRiskStatus", "toRiskStatus", "validFrom", "validTo", "reasonChanged");
+            "fromRiskStatus", "toRiskStatus", "validFrom", "validTo", "reasonChanged",
+            "entityType", "entityId", "dueAtChanged", "assigneeChanged", "priorityChanged");
     private final AuditEventRepository repository;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;

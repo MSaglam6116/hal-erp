@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
 import { AppShell } from './routes/AppShell'
 import { LoginPage } from './routes/LoginPage'
@@ -42,6 +42,9 @@ import { ReportTablePage } from './features/reports/ReportTablePage'
 import { DiagnosticsPage } from './features/support/DiagnosticsPage'
 import { NewTreasuryAccountPage, TreasuryAccountDetailPage, TreasuryListPage } from './features/treasury/TreasuryPages'
 import { NewTreasuryTransferPage, TreasuryTransferDetailPage, TreasuryTransferListPage } from './features/treasury/TreasuryTransferPages'
+import { ReminderDetailPage, ReminderFormPage, ReminderListPage } from './features/operational/ReminderPages'
+import { NotificationsPage } from './features/operational/NotificationsPage'
+import { NotesSection } from './features/operational/NotesSection'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -81,14 +84,19 @@ export default function App(): React.JSX.Element {
         <Route path="treasury/transfers/new" element={<NewTreasuryTransferPage />} />
         <Route path="treasury/transfers/:id" element={<TreasuryTransferDetailPage />} />
         <Route path="treasury/:accountId" element={<TreasuryAccountDetailPage />} />
+        <Route path="reminders" element={<ReminderListPage />} />
+        <Route path="reminders/new" element={<ReminderFormPage />} />
+        <Route path="reminders/:reminderId" element={<ReminderDetailPage />} />
+        <Route path="reminders/:reminderId/edit" element={<ReminderFormPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
         <Route path="definitions" element={<DefinitionsLandingPage />} />
         <Route path="definitions/customers" element={<PartyListPage kind="customer" />} />
         <Route path="definitions/customers/new" element={<NewPartyPage kind="customer" />} />
-        <Route path="definitions/customers/:customerId" element={<PartyDetailPage kind="customer" />} />
+        <Route path="definitions/customers/:customerId" element={<PartyDetailWithNotes kind="customer" />} />
         <Route path="definitions/customers/:customerId/edit" element={<EditPartyPage kind="customer" />} />
         <Route path="definitions/producers" element={<PartyListPage kind="producer" />} />
         <Route path="definitions/producers/new" element={<NewPartyPage kind="producer" />} />
-        <Route path="definitions/producers/:producerId" element={<PartyDetailPage kind="producer" />} />
+        <Route path="definitions/producers/:producerId" element={<PartyDetailWithNotes kind="producer" />} />
         <Route path="definitions/producers/:producerId/edit" element={<EditPartyPage kind="producer" />} />
         <Route path="definitions/products" element={<ProductListPage />} />
         <Route path="definitions/products/new" element={<NewProductPage />} />
@@ -124,3 +132,5 @@ export default function App(): React.JSX.Element {
     </Routes>
   )
 }
+
+function PartyDetailWithNotes({kind}:{kind:'customer'|'producer'}):React.JSX.Element {const params=useParams();const id=kind==='customer'?params.customerId:params.producerId,type=kind==='customer'?'CUSTOMER':'PRODUCER';return <><PartyDetailPage kind={kind}/>{id&&<div className="feature-page"><div className="toolbar-actions"><Link className="primary-link" to={`/app/reminders/new?entityType=${type}&entityId=${id}`}>Hatırlatma Oluştur</Link></div><NotesSection entityType={type} entityId={id}/></div>}</>}

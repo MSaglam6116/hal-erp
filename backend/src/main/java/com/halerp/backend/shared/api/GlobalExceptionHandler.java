@@ -13,6 +13,7 @@ import com.halerp.backend.organization.application.DuplicateBranchCodeException;
 import com.halerp.backend.organization.application.DuplicateOrganizationCodeException;
 import com.halerp.backend.organization.application.OrganizationNotFoundException;
 import com.halerp.backend.organization.application.OrganizationStructureConflictException;
+import com.halerp.backend.operational.application.*;
 import com.halerp.backend.inventory.application.LotNotFoundException;
 import com.halerp.backend.inventory.application.InventoryTenantBoundaryException;
 import com.halerp.backend.inventory.application.InvalidInventoryMovementFilterException;
@@ -69,7 +70,7 @@ public class GlobalExceptionHandler {
             StockTransferNotFoundException.class,
             SaleNotFoundException.class,
             CommercialChargeDefinitionNotFoundException.class,
-            UserNotFoundException.class
+            UserNotFoundException.class, OperationalNotFoundException.class
     })
     public ResponseEntity<ApiErrorResponse> handleNotFound(RuntimeException exception,
                                                             HttpServletRequest request) {
@@ -110,7 +111,8 @@ public class GlobalExceptionHandler {
             StockAdjustmentConflictException.class
             ,StockTransferConflictException.class, UserAccessConflictException.class,
             OrganizationStructureConflictException.class, ProductUnitChangeConflictException.class, TreasuryConflictException.class
-            ,InvalidManualCommercialRuleSelectionException.class, CustomerRiskBlockedException.class,ReportExportLimitException.class
+            ,InvalidManualCommercialRuleSelectionException.class, CustomerRiskBlockedException.class,ReportExportLimitException.class,
+            OperationalConflictException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {
@@ -119,6 +121,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidCustomerRiskRequestException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidCustomerRiskRequest(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.BAD_REQUEST,exception.getMessage(),request,Map.of());}
+
+    @ExceptionHandler(InvalidOperationalRequestException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidOperationalRequest(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.BAD_REQUEST,exception.getMessage(),request,Map.of());}
 
     @ExceptionHandler(TreasuryTenantBoundaryException.class)
     public ResponseEntity<ApiErrorResponse> handleTreasuryTenantBoundary(RuntimeException exception, HttpServletRequest request) {

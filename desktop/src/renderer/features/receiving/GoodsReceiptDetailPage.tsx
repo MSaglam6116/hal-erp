@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../../shared/ConfirmDialog'
 import { ReceiptStatusBadge } from './components/ReceiptStatusBadge'
 import { formatDate, formatDateTime, formatMoney, formatQuantity, formatUnitCost } from './format'
 import type { GoodsReceiptResponse, ProducerResponse, ProductResponse } from './types'
+import { NotesSection } from '../operational/NotesSection'
 
 type PendingAction = 'complete' | 'cancel' | 'reverse' | null
 
@@ -82,7 +83,7 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
     <div className="feature-page">
       <header className="page-header">
         <div><p className="eyebrow">Mal Kabul Detayı</p><div className="title-with-status"><h1>{receipt?.receiptNumber ?? 'Mal Kabul'}</h1>{receipt && <ReceiptStatusBadge status={receipt.status} />}</div><p>{receipt ? formatDate(receipt.receiptDate) : 'Kayıt bilgisi yüklenemedi'}</p></div>
-        <div className="toolbar-actions"><button className="secondary-button" onClick={()=>window.print()}>Dahili Belgeyi Yazdır / PDF</button>
+        <div className="toolbar-actions">{receipt&&<Link className="secondary-link" to={`/app/reminders/new?entityType=GOODS_RECEIPT&entityId=${receipt.id}`}>Hatırlatma Oluştur</Link>}<button className="secondary-button" onClick={()=>window.print()}>Dahili Belgeyi Yazdır / PDF</button>
           <Link className="secondary-link" to="/app/receiving">Listeye dön</Link>
           {receipt?.status === 'DRAFT' && <>
             <Link className="secondary-link" to={`/app/receiving/${receipt.id}/edit`}>Taslağı Düzenle</Link>
@@ -112,6 +113,7 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
             })}</tbody></table></div>
         </section>
         <CommercialSection receipt={receipt} />
+        <NotesSection entityType="GOODS_RECEIPT" entityId={receipt.id}/>
       </>}
       {pendingAction === 'complete' && <ConfirmDialog title="Mal kabul tamamlansın mı?" confirmLabel="Tamamla" busy={acting} onClose={() => setPendingAction(null)} onConfirm={() => void executeAction()}>
         <p>Bu işlem stok lotlarını oluşturur, stoğu artırır; otomatik ve seçili manuel ticari kuralları yeniden doğrulayıp üretici alacağını kaydeder.</p><p>Nihai ticari snapshot tamamlamada değişmez hale gelir.</p>

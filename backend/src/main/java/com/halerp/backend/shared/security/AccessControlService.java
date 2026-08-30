@@ -4,12 +4,14 @@ import com.halerp.backend.commercial.persistence.CommercialChargeDefinitionRepos
 import com.halerp.backend.customer.persistence.CustomerRepository;
 import com.halerp.backend.financial.persistence.*;
 import com.halerp.backend.inventory.persistence.LotRepository;
+import com.halerp.backend.inventory.persistence.StockTransferRepository;
 import com.halerp.backend.organization.domain.Branch;
 import com.halerp.backend.organization.persistence.*;
 import com.halerp.backend.producer.persistence.ProducerRepository;
 import com.halerp.backend.product.persistence.ProductRepository;
 import com.halerp.backend.receiving.persistence.GoodsReceiptRepository;
 import com.halerp.backend.sale.persistence.SaleRepository;
+import com.halerp.backend.treasury.persistence.TreasuryAccountRepository;
 import com.halerp.backend.user.domain.UserRole;
 import com.halerp.backend.user.persistence.UserBranchAccessRepository;
 import org.springframework.stereotype.Component;
@@ -33,6 +35,8 @@ public class AccessControlService {
     private final CustomerCollectionRepository collectionRepository;
     private final ProducerPaymentRepository paymentRepository;
     private final CommercialChargeDefinitionRepository chargeDefinitionRepository;
+    private final StockTransferRepository stockTransferRepository;
+    private final TreasuryAccountRepository treasuryAccountRepository;
 
     public AccessControlService(CurrentUser currentUser, OrganizationRepository organizationRepository,
             CompanyRepository companyRepository, BranchRepository branchRepository,
@@ -40,7 +44,8 @@ public class AccessControlService {
             ProducerRepository producerRepository, ProductRepository productRepository,
             SaleRepository saleRepository, GoodsReceiptRepository receiptRepository, LotRepository lotRepository,
             CustomerCollectionRepository collectionRepository, ProducerPaymentRepository paymentRepository,
-            CommercialChargeDefinitionRepository chargeDefinitionRepository) {
+            CommercialChargeDefinitionRepository chargeDefinitionRepository,
+            StockTransferRepository stockTransferRepository, TreasuryAccountRepository treasuryAccountRepository) {
         this.currentUser = currentUser;
         this.organizationRepository = organizationRepository;
         this.companyRepository = companyRepository;
@@ -55,6 +60,8 @@ public class AccessControlService {
         this.collectionRepository = collectionRepository;
         this.paymentRepository = paymentRepository;
         this.chargeDefinitionRepository = chargeDefinitionRepository;
+        this.stockTransferRepository = stockTransferRepository;
+        this.treasuryAccountRepository = treasuryAccountRepository;
     }
 
     @Transactional(readOnly = true)
@@ -120,6 +127,19 @@ public class AccessControlService {
     public boolean chargeDefinition(UUID id) {
         return chargeDefinitionRepository.findById(id).map(value ->
                 value.getOrganization().getId().equals(currentUser.organizationId())).orElse(false);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean stockTransfer(UUID id) {
+        return stockTransferRepository.findById(id).map(value ->
+                mayAccessBranch(value.getSourceBranch()) || mayAccessBranch(value.getDestinationBranch())).orElse(false);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean treasuryAccount(UUID id) {
+        return treasuryAccountRepository.findById(id).map(value ->
+                value.getOrganization().getId().equals(currentUser.organizationId())
+                        && (value.getBranch() == null || mayAccessBranch(value.getBranch()))).orElse(false);
     }
 
     private boolean mayAccessBranch(Branch branch) {

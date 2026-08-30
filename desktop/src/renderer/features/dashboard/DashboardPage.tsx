@@ -6,6 +6,7 @@ import { dashboardApi } from './api'
 import { MetricCard } from './components/MetricCard'
 import { QuickActions } from './components/QuickActions'
 import type { DashboardResponse } from './types'
+import { ReminderWidget } from '../operational/ReminderWidget'
 
 export function DashboardPage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
@@ -32,7 +33,7 @@ export function DashboardPage(): React.JSX.Element {
         {summary.financials.producerPositiveBalanceTotal!==null&&<MetricCard tone="financial" label="Müstahsile Borç" scope="Organizasyon geneli" value={formatMoney(summary.financials.producerPositiveBalanceTotal)} description={summary.financials.producerPositiveBalanceCount?`${summary.financials.producerPositiveBalanceCount} müstahsilde pozitif borç`:'Müstahsil borcu bulunmuyor.'} to="/app/current-accounts/producers"/>}
       </div></section>}
     </>}
-    <QuickActions roles={currentUser.roles}/></div>
+    <ReminderWidget/><QuickActions roles={currentUser.roles}/></div>
 }
 function greeting():string{const hour=new Date().getHours();return hour<12?'Günaydın':hour<18?'İyi günler':'İyi akşamlar'}
 function dashboardError(error:unknown):string{if(error instanceof ApiClientError){if(error.details.status===403)return 'Bu şubenin dashboard verilerini görüntüleme yetkiniz bulunmuyor.';if(error.details.status===404)return 'Seçili şube bulunamadı.';return error.details.message}return 'Dashboard bilgileri yüklenemedi.'}

@@ -7,6 +7,7 @@ import { formatDate, formatDateTime, formatMoney, formatQuantity, formatUnitPric
 import { salesApi } from './api'
 import { SaleStatusBadge } from './components/SaleStatusBadge'
 import type { CustomerResponse, ProductResponse, SaleResponse } from './types'
+import { NotesSection } from '../operational/NotesSection'
 
 type PendingAction = 'complete' | 'cancel' | null
 
@@ -60,7 +61,7 @@ export function SaleDetailPage(): React.JSX.Element {
     <div className="feature-page">
       <header className="page-header">
         <div><p className="eyebrow">Satış Detayı</p><div className="title-with-status"><h1>{sale.saleNumber}</h1><SaleStatusBadge status={sale.status} /></div></div>
-        <div className="toolbar-actions"><Link className="secondary-link" to="/app/sales">Listeye Dön</Link><button className="secondary-button" onClick={()=>window.print()}>Dahili Belgeyi Yazdır / PDF</button>
+        <div className="toolbar-actions"><Link className="secondary-link" to="/app/sales">Listeye Dön</Link><Link className="secondary-link" to={`/app/reminders/new?entityType=SALE&entityId=${sale.id}`}>Hatırlatma Oluştur</Link><button className="secondary-button" onClick={()=>window.print()}>Dahili Belgeyi Yazdır / PDF</button>
           {sale.status === 'DRAFT' && <Link className="secondary-link" to={`/app/sales/${sale.id}/edit`}>Taslağı Düzenle</Link>}
           {sale.status === 'DRAFT' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Taslağı İptal Et</button>}
           {sale.status === 'COMPLETED' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Satışı İptal Et</button>}
@@ -84,6 +85,7 @@ export function SaleDetailPage(): React.JSX.Element {
       </section>
       {sale.status === 'DRAFT' ? <div className="info-panel"><h2>Taslak satış</h2><p>FIFO tahsisi ve ticari kurallar satış tamamlandığında sunucu tarafından uygulanır. Taslak kalemler stok ayırmaz.</p></div>
         : <CommercialSummary sale={sale} />}
+      <NotesSection entityType="SALE" entityId={sale.id}/>
       {sale.status === 'COMPLETED' && <div className="receivable-note">Bu satış müşteri carisine <strong>{formatMoney(sale.totalAmount)}</strong> borç olarak işlendi.</div>}
       {sale.status === 'CANCELLED' && <div className="readonly-note">Bu satış iptal edilmiştir. Kayıt ve ticari snapshot’lar korunur; tamamlanmış satışlarda stok ve müşteri cari hareketleri ters kayıtlarla düzeltilir.</div>}
       {pendingAction === 'complete' && <ConfirmDialog title="Satış tamamlansın mı?" confirmLabel="Satışı Tamamla" busyLabel="Tamamlanıyor…" busy={busy} onClose={() => setPendingAction(null)} onConfirm={() => void runAction()}>

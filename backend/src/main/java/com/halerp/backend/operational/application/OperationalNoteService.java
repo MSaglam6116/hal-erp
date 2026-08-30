@@ -1,0 +1,21 @@
+package com.halerp.backend.operational.application;
+import com.halerp.backend.audit.application.AuditService; import com.halerp.backend.audit.domain.*;
+import com.halerp.backend.operational.api.dto.*; import com.halerp.backend.operational.domain.*; import com.halerp.backend.operational.persistence.*;
+import com.halerp.backend.organization.domain.Branch; import com.halerp.backend.shared.security.CurrentUser; import com.halerp.backend.user.domain.*;
+import jakarta.persistence.EntityManager; import org.springframework.security.access.AccessDeniedException; import org.springframework.stereotype.Service; import org.springframework.transaction.annotation.Transactional;
+import java.util.*;
+@Service public class OperationalNoteService {
+ private final OperationalNoteRepository repo; private final OperationalEntityAccessService entityAccess; private final CurrentUser current; private final EntityManager em; private final AuditService audit;
+ public OperationalNoteService(OperationalNoteRepository repo,OperationalEntityAccessService entityAccess,CurrentUser current,EntityManager em,AuditService audit){this.repo=repo;this.entityAccess=entityAccess;this.current=current;this.em=em;this.audit=audit;}
+ @Transactional(readOnly=true) public List<NoteResponse> list(OperationalEntityType type,UUID id){entityAccess.require(type,id);return repo.findTop100ByOrganizationIdAndEntityTypeAndEntityIdOrderByCreatedAtDesc(current.organizationId(),type,id).stream().map(this::response).toList();}
+ @Transactional public NoteResponse create(NoteRequest request){var ref=entityAccess.require(request.entityType(),request.entityId());var note=repo.save(new OperationalNote(current.organization(),branch(ref.branchId()),request.entityType(),request.entityId(),nullable(request.title()),required(request.content()),user(current.userId())));repo.flush();audit(note,AuditAction.CREATE);return response(note);}
+ @Transactional public NoteResponse update(UUID id,NoteRequest request){var note=find(id);authorizeMutation(note);if(note.getEntityType()!=request.entityType()||!note.getEntityId().equals(request.entityId()))throw new InvalidOperationalRequestException("Note entity cannot be changed");entityAccess.require(note.getEntityType(),note.getEntityId());try{note.update(nullable(request.title()),required(request.content()));}catch(IllegalStateException e){throw new OperationalConflictException(e.getMessage());}audit(note,AuditAction.UPDATE);return response(note);}
+ @Transactional public NoteResponse archive(UUID id){var note=find(id);authorizeMutation(note);entityAccess.require(note.getEntityType(),note.getEntityId());try{note.archive();}catch(IllegalStateException e){throw new OperationalConflictException(e.getMessage());}audit(note,AuditAction.DEACTIVATE);return response(note);}
+ private OperationalNote find(UUID id){var n=repo.findById(id).filter(x->x.getOrganization().getId().equals(current.organizationId())).orElseThrow(()->new OperationalNotFoundException("Note not found"));entityAccess.require(n.getEntityType(),n.getEntityId());return n;}
+ private void authorizeMutation(OperationalNote n){if(!n.getCreatedBy().getId().equals(current.userId())&&!admin())throw new AccessDeniedException("Access denied");}
+ private boolean admin(){return current.hasRole(UserRole.ORG_ADMIN)||current.hasRole(UserRole.MANAGER);}
+ private NoteResponse response(OperationalNote n){var u=n.getCreatedBy();return new NoteResponse(n.getId(),n.getEntityType(),n.getEntityId(),n.getTitle(),n.getContent(),u.getId(),u.getFirstName()+" "+u.getLastName(),n.getCreatedAt(),n.getUpdatedAt(),n.getArchivedAt(),n.getArchivedAt()==null&&(u.getId().equals(current.userId())||admin()));}
+ private void audit(OperationalNote n,AuditAction action){audit.record(current.organizationId(),n.getBranch()==null?null:n.getBranch().getId(),AuditEntityType.OPERATIONAL_NOTE,n.getId(),action,Map.of("entityType",n.getEntityType(),"entityId",n.getEntityId()));}
+ private AppUser user(UUID id){return em.getReference(AppUser.class,id);} private Branch branch(UUID id){return id==null?null:em.getReference(Branch.class,id);}
+ static String nullable(String s){return s==null||s.trim().isEmpty()?null:s.trim();} static String required(String s){if(s==null||s.trim().isEmpty())throw new InvalidOperationalRequestException("Content is required");return s.trim();}
+}
