@@ -17,14 +17,14 @@ class AdvancedReportPostgresTests {
  @Autowired AdvancedReportService service; @Autowired JdbcTemplate jdbc;
  @AfterEach void clear(){SecurityContextHolder.clearContext();}
  @Test void allNativeReportContractsExecuteWithNullAndTypedFilters(){
-  List<UUID> ids=jdbc.query("select id from organizations order by id limit 1",(rs,n)->rs.getObject(1,UUID.class));
+  List<UUID> ids=jdbc.query("select distinct o.id from organizations o join companies c on c.organization_id=o.id join branches b on b.company_id=c.id order by o.id limit 1",(rs,n)->rs.getObject(1,UUID.class));
   Assumptions.assumeFalse(ids.isEmpty());
   var principal=new AuthenticatedUserPrincipal(UUID.randomUUID(),ids.getFirst(),"report-test",Set.of(UserRole.ORG_ADMIN));
   SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal,null,List.of()));
   executeAll(common(),transaction(),balance(),risk());
-  UUID id=UUID.randomUUID(); Map<String,Object> common=common();
+  UUID id=UUID.randomUUID();UUID branch=jdbc.queryForObject("select b.id from branches b join companies c on c.id=b.company_id where c.organization_id=? order by b.id limit 1",UUID.class,ids.getFirst()); Map<String,Object> common=common();
   common.put("fromDate",LocalDate.of(2020,1,1)); common.put("toDate",LocalDate.of(2030,12,31));
-  common.put("branchId",id); common.put("status","COMPLETED"); common.put("customerId",id);
+  common.put("branchId",branch); common.put("status","COMPLETED"); common.put("customerId",id);
   common.put("producerId",id); common.put("number","TEST"); common.put("productId",id); common.put("search","TEST");
   Map<String,Object> transaction=new HashMap<>(common); transaction.put("partyId",id);
   transaction.put("paymentMethod","CASH"); transaction.put("treasuryAccountId",id);

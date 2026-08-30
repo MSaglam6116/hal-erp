@@ -14,6 +14,7 @@ import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDate;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -92,8 +93,9 @@ class BackendApplicationTests {
     void auditPaginationQueryAcceptsOptionalFiltersOnPostgresql() {
         UUID missingOrganization = UUID.randomUUID();
 
-        assertThat(auditEvents.search(missingOrganization, null, null, null, "", null,
-                null, null, null, PageRequest.of(0, 100))).isEmpty();
+        assertThat(auditEvents.search(missingOrganization, true, true, List.of(missingOrganization),
+                List.of(com.halerp.backend.audit.domain.AuditEntityType.COMPANY),
+                null, null, null, "", null, null, null, null, PageRequest.of(0, 100))).isEmpty();
     }
 
 }

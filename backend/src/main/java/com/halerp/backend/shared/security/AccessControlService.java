@@ -12,11 +12,14 @@ import com.halerp.backend.product.persistence.ProductRepository;
 import com.halerp.backend.receiving.persistence.GoodsReceiptRepository;
 import com.halerp.backend.sale.persistence.SaleRepository;
 import com.halerp.backend.treasury.persistence.TreasuryAccountRepository;
+import com.halerp.backend.user.domain.UserBranchAccess;
 import com.halerp.backend.user.domain.UserRole;
 import com.halerp.backend.user.persistence.UserBranchAccessRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.AccessDeniedException;
 
+import java.util.List;
 import java.util.UUID;
 
 @Component("accessControl")
@@ -142,9 +145,31 @@ public class AccessControlService {
                         && (value.getBranch() == null || mayAccessBranch(value.getBranch()))).orElse(false);
     }
 
+    @Transactional(readOnly = true)
+    public BranchScope branchScope(UUID requestedBranchId) {
+        if (requestedBranchId != null) {
+            if (!branch(requestedBranchId)) throw new AccessDeniedException("Access denied");
+            return new BranchScope(false, true, List.of(requestedBranchId));
+        }
+        if (currentUser.hasRole(UserRole.ORG_ADMIN)) {
+            return new BranchScope(true, true, List.of(currentUser.organizationId()));
+        }
+        List<UUID> branchIds = branchAccessRepository.findAllByUserIdOrderByBranchNameAsc(currentUser.userId())
+                .stream()
+                .map(UserBranchAccess::getBranch)
+                .filter(branch -> branch.getCompany().getOrganization().getId().equals(currentUser.organizationId()))
+                .map(Branch::getId)
+                .distinct()
+                .toList();
+        return new BranchScope(false, !branchIds.isEmpty(),
+                branchIds.isEmpty() ? List.of(currentUser.organizationId()) : branchIds);
+    }
+
     private boolean mayAccessBranch(Branch branch) {
         if (!branch.getCompany().getOrganization().getId().equals(currentUser.organizationId())) return false;
         return currentUser.hasRole(UserRole.ORG_ADMIN)
                 || branchAccessRepository.existsByUserIdAndBranchId(currentUser.userId(), branch.getId());
     }
+
+    public record BranchScope(boolean organizationWide, boolean hasAccessibleBranches, List<UUID> branchIds) {}
 }

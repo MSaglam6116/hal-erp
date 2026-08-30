@@ -1,6 +1,7 @@
 package com.halerp.backend.report.application;
 
 import com.halerp.backend.report.api.dto.ReportPageResponse;
+import com.halerp.backend.shared.security.AccessControlService;
 import com.halerp.backend.shared.security.CurrentUser;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -20,7 +21,7 @@ public class ProfitabilityReportService {
               where s.organization_id=:org and s.status='COMPLETED'
                 and (cast(:fromDate as date) is null or s.sale_date>=cast(:fromDate as date))
                 and (cast(:toDate as date) is null or s.sale_date<=cast(:toDate as date))
-                and (cast(:branchId as uuid) is null or s.branch_id=cast(:branchId as uuid))
+                and (:allBranches or (:hasAccessibleBranches and s.branch_id in (:branchIds)))
                 and (cast(:customerId as uuid) is null or s.customer_id=cast(:customerId as uuid))
                 and (cast(:saleNumber as text) is null or lower(s.sale_number) like lower('%'||cast(:saleNumber as text)||'%'))
                 and (cast(:productId as uuid) is null or exists(
@@ -91,10 +92,13 @@ public class ProfitabilityReportService {
     private static final String WITH_COST = "with recursive " + FILTERED_SALES + COST_CTES;
     private final NamedParameterJdbcTemplate jdbc;
     private final CurrentUser currentUser;
+    private final AccessControlService accessControl;
 
-    public ProfitabilityReportService(NamedParameterJdbcTemplate jdbc, CurrentUser currentUser) {
+    public ProfitabilityReportService(NamedParameterJdbcTemplate jdbc, CurrentUser currentUser,
+                                      AccessControlService accessControl) {
         this.jdbc = jdbc;
         this.currentUser = currentUser;
+        this.accessControl = accessControl;
     }
 
     @Transactional(readOnly = true)
@@ -204,7 +208,11 @@ public class ProfitabilityReportService {
         if (source.get("fromDate") instanceof LocalDate from && source.get("toDate") instanceof LocalDate to
                 && from.isAfter(to)) throw new InvalidReportRequestException("Başlangıç tarihi bitiş tarihinden sonra olamaz.");
         Map<String, Object> result = new HashMap<>(source);
+        var scope = accessControl.branchScope((java.util.UUID) source.get("branchId"));
         result.put("org", currentUser.organizationId());
+        result.put("allBranches", scope.organizationWide());
+        result.put("hasAccessibleBranches", scope.hasAccessibleBranches());
+        result.put("branchIds", scope.branchIds());
         result.put("limit", Math.min(Math.max(size, 1), 100));
         result.put("offset", Math.max(page, 0) * (int) result.get("limit"));
         return result;

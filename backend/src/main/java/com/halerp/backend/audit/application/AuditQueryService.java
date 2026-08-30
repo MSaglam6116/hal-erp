@@ -3,19 +3,31 @@ package com.halerp.backend.audit.application;
 import com.halerp.backend.audit.api.dto.AuditEventResponse;
 import com.halerp.backend.audit.domain.*;
 import com.halerp.backend.audit.persistence.AuditEventRepository;
+import com.halerp.backend.shared.security.AccessControlService;
 import com.halerp.backend.shared.security.CurrentUser;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.UUID;
 
 @Service
 public class AuditQueryService {
+    // These aggregates are genuinely organization-scoped when their audit event has no branch.
+    // Branch-owned event types (including Treasury transfers) must never gain Manager visibility
+    // merely because a writer stored a null branch reference.
+    private static final EnumSet<AuditEntityType> ORGANIZATION_LEVEL_ENTITY_TYPES = EnumSet.of(
+            AuditEntityType.USER, AuditEntityType.COMPANY, AuditEntityType.CUSTOMER,
+            AuditEntityType.PRODUCER, AuditEntityType.PRODUCT, AuditEntityType.COMMERCIAL_RULE,
+            AuditEntityType.TREASURY_ACCOUNT, AuditEntityType.OPERATIONAL_NOTE,
+            AuditEntityType.OPERATIONAL_REMINDER);
     private final AuditEventRepository repository; private final CurrentUser currentUser;
-    public AuditQueryService(AuditEventRepository repository, CurrentUser currentUser) {
-        this.repository = repository; this.currentUser = currentUser;
+    private final AccessControlService accessControl;
+    public AuditQueryService(AuditEventRepository repository, CurrentUser currentUser,
+            AccessControlService accessControl) {
+        this.repository = repository; this.currentUser = currentUser; this.accessControl = accessControl;
     }
     @Transactional(readOnly = true)
     public Page<AuditEventResponse> search(Instant from, Instant to, UUID actorUserId, String actorUsername,
@@ -27,7 +39,10 @@ public class AuditQueryService {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Order.desc("occurredAt"), Sort.Order.desc("id")));
         String username = actorUsername == null || actorUsername.isBlank() ? "" : actorUsername.trim();
-        return repository.search(currentUser.organizationId(), from, to, actorUserId, username,
+        var scope = accessControl.branchScope(branchId);
+        return repository.search(currentUser.organizationId(), scope.organizationWide(),
+                scope.hasAccessibleBranches(), scope.branchIds(), ORGANIZATION_LEVEL_ENTITY_TYPES,
+                from, to, actorUserId, username,
                 branchId, entityType, entityId, action, pageable).map(AuditQueryService::toResponse);
     }
     private static AuditEventResponse toResponse(AuditEvent event) {
