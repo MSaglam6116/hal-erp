@@ -35,6 +35,8 @@ import com.halerp.backend.receiving.application.ProductUnitMismatchException;
 import com.halerp.backend.receiving.application.ReceiptCompletionConflictException;
 import com.halerp.backend.receiving.application.TenantBoundaryViolationException;
 import com.halerp.backend.sale.application.*;
+import com.halerp.backend.report.application.ReportExportLimitException;
+import com.halerp.backend.report.application.InvalidReportRequestException;
 import com.halerp.backend.user.application.*;
 import com.halerp.backend.treasury.application.*;
 import jakarta.servlet.http.HttpServletRequest;
@@ -108,7 +110,7 @@ public class GlobalExceptionHandler {
             StockAdjustmentConflictException.class
             ,StockTransferConflictException.class, UserAccessConflictException.class,
             OrganizationStructureConflictException.class, ProductUnitChangeConflictException.class, TreasuryConflictException.class
-            ,InvalidManualCommercialRuleSelectionException.class, CustomerRiskBlockedException.class
+            ,InvalidManualCommercialRuleSelectionException.class, CustomerRiskBlockedException.class,ReportExportLimitException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {
@@ -134,6 +136,9 @@ public class GlobalExceptionHandler {
                                                                       HttpServletRequest request) {
         return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
     }
+
+    @ExceptionHandler(InvalidReportRequestException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidReport(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.BAD_REQUEST,exception.getMessage(),request,Map.of());}
 
     @ExceptionHandler(TreasuryRequestException.class)
     public ResponseEntity<ApiErrorResponse> handleTreasuryRequest(RuntimeException exception, HttpServletRequest request) {

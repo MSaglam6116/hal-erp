@@ -1,0 +1,1 @@
+package com.halerp.backend.report.application;public class ReportExportLimitException extends RuntimeException{public ReportExportLimitException(){super("Rapor dışa aktarım sınırını aşıyor. Filtreleri daraltın.");}}

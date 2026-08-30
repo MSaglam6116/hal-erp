@@ -1,8 +1,34 @@
-import { useCallback,useEffect,useState } from 'react'
-import { apiRequest,ApiClientError } from '../../api/client'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
-import { downloadCsv } from '../../shared/export'
-import { formatMoney } from '../../shared/format'
-interface Summary{salesCount:number;salesSubtotal:string;salesChargeTotal:string;salesTotal:string;receiptCount:number;purchaseSubtotal:string;receiptChargeTotal:string;producerPayableTotal:string;customerReceivables:string;customerReceivableCount:number;producerPayables:string;producerPayableCount:number;collections:string;producerPayments:string}
-export function ReportsPage():React.JSX.Element{const{selectedBranch}=useAuth();const[dates,setDates]=useState({from:'',to:''});const[applied,setApplied]=useState(dates);const[data,setData]=useState<Summary|null>(null);const[error,setError]=useState<string|null>(null);const[loading,setLoading]=useState(false);const load=useCallback(async()=>{if(!selectedBranch)return;setLoading(true);setError(null);try{const p=new URLSearchParams({branchId:selectedBranch.id});if(applied.from)p.set('from',applied.from);if(applied.to)p.set('to',applied.to);setData(await apiRequest<Summary>(`/api/reports/operational-summary?${p}`))}catch(e){setError(e instanceof ApiClientError?e.details.message:'Raporlar yüklenemedi.')}finally{setLoading(false)}},[selectedBranch,applied]);useEffect(()=>{void load()},[load]);if(!selectedBranch)return <div className="empty-state">Raporlar için erişilebilir şube gereklidir.</div>;const csv=()=>data&&downloadCsv('hal-erp-operasyon-ozeti.csv',[['Rapor','Adet','Tutar'],['Satış',data.salesCount,data.salesTotal],['Mal Kabul',data.receiptCount,data.producerPayableTotal],['Müşteri Alacakları',data.customerReceivableCount,data.customerReceivables],['Müstahsil Borçları',data.producerPayableCount,data.producerPayables],['Tahsilatlar','',data.collections],['Müstahsil Ödemeleri','',data.producerPayments]]);return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Raporlar</p><h1>Operasyon Özeti</h1><p>Şube operasyonları ve organizasyon geneli cari bakiyeler.</p></div><div className="toolbar-actions"><button className="secondary-button" disabled={!data} onClick={csv}>CSV İndir</button><button className="secondary-button" disabled={loading} onClick={()=>void load()}>Yenile</button></div></header>{error&&<div className="page-error">{error}</div>}<div className="filter-bar"><label className="field">Başlangıç<input type="date" value={dates.from} onChange={e=>setDates({...dates,from:e.target.value})}/></label><label className="field">Bitiş<input type="date" value={dates.to} onChange={e=>setDates({...dates,to:e.target.value})}/></label><button className="primary-button compact" onClick={()=>setApplied(dates)}>Raporla</button></div>{data&&<div className="metric-grid"><Card title="Tamamlanan Satış" value={`${data.salesCount} · ${formatMoney(data.salesTotal)}`} detail={`Ara toplam ${formatMoney(data.salesSubtotal)} · Düzeltme ${formatMoney(data.salesChargeTotal)}`}/><Card title="Tamamlanan Mal Kabul" value={`${data.receiptCount} · ${formatMoney(data.producerPayableTotal)}`} detail={`Alım ${formatMoney(data.purchaseSubtotal)} · Düzeltme ${formatMoney(data.receiptChargeTotal)}`}/><Card title="Müşteri Alacakları" value={formatMoney(data.customerReceivables)} detail={`${data.customerReceivableCount} pozitif cari`}/><Card title="Müstahsil Borçları" value={formatMoney(data.producerPayables)} detail={`${data.producerPayableCount} pozitif cari`}/><Card title="Tahsilatlar" value={formatMoney(data.collections)} detail="Seçili dönem, organizasyon geneli"/><Card title="Müstahsil Ödemeleri" value={formatMoney(data.producerPayments)} detail="Seçili dönem, organizasyon geneli"/></div>}</div>}
-function Card({title,value,detail}:{title:string;value:string;detail:string}){return <div className="metric-card"><span>{title}</span><strong>{value}</strong><small>{detail}</small></div>}
+
+type Role='ORG_ADMIN'|'MANAGER'|'SALES'|'RECEIVING'|'CASHIER'
+interface Item { label:string; detail:string; to:string; roles:Role[] }
+const groups:Record<string,Item[]> = {
+  'Satış': [
+    item('Satışlar','Tam filtreli detay ve özet.','/app/reports/sales','ORG_ADMIN','MANAGER','SALES'),
+    item('Ürün Satışları','Ürün/birim bazında miktar ve satır geliri.','/app/reports/product-sales','ORG_ADMIN','MANAGER','SALES'),
+    item('Müşteri Satışları','Tamamlanan satışların müşteri özeti.','/app/reports/customer-sales','ORG_ADMIN','MANAGER','SALES')],
+  'Mal Kabul': [
+    item('Mal Kabuller','Tam filtreli detay ve özet.','/app/reports/goods-receipts','ORG_ADMIN','MANAGER','RECEIVING'),
+    item('Müstahsil Alımları','Tamamlanan alımların müstahsil özeti.','/app/reports/producer-purchases','ORG_ADMIN','MANAGER','RECEIVING')],
+  'Stok': [
+    item('Güncel Stok','Mevcut ledger-derived stok ekranı.','/app/inventory','ORG_ADMIN','MANAGER','SALES','RECEIVING'),
+    item('Stok Hareketleri','Mevcut paginated hareket geçmişi.','/app/inventory/movements','ORG_ADMIN','MANAGER','SALES','RECEIVING'),
+    item('Fire / Düzeltme','Operasyon özetindeki ayrı hareket kategorileri.','/app/inventory/summary','ORG_ADMIN','MANAGER','RECEIVING'),
+    item('Şube Transferleri','Mevcut transfer listesi ve detayları.','/app/inventory/transfers','ORG_ADMIN','MANAGER','RECEIVING')],
+  'Cari': [
+    item('Müşteri Alacakları','Finansal ledger-derived bakiyeler.','/app/reports/customer-receivables','ORG_ADMIN','MANAGER','SALES','CASHIER'),
+    item('Müstahsil Borçları','Finansal ledger-derived bakiyeler.','/app/reports/producer-payables','ORG_ADMIN','MANAGER','CASHIER'),
+    item('Tahsilatlar','Cross-customer tahsilat raporu.','/app/reports/customer-collections','ORG_ADMIN','MANAGER','CASHIER'),
+    item('Müstahsil Ödemeleri','Cross-producer ödeme raporu.','/app/reports/producer-payments','ORG_ADMIN','MANAGER','CASHIER'),
+    item('Cari Risk / Kara Liste','Risk, geçerlilik ve cari bakiye.','/app/reports/customer-risk','ORG_ADMIN','MANAGER','SALES','CASHIER')],
+  'Kasa': [
+    item('Kasa / Hesap Bakiyeleri','Mevcut SQL SUM Treasury bakiyeleri.','/app/treasury','ORG_ADMIN','MANAGER','CASHIER'),
+    item('Kasa Defteri','Mevcut Treasury ekstresi.','/app/treasury','ORG_ADMIN','MANAGER','CASHIER'),
+    item('Hesap Transferleri','Mevcut transfer/ters kayıt listesi.','/app/treasury/transfers','ORG_ADMIN','MANAGER','CASHIER')]
+}
+function item(label:string,detail:string,to:string,...roles:Role[]):Item{return{label,detail,to,roles}}
+export function ReportsPage():React.JSX.Element {
+  const { currentUser }=useAuth()
+  return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Raporlar</p><h1>Rapor Merkezi</h1><p>Yetkinize uygun server-authoritative raporlar.</p></div></header><div className="report-center">{Object.entries(groups).map(([title,source])=>{const rows=source.filter(entry=>entry.roles.some(role=>currentUser?.roles.includes(role)));return rows.length?<section className="form-card" key={title}><h2>{title}</h2><div className="definition-grid">{rows.map(entry=><Link className="definition-card" to={entry.to} key={entry.label}><strong>{entry.label}</strong><span>{entry.detail}</span></Link>)}</div></section>:null})}</div></div>
+}

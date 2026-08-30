@@ -59,6 +59,13 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   return response.json() as Promise<T>
 }
 
+export async function apiBlob(path:string):Promise<Blob>{
+  const headers=new Headers();if(accessToken)headers.set('Authorization',`Bearer ${accessToken}`)
+  let response:Response;try{response=await fetch(`${apiBaseUrl}${path}`,{headers})}catch{throw new ApiClientError({status:0,error:'Network Error',message:'Sunucuya ulaşılamıyor.'})}
+  if(!response.ok){const fallback:ApiError={status:response.status,error:response.statusText,message:messageForStatus(response.status)};let details=fallback;try{details={...fallback,...(await response.json() as Partial<ApiError>)}}catch{/* Keep the status fallback for non-JSON responses. */}if(response.status===401&&accessToken)unauthorizedHandler?.();throw new ApiClientError(details)}
+  return response.blob()
+}
+
 function messageForStatus(status: number): string {
   switch (status) {
     case 400: return 'Gönderilen bilgiler geçersiz.'

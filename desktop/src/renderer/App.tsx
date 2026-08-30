@@ -38,6 +38,7 @@ import { PasswordChangePage } from './features/users/PasswordChangePage'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { AuditPage } from './features/audit/AuditPage'
 import { ReportsPage } from './features/reports/ReportsPage'
+import { ReportTablePage } from './features/reports/ReportTablePage'
 import { DiagnosticsPage } from './features/support/DiagnosticsPage'
 import { NewTreasuryAccountPage, TreasuryAccountDetailPage, TreasuryListPage } from './features/treasury/TreasuryPages'
 import { NewTreasuryTransferPage, TreasuryTransferDetailPage, TreasuryTransferListPage } from './features/treasury/TreasuryTransferPages'
@@ -110,6 +111,10 @@ export default function App(): React.JSX.Element {
         <Route path="profile/security" element={<PasswordChangePage />} />
         <Route path="audit" element={<AuditPage />} />
         <Route path="reports" element={<ReportsPage />} />
+        <Route path="reports/sales" element={<ReportTablePage kind="sales" />} /><Route path="reports/product-sales" element={<ReportTablePage kind="product-sales" />} /><Route path="reports/customer-sales" element={<ReportTablePage kind="customer-sales" />} />
+        <Route path="reports/goods-receipts" element={<ReportTablePage kind="goods-receipts" />} /><Route path="reports/producer-purchases" element={<ReportTablePage kind="producer-purchases" />} />
+        <Route path="reports/customer-collections" element={<ReportTablePage kind="customer-collections" />} /><Route path="reports/producer-payments" element={<ReportTablePage kind="producer-payments" />} />
+        <Route path="reports/customer-receivables" element={<ReportTablePage kind="customer-receivables" />} /><Route path="reports/producer-payables" element={<ReportTablePage kind="producer-payables" />} /><Route path="reports/customer-risk" element={<ReportTablePage kind="customer-risk" />} />
         <Route path="support" element={<DiagnosticsPage />} />
       </Route>
       <Route path="*" element={<Navigate to={authenticated ? '/app' : '/login'} replace />} />
