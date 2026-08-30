@@ -4,6 +4,10 @@ import { useAuth } from '../../auth/AuthContext'
 type Role='ORG_ADMIN'|'MANAGER'|'SALES'|'RECEIVING'|'CASHIER'
 interface Item { label:string; detail:string; to:string; roles:Role[] }
 const groups:Record<string,Item[]> = {
+  'Kârlılık': [
+    item('Satış Kârlılığı','Satış geliri ve doğrulanabilir FIFO stok maliyeti.','/app/reports/profitability/sales','ORG_ADMIN','MANAGER'),
+    item('Ürün Kârlılığı','Satır geliri ve ürün/birim bazında maliyet.','/app/reports/profitability/products','ORG_ADMIN','MANAGER'),
+    item('Müşteri Kârlılığı','Müşteri bazında satış geliri ve stok maliyeti.','/app/reports/profitability/customers','ORG_ADMIN','MANAGER')],
   'Satış': [
     item('Satışlar','Tam filtreli detay ve özet.','/app/reports/sales','ORG_ADMIN','MANAGER','SALES'),
     item('Ürün Satışları','Ürün/birim bazında miktar ve satır geliri.','/app/reports/product-sales','ORG_ADMIN','MANAGER','SALES'),

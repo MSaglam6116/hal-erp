@@ -115,6 +115,9 @@ export default function App(): React.JSX.Element {
         <Route path="reports/goods-receipts" element={<ReportTablePage kind="goods-receipts" />} /><Route path="reports/producer-purchases" element={<ReportTablePage kind="producer-purchases" />} />
         <Route path="reports/customer-collections" element={<ReportTablePage kind="customer-collections" />} /><Route path="reports/producer-payments" element={<ReportTablePage kind="producer-payments" />} />
         <Route path="reports/customer-receivables" element={<ReportTablePage kind="customer-receivables" />} /><Route path="reports/producer-payables" element={<ReportTablePage kind="producer-payables" />} /><Route path="reports/customer-risk" element={<ReportTablePage kind="customer-risk" />} />
+        <Route path="reports/profitability/sales" element={<ReportTablePage kind="profitability/sales" />} />
+        <Route path="reports/profitability/products" element={<ReportTablePage kind="profitability/products" />} />
+        <Route path="reports/profitability/customers" element={<ReportTablePage kind="profitability/customers" />} />
         <Route path="support" element={<DiagnosticsPage />} />
       </Route>
       <Route path="*" element={<Navigate to={authenticated ? '/app' : '/login'} replace />} />
