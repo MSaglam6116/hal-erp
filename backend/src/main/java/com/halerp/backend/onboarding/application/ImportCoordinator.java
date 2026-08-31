@@ -10,9 +10,8 @@ public class ImportCoordinator {
     public ImportCoordinator(ImportLifecycleService lifecycle,ImportChunkService chunks){this.lifecycle=lifecycle;this.chunks=chunks;}
     public ImportBatchResponse confirm(UUID id){
         lifecycle.begin(id);
-        try { while(chunks.processNext(id)>0) { } lifecycle.complete(id); }
+        try { while(chunks.processNext(id)>0) { } return lifecycle.complete(id); }
         catch(RuntimeException exception){ lifecycle.fail(id,safe(exception)); throw exception; }
-        return ImportBatchService.response(lifecycle.result(id));
     }
     private static String safe(RuntimeException exception){String value=exception.getMessage();return value==null||value.isBlank()?"İçe aktarma tamamlanamadı.":value;}
 }
