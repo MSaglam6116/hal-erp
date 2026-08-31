@@ -1,6 +1,7 @@
 package com.halerp.backend.inventory.domain;
 
 import com.halerp.backend.organization.domain.*;
+import com.halerp.backend.onboarding.domain.OpeningInventoryRecord;
 import com.halerp.backend.producer.domain.Producer;
 import com.halerp.backend.product.domain.Product;
 import com.halerp.backend.receiving.domain.GoodsReceipt;
@@ -42,6 +43,10 @@ public class Lot {
     private StockTransfer stockTransfer;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "source_lot_id")
     private Lot sourceLot;
+    @OneToOne(fetch = FetchType.LAZY) @JoinColumn(name = "opening_inventory_id")
+    private OpeningInventoryRecord openingInventory;
+    @Column(name = "opening_unit_cost", precision = 19, scale = 4)
+    private BigDecimal openingUnitCost;
     @Column(name = "lot_number", nullable = false, length = 100)
     private String lotNumber;
     @Column(name = "received_quantity", nullable = false, precision = 19, scale = 3)
@@ -83,6 +88,14 @@ public class Lot {
         this.sourceLot = sourceLot; this.originType = LotOriginType.STOCK_TRANSFER; this.lotNumber = lotNumber;
         this.receivedQuantity = quantity; this.unit = item.getUnit(); this.receivedAt = receivedAt; this.active = true;
     }
+    public Lot(OpeningInventoryRecord opening, String lotNumber, Instant receivedAt) {
+        this.organization = opening.getOrganization(); this.company = opening.getCompany();
+        this.branch = opening.getBranch(); this.product = opening.getProduct();
+        this.openingInventory = opening; this.openingUnitCost = opening.getUnitCost();
+        this.originType = LotOriginType.OPENING_INVENTORY; this.lotNumber = lotNumber;
+        this.receivedQuantity = opening.getQuantity(); this.unit = opening.getUnit();
+        this.receivedAt = receivedAt; this.active = true;
+    }
     public UUID getId() { return id; }
     public Organization getOrganization() { return organization; }
     public Company getCompany() { return company; }
@@ -95,6 +108,8 @@ public class Lot {
     public StockAdjustment getStockAdjustment() { return stockAdjustment; }
     public StockTransfer getStockTransfer() { return stockTransfer; }
     public Lot getSourceLot() { return sourceLot; }
+    public OpeningInventoryRecord getOpeningInventory() { return openingInventory; }
+    public BigDecimal getOpeningUnitCost() { return openingUnitCost; }
     public String getLotNumber() { return lotNumber; }
     public BigDecimal getReceivedQuantity() { return receivedQuantity; }
     public UnitOfMeasure getUnit() { return unit; }

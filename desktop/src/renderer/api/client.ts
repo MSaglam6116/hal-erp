@@ -27,7 +27,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   if (!apiBaseUrl) throw new ApiClientError({ status: 0, error: 'Configuration Error', message: 'Backend adresi yapılandırılmamış.' })
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
-  if (init.body) headers.set('Content-Type', 'application/json')
+  if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json')
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
 
   let response: Response

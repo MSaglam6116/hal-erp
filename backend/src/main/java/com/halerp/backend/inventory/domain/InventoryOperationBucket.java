@@ -15,7 +15,9 @@ public enum InventoryOperationBucket {
     TRANSFER_IN,
     TRANSFER_OUT,
     TRANSFER_IN_REVERSED,
-    TRANSFER_OUT_REVERSED;
+    TRANSFER_OUT_REVERSED,
+    OPENING_INVENTORY,
+    OPENING_INVENTORY_REVERSED;
 
     public static InventoryOperationBucket from(InventoryMovementType type) {
         return switch (type) {
@@ -33,6 +35,8 @@ public enum InventoryOperationBucket {
             case TRANSFER_OUT, STOCK_TRANSFER_OUT -> TRANSFER_OUT;
             case STOCK_TRANSFER_IN_REVERSAL -> TRANSFER_IN_REVERSED;
             case STOCK_TRANSFER_OUT_REVERSAL -> TRANSFER_OUT_REVERSED;
+            case OPENING_INVENTORY -> OPENING_INVENTORY;
+            case OPENING_INVENTORY_REVERSAL -> OPENING_INVENTORY_REVERSED;
         };
     }
 }

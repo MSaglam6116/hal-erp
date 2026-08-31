@@ -86,6 +86,15 @@ public class FinancialLedgerService {
     }
 
     private static void validateSign(FinancialMovementType type, BigDecimal amount) {
+        if (type == FinancialMovementType.CUSTOMER_OPENING_BALANCE
+                || type == FinancialMovementType.CUSTOMER_OPENING_BALANCE_REVERSAL
+                || type == FinancialMovementType.PRODUCER_OPENING_BALANCE
+                || type == FinancialMovementType.PRODUCER_OPENING_BALANCE_REVERSAL) {
+            if (amount.signum() == 0) {
+                throw new FinancialAmountException("Opening balance must be non-zero");
+            }
+            return;
+        }
         boolean positive = type == FinancialMovementType.CUSTOMER_SALE
                 || type == FinancialMovementType.CUSTOMER_COLLECTION_REVERSAL
                 || type == FinancialMovementType.PRODUCER_PURCHASE

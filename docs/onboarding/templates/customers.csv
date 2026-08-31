@@ -1,0 +1,2 @@
+type;name;national_id;tax_number;tax_office;phone;email;city;district;address
+COMPANY;Örnek Müşteri;;1234567890;Örnek Vergi Dairesi;+902120000000;ornek@example.invalid;İstanbul;Kadıköy;Örnek adres

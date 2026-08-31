@@ -50,6 +50,7 @@ public class InventoryOperationSummaryService {
                         row.getAdjustmentIn(), row.getAdjustmentOut(), row.getWaste(), row.getAdjustmentInReversed(),
                         row.getAdjustmentOutReversed(), row.getWasteReversed(), row.getTransferIn(),
                         row.getTransferOut(), row.getTransferInReversed(), row.getTransferOutReversed(),
+                        row.getOpeningInventory(), row.getOpeningInventoryReversed(),
                         row.getPeriodNetMovement(), row.getClosingStock(), row.getCurrentStock()));
     }
 }

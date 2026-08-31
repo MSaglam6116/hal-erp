@@ -45,6 +45,7 @@ import { NewTreasuryTransferPage, TreasuryTransferDetailPage, TreasuryTransferLi
 import { ReminderDetailPage, ReminderFormPage, ReminderListPage } from './features/operational/ReminderPages'
 import { NotificationsPage } from './features/operational/NotificationsPage'
 import { NotesSection } from './features/operational/NotesSection'
+import { OnboardingPage } from './features/onboarding/OnboardingPage'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -127,6 +128,7 @@ export default function App(): React.JSX.Element {
         <Route path="reports/profitability/products" element={<ReportTablePage kind="profitability/products" />} />
         <Route path="reports/profitability/customers" element={<ReportTablePage kind="profitability/customers" />} />
         <Route path="support" element={<DiagnosticsPage />} />
+        <Route path="admin/onboarding" element={<OnboardingPage />} />
       </Route>
       <Route path="*" element={<Navigate to={authenticated ? '/app' : '/login'} replace />} />
     </Routes>

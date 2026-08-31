@@ -10,9 +10,12 @@ import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Collection;
 
 public interface ProductRepository extends JpaRepository<Product, UUID> {
     boolean existsByOrganizationIdAndCode(UUID organizationId, String code);
+    Optional<Product> findByOrganizationIdAndCode(UUID organizationId, String code);
+    List<Product> findAllByOrganizationIdAndCodeIn(UUID organizationId, Collection<String> codes);
     List<Product> findAllByOrganizationIdOrderByNameAsc(UUID organizationId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select product from Product product where product.id = :id")

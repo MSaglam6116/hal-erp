@@ -14,6 +14,7 @@ import com.halerp.backend.organization.application.DuplicateOrganizationCodeExce
 import com.halerp.backend.organization.application.OrganizationNotFoundException;
 import com.halerp.backend.organization.application.OrganizationStructureConflictException;
 import com.halerp.backend.operational.application.*;
+import com.halerp.backend.onboarding.application.OnboardingImportException;
 import com.halerp.backend.inventory.application.LotNotFoundException;
 import com.halerp.backend.inventory.application.InventoryTenantBoundaryException;
 import com.halerp.backend.inventory.application.InvalidInventoryMovementFilterException;
@@ -124,6 +125,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidOperationalRequestException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidOperationalRequest(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.BAD_REQUEST,exception.getMessage(),request,Map.of());}
+
+    @ExceptionHandler(OnboardingImportException.class)
+    public ResponseEntity<ApiErrorResponse> handleOnboardingImport(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.BAD_REQUEST,exception.getMessage(),request,Map.of());}
 
     @ExceptionHandler(TreasuryTenantBoundaryException.class)
     public ResponseEntity<ApiErrorResponse> handleTreasuryTenantBoundary(RuntimeException exception, HttpServletRequest request) {

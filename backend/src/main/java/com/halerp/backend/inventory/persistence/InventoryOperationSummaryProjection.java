@@ -23,6 +23,8 @@ public interface InventoryOperationSummaryProjection {
     BigDecimal getTransferOut();
     BigDecimal getTransferInReversed();
     BigDecimal getTransferOutReversed();
+    BigDecimal getOpeningInventory();
+    BigDecimal getOpeningInventoryReversed();
     BigDecimal getPeriodNetMovement();
     BigDecimal getClosingStock();
     BigDecimal getCurrentStock();

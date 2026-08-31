@@ -25,13 +25,15 @@ class InventoryOperationSummaryServiceTests {
 
     @Test
     void everyMovementTypeHasAnExplicitOperationalBucket() {
-        assertThat(Arrays.stream(InventoryMovementType.values()).map(InventoryOperationBucket::from)).hasSize(16);
+        assertThat(Arrays.stream(InventoryMovementType.values()).map(InventoryOperationBucket::from)).hasSize(18);
         assertThat(InventoryOperationBucket.from(InventoryMovementType.GOODS_RECEIPT)).isEqualTo(InventoryOperationBucket.RECEIVED);
         assertThat(InventoryOperationBucket.from(InventoryMovementType.GOODS_RECEIPT_REVERSAL)).isEqualTo(InventoryOperationBucket.GOODS_RECEIPT_REVERSED);
         assertThat(InventoryOperationBucket.from(InventoryMovementType.SALE)).isEqualTo(InventoryOperationBucket.SOLD);
         assertThat(InventoryOperationBucket.from(InventoryMovementType.SALE_RETURN)).isEqualTo(InventoryOperationBucket.SALE_RETURNED);
         assertThat(InventoryOperationBucket.from(InventoryMovementType.STOCK_TRANSFER_IN_REVERSAL)).isEqualTo(InventoryOperationBucket.TRANSFER_IN_REVERSED);
         assertThat(InventoryOperationBucket.from(InventoryMovementType.STOCK_TRANSFER_OUT_REVERSAL)).isEqualTo(InventoryOperationBucket.TRANSFER_OUT_REVERSED);
+        assertThat(InventoryOperationBucket.from(InventoryMovementType.OPENING_INVENTORY)).isEqualTo(InventoryOperationBucket.OPENING_INVENTORY);
+        assertThat(InventoryOperationBucket.from(InventoryMovementType.OPENING_INVENTORY_REVERSAL)).isEqualTo(InventoryOperationBucket.OPENING_INVENTORY_REVERSED);
     }
 
     @Test

@@ -16,6 +16,10 @@ spring:
     driver-class-name: org.postgresql.Driver
     hikari:
       schema: ${DATABASE_SCHEMA:public}
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
 
   jpa:
     open-in-view: false
@@ -72,3 +76,25 @@ halerp:
       organization-code: ${BOOTSTRAP_ORG_CODE:}
       admin-username: ${BOOTSTRAP_ADMIN_USERNAME:}
       admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  # One-shot operator-only first-customer provisioning. It has no HTTP endpoint.
+  provisioning:
+    enabled: ${HALERP_PROVISIONING_ENABLED:false}
+    organization-name: ${HALERP_PROVISIONING_ORGANIZATION_NAME:}
+    organization-code: ${HALERP_PROVISIONING_ORGANIZATION_CODE:}
+    company-name: ${HALERP_PROVISIONING_COMPANY_NAME:}
+    company-legal-name: ${HALERP_PROVISIONING_COMPANY_LEGAL_NAME:}
+    company-tax-number: ${HALERP_PROVISIONING_COMPANY_TAX_NUMBER:}
+    company-tax-office: ${HALERP_PROVISIONING_COMPANY_TAX_OFFICE:}
+    company-phone: ${HALERP_PROVISIONING_COMPANY_PHONE:}
+    company-email: ${HALERP_PROVISIONING_COMPANY_EMAIL:}
+    branch-name: ${HALERP_PROVISIONING_BRANCH_NAME:}
+    branch-code: ${HALERP_PROVISIONING_BRANCH_CODE:}
+    branch-city: ${HALERP_PROVISIONING_BRANCH_CITY:}
+    branch-district: ${HALERP_PROVISIONING_BRANCH_DISTRICT:}
+    branch-address: ${HALERP_PROVISIONING_BRANCH_ADDRESS:}
+    branch-phone: ${HALERP_PROVISIONING_BRANCH_PHONE:}
+    admin-username: ${HALERP_PROVISIONING_ADMIN_USERNAME:}
+    admin-password: ${HALERP_PROVISIONING_ADMIN_PASSWORD:}
+    admin-first-name: ${HALERP_PROVISIONING_ADMIN_FIRST_NAME:}
+    admin-last-name: ${HALERP_PROVISIONING_ADMIN_LAST_NAME:}
+    admin-email: ${HALERP_PROVISIONING_ADMIN_EMAIL:}

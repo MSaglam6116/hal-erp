@@ -15,6 +15,7 @@ export const navigationItems: NavigationItem[] = [
   { label: 'Raporlar', path: '/app/reports', roles: ['ORG_ADMIN', 'MANAGER'], shortcut: 'F9' },
   { label: 'Tanımlar', path: '/app/definitions', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING', 'CASHIER'] },
   { label: 'Kullanıcılar', path: '/app/users', roles: ['ORG_ADMIN'] },
+  { label: 'Pilot Aktarımı', path: '/app/admin/onboarding', roles: ['ORG_ADMIN'] },
   { label: 'Denetim Kaydı', path: '/app/audit', roles: ['ORG_ADMIN', 'MANAGER'] },
   { label: 'Destek', path: '/app/support' }
 ]

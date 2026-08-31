@@ -6,6 +6,7 @@ import com.halerp.backend.inventory.api.dto.*;
 import com.halerp.backend.inventory.domain.*;
 import com.halerp.backend.inventory.persistence.*;
 import com.halerp.backend.organization.application.BranchNotFoundException;
+import com.halerp.backend.onboarding.domain.OpeningInventoryStatus;
 import com.halerp.backend.organization.domain.*;
 import com.halerp.backend.organization.persistence.BranchRepository;
 import com.halerp.backend.product.application.ProductNotFoundException;
@@ -195,6 +196,16 @@ public class StockAdjustmentService {
             if (lot.getOriginType() == LotOriginType.GOODS_RECEIPT) {
                 if (lot.getGoodsReceipt() == null || lot.getGoodsReceipt().getStatus() == GoodsReceiptStatus.REVERSED) {
                     throw new StockAdjustmentConflictException("Tersine alınmış mal kabul lotuna stok geri yüklenemez.");
+                }
+            } else if (lot.getOriginType() == LotOriginType.OPENING_INVENTORY) {
+                if (lot.getOpeningInventory() == null
+                        || lot.getOpeningInventory().getStatus() != OpeningInventoryStatus.ACTIVE) {
+                    throw new StockAdjustmentConflictException("Tersine alınmış açılış stok lotuna stok geri yüklenemez.");
+                }
+            } else if (lot.getOriginType() == LotOriginType.STOCK_TRANSFER) {
+                if (lot.getStockTransfer() == null
+                        || lot.getStockTransfer().getStatus() != StockTransferStatus.COMPLETED) {
+                    throw new StockAdjustmentConflictException("Tersine alınmış transfer lotuna stok geri yüklenemez.");
                 }
             } else if (lot.getStockAdjustment() == null
                     || lot.getStockAdjustment().getStatus() != StockAdjustmentStatus.ACTIVE) {

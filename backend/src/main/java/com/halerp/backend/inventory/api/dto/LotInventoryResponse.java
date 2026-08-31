@@ -12,6 +12,7 @@ public record LotInventoryResponse(
         UUID producerId, UUID productId, UUID goodsReceiptId, UUID goodsReceiptItemId,
         LotOriginType originType, UUID stockAdjustmentId,
         UUID stockTransferId, UUID sourceLotId, String stockTransferNumber,
+        UUID openingInventoryId, boolean openingCostKnown,
         String transferSourceBranchCode, String transferDestinationBranchCode, String sourceLotNumber,
         UnitOfMeasure unit, Instant receivedAt, boolean active,
         BigDecimal totalReceived, BigDecimal totalOutgoing, BigDecimal remainingQuantity

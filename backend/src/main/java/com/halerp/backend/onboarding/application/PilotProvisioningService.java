@@ -1,0 +1,64 @@
+package com.halerp.backend.onboarding.application;
+
+import com.halerp.backend.audit.domain.*;
+import com.halerp.backend.audit.persistence.AuditEventRepository;
+import com.halerp.backend.organization.domain.*;
+import com.halerp.backend.organization.persistence.*;
+import com.halerp.backend.user.application.UserService;
+import com.halerp.backend.user.domain.*;
+import com.halerp.backend.user.persistence.*;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.*;
+
+@Service
+public class PilotProvisioningService {
+    private final OrganizationRepository organizations; private final CompanyRepository companies;
+    private final BranchRepository branches; private final AppUserRepository users;
+    private final UserBranchAccessRepository accesses; private final AuditEventRepository audits;
+    private final PasswordEncoder passwordEncoder;
+    public PilotProvisioningService(OrganizationRepository organizations,CompanyRepository companies,
+            BranchRepository branches,AppUserRepository users,UserBranchAccessRepository accesses,
+            AuditEventRepository audits,PasswordEncoder passwordEncoder){this.organizations=organizations;this.companies=companies;
+        this.branches=branches;this.users=users;this.accesses=accesses;this.audits=audits;this.passwordEncoder=passwordEncoder;}
+
+    @Transactional
+    public ProvisioningResult provision(ProvisioningCommand c){
+        validate(c);String orgCode=code(c.organizationCode()),branchCode=code(c.branchCode()),username=UserService.normalize(c.adminUsername());
+        Optional<Organization> existing=organizations.findByCodeForUpdate(orgCode);
+        if(existing.isPresent())return verifyRetry(existing.get(),c,branchCode,username);
+        Organization organization=organizations.saveAndFlush(new Organization(c.organizationName().trim(),orgCode));
+        Company company=companies.saveAndFlush(new Company(organization,c.companyName().trim(),text(c.companyLegalName()),text(c.companyTaxNumber()),text(c.companyTaxOffice()),text(c.companyPhone()),text(c.companyEmail())));
+        Branch branch=branches.saveAndFlush(new Branch(company,c.branchName().trim(),branchCode,c.branchCity().trim(),text(c.branchDistrict()),text(c.branchAddress()),text(c.branchPhone())));
+        UserService.validatePassword(c.adminPassword());
+        AppUser admin=users.saveAndFlush(new AppUser(organization,username,text(c.adminEmail()),passwordEncoder.encode(c.adminPassword()),c.adminFirstName().trim(),c.adminLastName().trim(),Set.of(UserRole.ORG_ADMIN)));
+        accesses.saveAndFlush(new UserBranchAccess(admin,branch));
+        audits.save(new AuditEvent(organization,branch,admin,AuditEntityType.ORGANIZATION,organization.getId(),AuditAction.PROVISION,Instant.now(),Map.of("code",orgCode,"type","PILOT_PROVISIONING")));
+        return new ProvisioningResult(organization.getId(),company.getId(),branch.getId(),admin.getId(),false);
+    }
+    private ProvisioningResult verifyRetry(Organization org,ProvisioningCommand c,String branchCode,String username){
+        Optional<Company> company=companies.findByOrganizationIdAndName(org.getId(),c.companyName().trim());
+        Optional<Branch> branch=company.flatMap(x->branches.findByCompanyIdAndCode(x.getId(),branchCode));
+        Optional<AppUser> admin=users.findByOrganizationIdAndUsername(org.getId(),username);
+        boolean exact=org.getName().equals(c.organizationName().trim())&&company.isPresent()&&branch.isPresent()&&admin.isPresent()
+                &&admin.get().getRoles().contains(UserRole.ORG_ADMIN)&&accesses.existsByUserIdAndBranchId(admin.get().getId(),branch.get().getId());
+        if(!exact)throw new IllegalStateException("Organization code already exists with different or incomplete provisioning identity");
+        return new ProvisioningResult(org.getId(),company.get().getId(),branch.get().getId(),admin.get().getId(),true);
+    }
+    private static void validate(ProvisioningCommand c){
+        if(c==null)throw new IllegalStateException("Pilot provisioning configuration is missing");
+        required(c.organizationName(),"organization name",150);required(c.organizationCode(),"organization code",50);
+        required(c.companyName(),"company name",150);required(c.branchName(),"branch name",150);required(c.branchCode(),"branch code",50);required(c.branchCity(),"branch city",100);
+        required(c.adminUsername(),"administrator username",100);required(c.adminPassword(),"administrator password",255);required(c.adminFirstName(),"administrator first name",100);required(c.adminLastName(),"administrator last name",100);
+    }
+    private static void required(String v,String field,int max){if(v==null||v.isBlank()||v.trim().length()>max)throw new IllegalStateException("Pilot provisioning "+field+" is missing or invalid");}
+    private static String code(String v){return v.trim().toUpperCase(Locale.ROOT);}private static String text(String v){return v==null||v.isBlank()?null:v.trim();}
+    public record ProvisioningCommand(String organizationName,String organizationCode,String companyName,String companyLegalName,
+            String companyTaxNumber,String companyTaxOffice,String companyPhone,String companyEmail,String branchName,String branchCode,
+            String branchCity,String branchDistrict,String branchAddress,String branchPhone,String adminUsername,String adminPassword,
+            String adminFirstName,String adminLastName,String adminEmail){}
+    public record ProvisioningResult(UUID organizationId,UUID companyId,UUID branchId,UUID adminUserId,boolean alreadyProvisioned){}
+}

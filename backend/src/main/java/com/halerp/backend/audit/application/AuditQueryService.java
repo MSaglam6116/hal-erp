@@ -22,7 +22,8 @@ public class AuditQueryService {
             AuditEntityType.USER, AuditEntityType.COMPANY, AuditEntityType.CUSTOMER,
             AuditEntityType.PRODUCER, AuditEntityType.PRODUCT, AuditEntityType.COMMERCIAL_RULE,
             AuditEntityType.TREASURY_ACCOUNT, AuditEntityType.OPERATIONAL_NOTE,
-            AuditEntityType.OPERATIONAL_REMINDER);
+            AuditEntityType.OPERATIONAL_REMINDER, AuditEntityType.ORGANIZATION,
+            AuditEntityType.IMPORT_BATCH, AuditEntityType.FINANCIAL_MOVEMENT);
     private final AuditEventRepository repository; private final CurrentUser currentUser;
     private final AccessControlService accessControl;
     public AuditQueryService(AuditEventRepository repository, CurrentUser currentUser,

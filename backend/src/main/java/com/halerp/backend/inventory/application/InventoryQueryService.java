@@ -55,6 +55,8 @@ public class InventoryQueryService {
                 lot.getStockTransfer() == null ? null : lot.getStockTransfer().getId(),
                 lot.getSourceLot() == null ? null : lot.getSourceLot().getId(),
                 lot.getStockTransfer() == null ? null : lot.getStockTransfer().getTransferNumber(),
+                lot.getOpeningInventory() == null ? null : lot.getOpeningInventory().getId(),
+                lot.getOpeningUnitCost() != null,
                 lot.getStockTransfer() == null ? null : lot.getStockTransfer().getSourceBranch().getCode(),
                 lot.getStockTransfer() == null ? null : lot.getStockTransfer().getDestinationBranch().getCode(),
                 lot.getSourceLot() == null ? null : lot.getSourceLot().getLotNumber(),
@@ -77,7 +79,8 @@ public class InventoryQueryService {
                 .map(row -> new ProductLotInventoryResponse(
                         row.getLotId(), row.getLotNumber(), row.getProductId(), row.getBranchId(),
                         row.getGoodsReceiptId(), row.getGoodsReceiptItemId(), row.getOriginType(),
-                        row.getStockAdjustmentId(), row.getStockTransferId(), row.getSourceLotId(), row.getUnit(),
+                        row.getStockAdjustmentId(), row.getStockTransferId(), row.getSourceLotId(),
+                        row.getOpeningInventoryId(), row.getOpeningCostKnown(), row.getUnit(),
                         row.getReceivedAt(), row.getActive(), row.getTotalReceived(),
                         row.getTotalOutgoing(), row.getRemainingQuantity()))
                 .toList();

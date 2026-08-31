@@ -11,11 +11,15 @@ import jakarta.persistence.LockModeType;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.Collection;
+import java.util.Optional;
 
 public interface BranchRepository extends JpaRepository<Branch, UUID> {
     boolean existsByCompanyIdAndCode(UUID companyId, String code);
+    Optional<Branch> findByCompanyIdAndCode(UUID companyId, String code);
     List<Branch> findAllByCompanyIdOrderByNameAsc(UUID companyId);
     List<Branch> findAllByCompanyOrganizationIdAndActiveTrueOrderByNameAsc(UUID organizationId);
+    List<Branch> findAllByCompanyOrganizationIdAndCodeIn(UUID organizationId, Collection<String> codes);
     @EntityGraph(attributePaths = "company")
     List<Branch> findAllByCompanyOrganizationIdOrderByCompanyNameAscNameAsc(UUID organizationId);
     boolean existsByCompanyIdAndActiveTrue(UUID companyId);

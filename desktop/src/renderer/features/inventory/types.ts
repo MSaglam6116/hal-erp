@@ -4,7 +4,8 @@ export type UnitOfMeasure = DisplayUnit
 export type InventoryMovementType = 'GOODS_RECEIPT' | 'GOODS_RECEIPT_REVERSAL' | 'SALE' | 'SALE_RETURN' |
   'ADJUSTMENT_IN' | 'ADJUSTMENT_OUT' | 'WASTE' | 'ADJUSTMENT_IN_REVERSAL' |
   'ADJUSTMENT_OUT_REVERSAL' | 'WASTE_REVERSAL' | 'TRANSFER_IN' | 'TRANSFER_OUT' | 'STOCK_TRANSFER_OUT' |
-  'STOCK_TRANSFER_IN' | 'STOCK_TRANSFER_OUT_REVERSAL' | 'STOCK_TRANSFER_IN_REVERSAL'
+  'STOCK_TRANSFER_IN' | 'STOCK_TRANSFER_OUT_REVERSAL' | 'STOCK_TRANSFER_IN_REVERSAL' |
+  'OPENING_INVENTORY' | 'OPENING_INVENTORY_REVERSAL'
 
 export interface BranchInventoryResponse {
   productId: string
@@ -21,10 +22,12 @@ export interface ProductLotInventoryResponse {
   branchId: string
   goodsReceiptId: string | null
   goodsReceiptItemId: string | null
-  originType: 'GOODS_RECEIPT' | 'STOCK_ADJUSTMENT' | 'STOCK_TRANSFER'
+  originType: 'GOODS_RECEIPT' | 'STOCK_ADJUSTMENT' | 'STOCK_TRANSFER' | 'OPENING_INVENTORY'
   stockAdjustmentId: string | null
   stockTransferId: string | null
   sourceLotId: string | null
+  openingInventoryId: string | null
+  openingCostKnown: boolean
   unit: UnitOfMeasure
   receivedAt: string
   active: boolean
@@ -60,7 +63,7 @@ export interface InventoryMovementResponse {
   createdAt: string
   referenceType: string
   referenceId: string
-  sourceType: 'GOODS_RECEIPT' | 'SALE' | 'STOCK_ADJUSTMENT' | 'STOCK_TRANSFER' | null
+  sourceType: 'GOODS_RECEIPT' | 'SALE' | 'STOCK_ADJUSTMENT' | 'STOCK_TRANSFER' | 'OPENING_INVENTORY' | null
   sourceId: string | null
   sourceNumber: string | null
 }
@@ -152,6 +155,8 @@ export interface InventoryOperationSummaryResponse {
   transferOut: string | number
   transferInReversed: string | number
   transferOutReversed: string | number
+  openingInventory: string | number
+  openingInventoryReversed: string | number
   periodNetMovement: string | number
   closingStock: string | number
   currentStock: string | number

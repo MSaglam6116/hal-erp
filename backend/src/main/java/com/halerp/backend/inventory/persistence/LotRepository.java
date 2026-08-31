@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.UUID;
 import java.util.Collection;
+import java.util.Optional;
 
 public interface LotRepository extends JpaRepository<Lot, UUID> {
     boolean existsByProductId(UUID productId);
@@ -40,4 +41,7 @@ public interface LotRepository extends JpaRepository<Lot, UUID> {
             order by lot.product.id asc, lot.receivedAt asc, lot.id asc
             """)
     List<Lot> findAllByIdForAdjustmentReversal(@Param("lotIds") Collection<UUID> lotIds);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select lot from Lot lot where lot.openingInventory.id=:openingId")
+    Optional<Lot> findByOpeningInventoryIdForUpdate(@Param("openingId") UUID openingId);
 }

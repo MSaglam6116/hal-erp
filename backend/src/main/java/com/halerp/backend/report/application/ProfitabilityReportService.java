@@ -40,29 +40,37 @@ public class ProfitabilityReportService {
             ),
             lot_path as (
               select ar.allocation_id,ar.allocated_quantity,l.id as lot_id,l.origin_type,
-                     l.source_lot_id,l.goods_receipt_item_id,ar.path,ar.depth,ar.cycle
+                     l.source_lot_id,l.goods_receipt_item_id,l.opening_unit_cost,ar.path,ar.depth,ar.cycle
               from allocation_roots ar join lots l on l.id=ar.lot_id
               union all
               select lp.allocation_id,lp.allocated_quantity,l.id,l.origin_type,
-                     l.source_lot_id,l.goods_receipt_item_id,lp.path||l.id,lp.depth+1,l.id=any(lp.path)
+                     l.source_lot_id,l.goods_receipt_item_id,l.opening_unit_cost,lp.path||l.id,lp.depth+1,l.id=any(lp.path)
               from lot_path lp join lots l on l.id=lp.source_lot_id
               where lp.origin_type='STOCK_TRANSFER' and lp.depth<32 and not lp.cycle
             ),
             terminal_lots as (
               select distinct on (allocation_id) allocation_id,allocated_quantity,origin_type,
-                     goods_receipt_item_id,depth,cycle
+                     goods_receipt_item_id,opening_unit_cost,depth,cycle
               from lot_path order by allocation_id,depth desc
             ),
             allocation_cost as (
               select tl.allocation_id,tl.allocated_quantity,
                      case when not tl.cycle and tl.origin_type='GOODS_RECEIPT'
                                    and gri.id is not null and gri.unit_cost is not null and gri.unit_cost>=0
-                          then round(tl.allocated_quantity*gri.unit_cost,2) else 0::numeric end as known_cost,
-                     case when not tl.cycle and tl.origin_type='GOODS_RECEIPT'
-                                   and gri.id is not null and gri.unit_cost is not null and gri.unit_cost>=0
+                          then round(tl.allocated_quantity*gri.unit_cost,2)
+                          when not tl.cycle and tl.origin_type='OPENING_INVENTORY'
+                                   and tl.opening_unit_cost is not null and tl.opening_unit_cost>=0
+                          then round(tl.allocated_quantity*tl.opening_unit_cost,2)
+                          else 0::numeric end as known_cost,
+                     case when not tl.cycle and ((tl.origin_type='GOODS_RECEIPT'
+                                   and gri.id is not null and gri.unit_cost is not null and gri.unit_cost>=0)
+                                  or (tl.origin_type='OPENING_INVENTORY'
+                                   and tl.opening_unit_cost is not null and tl.opening_unit_cost>=0))
                           then 0::numeric else tl.allocated_quantity end as unknown_quantity,
-                     case when not tl.cycle and tl.origin_type='GOODS_RECEIPT'
-                                   and gri.id is not null and gri.unit_cost is not null and gri.unit_cost>=0
+                     case when not tl.cycle and ((tl.origin_type='GOODS_RECEIPT'
+                                   and gri.id is not null and gri.unit_cost is not null and gri.unit_cost>=0)
+                                  or (tl.origin_type='OPENING_INVENTORY'
+                                   and tl.opening_unit_cost is not null and tl.opening_unit_cost>=0))
                           then true else false end as cost_known
               from terminal_lots tl left join goods_receipt_items gri on gri.id=tl.goods_receipt_item_id
             ),

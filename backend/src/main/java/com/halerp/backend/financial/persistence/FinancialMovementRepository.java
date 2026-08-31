@@ -10,6 +10,9 @@ import java.time.LocalDate;
 import java.util.*;
 
 public interface FinancialMovementRepository extends JpaRepository<FinancialMovement, UUID> {
+    @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select movement from FinancialMovement movement join fetch movement.financialAccount where movement.id=:id")
+    Optional<FinancialMovement> findByIdForUpdate(@Param("id") UUID id);
     Optional<FinancialMovement> findByMovementTypeAndReferenceTypeAndReferenceId(
             FinancialMovementType movementType, String referenceType, UUID referenceId);
     List<FinancialMovement> findAllByFinancialAccountIdOrderByMovementDateDescCreatedAtDescIdDesc(UUID accountId);

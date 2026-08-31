@@ -13,5 +13,6 @@ public record InventoryOperationSummaryResponse(
         BigDecimal adjustmentInReversed, BigDecimal adjustmentOutReversed, BigDecimal wasteReversed,
         BigDecimal transferIn, BigDecimal transferOut,
         BigDecimal transferInReversed, BigDecimal transferOutReversed,
+        BigDecimal openingInventory, BigDecimal openingInventoryReversed,
         BigDecimal periodNetMovement, BigDecimal closingStock, BigDecimal currentStock) {
 }

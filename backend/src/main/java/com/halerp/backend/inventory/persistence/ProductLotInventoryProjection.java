@@ -18,6 +18,8 @@ public interface ProductLotInventoryProjection {
     UUID getStockAdjustmentId();
     UUID getStockTransferId();
     UUID getSourceLotId();
+    UUID getOpeningInventoryId();
+    boolean getOpeningCostKnown();
     UnitOfMeasure getUnit();
     Instant getReceivedAt();
     boolean getActive();
