@@ -29,6 +29,14 @@ public class CustomerController {
     public List<CustomerResponse> findByOrganization(@PathVariable UUID organizationId) {
         return customerService.findByOrganization(organizationId);
     }
+    @GetMapping("/organizations/{organizationId}/customers/search")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','CASHIER') and @accessControl.organization(#organizationId)")
+    public List<CustomerResponse> searchForSelection(@PathVariable UUID organizationId,
+                                                     @RequestParam(defaultValue = "") String query,
+                                                     @RequestParam(defaultValue = "true") Boolean active,
+                                                     @RequestParam(defaultValue = "20") int limit) {
+        return customerService.searchForSelection(organizationId, query, active, limit);
+    }
     @GetMapping("/customers/{id}")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','CASHIER') and @accessControl.customer(#id)")
     public CustomerResponse findById(@PathVariable UUID id) { return customerService.findById(id); }

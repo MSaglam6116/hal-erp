@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
@@ -28,6 +28,7 @@ export function NewStockAdjustmentPage(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const quantityRef=useRef<HTMLInputElement>(null)
   const dirty = productId !== '' || quantity !== '' || reason !== '' || notes !== '' || type !== 'ADJUSTMENT_IN'
   const { setDirty, guardAction } = useUnsavedChanges(dirty)
   const stock = inventory.find(row => row.productId === productId && row.unit === product?.defaultUnit)
@@ -72,9 +73,9 @@ export function NewStockAdjustmentPage(): React.JSX.Element {
     {error && <div className="page-error" role="alert">{error}</div>}
     <form className="form-card definition-form" onSubmit={event => { event.preventDefault(); if (validation) setError(validation); else setConfirming(true) }}>
       <label className="field">İşlem Türü<select value={type} disabled={busy} onChange={event => setType(event.target.value as StockAdjustmentType)}>{Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <label className="field">Ürün<ProductSelector value={productId} disabled={busy||loading} onChange={row=>{setProduct(row);setProductId(row?.id??'')}}/></label>
+      <label className="field">Ürün<ProductSelector value={productId} disabled={busy||loading} onChange={row=>{setProduct(row);setProductId(row?.id??'');if(row)requestAnimationFrame(()=>quantityRef.current?.focus())}}/></label>
       <label className="field">Birim<input value={product ? unitLabel(product.defaultUnit) : ''} readOnly placeholder="Üründen belirlenir" /></label>
-      <label className="field">Miktar<input type="number" min="0.001" step="0.001" value={quantity} disabled={busy} onChange={event => setQuantity(event.target.value)} /></label>
+      <label className="field">Miktar<input ref={quantityRef} type="number" min="0.001" step="0.001" value={quantity} disabled={busy} onChange={event => setQuantity(event.target.value)} /></label>
       <label className="field field-wide">Sebep<input maxLength={500} value={reason} disabled={busy} onChange={event => setReason(event.target.value)} placeholder="Örn. Pilot stok sayım farkı" /></label>
       <label className="field field-wide">Not (isteğe bağlı)<textarea maxLength={1000} value={notes} disabled={busy} onChange={event => setNotes(event.target.value)} /></label>
       {product && <div className="info-panel field-wide"><strong>Mevcut stok</strong><p>{formatQuantity(stock?.totalQuantity ?? 0, product.defaultUnit)}</p>{insufficient && <p className="stock-warning">Girilen miktar görüntülenen stoktan yüksek. Sunucu güncel stokla işlemi reddedecektir.</p>}</div>}

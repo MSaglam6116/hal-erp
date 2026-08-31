@@ -4,9 +4,9 @@ import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { salesApi } from './api'
 import { SaleForm } from './components/SaleForm'
-import type { BranchInventoryResponse, CustomerResponse, SaleFormValues, SaleResponse } from './types'
+import type { BranchInventoryResponse, SaleFormValues, SaleResponse } from './types'
 
-interface LoadedEdit { sale: SaleResponse; values: SaleFormValues; customers: CustomerResponse[] }
+interface LoadedEdit { sale: SaleResponse; values: SaleFormValues }
 
 export function EditSalePage(): React.JSX.Element {
   const { saleId } = useParams()
@@ -22,13 +22,10 @@ export function EditSalePage(): React.JSX.Element {
     if (!saleId || !currentUser || !selectedBranch) return
     setLoading(true); setError(null)
     try {
-      const [sale,customers,stockRows] = await Promise.all([
-        salesApi.getSale(saleId), salesApi.listCustomers(currentUser.organizationId),
-        salesApi.getInventory(selectedBranch.id)
-      ])
+      const [sale,stockRows] = await Promise.all([salesApi.getSale(saleId), salesApi.getInventory(selectedBranch.id)])
       if (sale.branchId !== selectedBranch.id) { navigate('/app/sales', { replace: true }); return }
       setInventory(new Map(stockRows.map(row => [row.productId, row])))
-      setLoaded({ sale,customers,values: {
+      setLoaded({ sale,values: {
         customerId: sale.customerId, saleNumber: sale.saleNumber, saleDate: sale.saleDate,
         notes: sale.notes ?? '', items: sale.items.map(item => ({ key: item.id, productId: item.productId,
           quantity: String(item.quantity), unit: item.unit, unitPrice: String(item.unitPrice), notes: item.notes ?? '' }))
@@ -60,7 +57,7 @@ export function EditSalePage(): React.JSX.Element {
 
   return <SaleForm key={`${loaded.sale.id}:${loaded.sale.updatedAt}`} mode="edit"
     branchLabel={`${selectedBranch.code} · ${selectedBranch.name}`} organizationId={currentUser!.organizationId} initialValues={loaded.values} persistedManualRules={loaded.sale.selectedManualCommercialRules}
-    customers={loaded.customers} inventory={inventory} loadingLookups={loading}
+    inventory={inventory} loadingLookups={loading}
     refreshingStock={refreshingStock} onRefreshStock={() => void refreshInventory()}
     onSubmit={payload => salesApi.updateSale(saleId, payload)}
     onSaved={saved => navigate(`/app/sales/${saved.id}`)} onReload={() => void load()} />

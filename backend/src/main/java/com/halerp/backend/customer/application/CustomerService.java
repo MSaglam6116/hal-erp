@@ -17,6 +17,7 @@ import com.halerp.backend.shared.security.CurrentUser;
 import java.util.List;
 import java.util.UUID;
 import java.util.*;
+import org.springframework.data.domain.PageRequest;
 
 @Service
 public class CustomerService {
@@ -45,6 +46,17 @@ public class CustomerService {
     public List<CustomerResponse> findByOrganization(UUID organizationId) {
         if (!organizationRepository.existsById(organizationId)) throw new OrganizationNotFoundException(organizationId);
         List<Customer> rows=customerRepository.findAllByOrganizationIdOrderByNameAsc(organizationId);Map<UUID,CustomerRiskResponse> risks=riskMap(rows.stream().map(Customer::getId).toList());return rows.stream().map(c->toResponse(c,risks.getOrDefault(c.getId(),CustomerRiskService.normal()))).toList();
+    }
+    @Transactional(readOnly = true)
+    public List<CustomerResponse> searchForSelection(UUID organizationId, String query, Boolean active, int limit) {
+        requireCurrentOrganization(organizationId);
+        if (!organizationRepository.existsById(organizationId)) throw new OrganizationNotFoundException(organizationId);
+        String term = boundedQuery(query);
+        List<Customer> rows = customerRepository.searchForSelection(organizationId, term, active,
+                PageRequest.of(0, Math.min(50, Math.max(1, limit))));
+        Map<UUID, CustomerRiskResponse> risks = riskMap(rows.stream().map(Customer::getId).toList());
+        return rows.stream().map(customer -> toResponse(customer,
+                risks.getOrDefault(customer.getId(), CustomerRiskService.normal()))).toList();
     }
     @Transactional(readOnly = true)
     public CustomerResponse findById(UUID id) { Customer c=getCustomer(id);return toResponse(c,riskMap(List.of(id)).getOrDefault(id,CustomerRiskService.normal())); }
@@ -81,6 +93,7 @@ public class CustomerService {
     }
     private static String trimToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
     private static String normalizeEmail(String value) { String email = trimToNull(value); return email == null ? null : email.toLowerCase(Locale.ROOT); }
+    private static String boundedQuery(String value) { String term = value == null ? "" : value.trim(); return term.substring(0, Math.min(100, term.length())); }
     private void requireCurrentOrganization(UUID organizationId) { if (!currentUser.organizationId().equals(organizationId)) throw new AccessDeniedException("Access denied"); }
     private static void changed(List<String> fields, String field, Object before, Object after) { if (!Objects.equals(before, after)) fields.add(field); }
     private Map<UUID,CustomerRiskResponse> riskMap(Collection<UUID> ids){Map<UUID,CustomerRiskResponse> result=riskService.responses(ids);return result==null?Map.of():result;}

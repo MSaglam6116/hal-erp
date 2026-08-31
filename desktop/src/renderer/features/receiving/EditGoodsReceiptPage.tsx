@@ -4,14 +4,13 @@ import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { receivingApi } from './api'
 import { GoodsReceiptForm } from './components/GoodsReceiptForm'
-import type { GoodsReceiptFormValues, GoodsReceiptResponse, ProducerResponse } from './types'
+import type { GoodsReceiptFormValues, GoodsReceiptResponse } from './types'
 
 export function EditGoodsReceiptPage(): React.JSX.Element {
   const { receiptId } = useParams()
   const { currentUser, selectedBranch } = useAuth()
   const navigate = useNavigate()
   const [receipt, setReceipt] = useState<GoodsReceiptResponse | null>(null)
-  const [producers, setProducers] = useState<ProducerResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -19,11 +18,8 @@ export function EditGoodsReceiptPage(): React.JSX.Element {
     if (!receiptId || !currentUser) return
     setLoading(true); setError(null)
     try {
-      const [receiptRow,producerRows] = await Promise.all([
-        receivingApi.getReceipt(receiptId),receivingApi.listProducers(currentUser.organizationId)
-      ])
+      const receiptRow = await receivingApi.getReceipt(receiptId)
       setReceipt(receiptRow)
-      setProducers(producerRows.filter(row => row.active || row.id === receiptRow.producerId))
     } catch (caught) { setError(loadError(caught)) } finally { setLoading(false) }
   }, [receiptId, currentUser])
   useEffect(() => { void load() }, [load])
@@ -47,7 +43,7 @@ export function EditGoodsReceiptPage(): React.JSX.Element {
   }
   return <GoodsReceiptForm key={`${receipt.id}:${receipt.updatedAt}`} mode="edit"
     branchLabel={`${selectedBranch.code} · ${selectedBranch.name} · ${receipt.receiptNumber}`}
-    organizationId={currentUser!.organizationId} initialValues={initialValues} persistedManualRules={receipt.selectedManualCommercialRules} producers={producers} loadingLookups={loading}
+    organizationId={currentUser!.organizationId} initialValues={initialValues} persistedManualRules={receipt.selectedManualCommercialRules} loadingLookups={loading}
     onSubmit={payload => receivingApi.updateReceipt(receipt.id, payload)}
     onSaved={saved => navigate(`/app/receiving/${saved.id}`, { replace: true })} onReload={() => void load()} />
 }

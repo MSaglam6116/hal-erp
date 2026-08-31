@@ -33,6 +33,14 @@ public class ProducerController {
     public List<ProducerResponse> findByOrganization(@PathVariable UUID organizationId) {
         return producerService.findByOrganization(organizationId);
     }
+    @GetMapping("/organizations/{organizationId}/producers/search")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING','CASHIER') and @accessControl.organization(#organizationId)")
+    public List<ProducerResponse> searchForSelection(@PathVariable UUID organizationId,
+                                                     @RequestParam(defaultValue = "") String query,
+                                                     @RequestParam(defaultValue = "true") Boolean active,
+                                                     @RequestParam(defaultValue = "20") int limit) {
+        return producerService.searchForSelection(organizationId, query, active, limit);
+    }
 
     @GetMapping("/producers/{id}")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING','CASHIER') and @accessControl.producer(#id)")

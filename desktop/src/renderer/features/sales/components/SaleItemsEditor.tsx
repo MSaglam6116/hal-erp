@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { formatQuantity, unitLabel } from '../../../shared/format'
 import { ProductSelector } from '../../products/ProductSelector'
 import type { BranchInventoryResponse, EditableSaleItem } from '../types'
@@ -14,8 +15,13 @@ interface Props {
 
 export function SaleItemsEditor({ items, inventory, errors, disabled, refreshingStock, onChange, onRefreshStock }: Props): React.JSX.Element {
   const selectedProducts = new Set(items.map(item => item.productId).filter(Boolean))
+  const productInputs = useRef(new Map<string, HTMLInputElement>())
+  const quantityInputs = useRef(new Map<string, HTMLInputElement>())
+  const priceInputs = useRef(new Map<string, HTMLInputElement>())
   const update = (key: string, patch: Partial<EditableSaleItem>): void =>
     onChange(items.map(item => item.key === key ? { ...item, ...patch } : item))
+  const addLine = (): void => { const item=emptySaleItem();onChange([...items,item]);requestAnimationFrame(()=>productInputs.current.get(item.key)?.focus()) }
+  const removeLine = (index:number):void => { const target=items[index+1]??items[index-1];onChange(items.filter((_,candidate)=>candidate!==index));if(target)requestAnimationFrame(()=>productInputs.current.get(target.key)?.focus()) }
 
   return (
     <section className="form-card item-editor">
@@ -25,7 +31,7 @@ export function SaleItemsEditor({ items, inventory, errors, disabled, refreshing
           <button className="secondary-button" type="button" disabled={disabled || refreshingStock} onClick={onRefreshStock}>
             {refreshingStock ? 'Stok yenileniyor…' : 'Stoku Yenile'}
           </button>
-          <button className="secondary-button" type="button" disabled={disabled} onClick={() => onChange([...items, emptySaleItem()])}>+ Satır Ekle</button>
+          <button className="secondary-button" type="button" disabled={disabled} onClick={addLine}>+ Satır Ekle</button>
         </div>
       </div>
       <div className="sale-lines">
@@ -36,20 +42,22 @@ export function SaleItemsEditor({ items, inventory, errors, disabled, refreshing
             <div className="sale-line" key={item.key}>
               <span className="line-number">{index + 1}</span>
               <label className="field">Ürün
-                <ProductSelector value={item.productId} disabled={disabled} excludeIds={selectedProducts} onChange={product=>update(item.key,{productId:product?.id??'',unit:product?.defaultUnit??''})}/>
+                <ProductSelector value={item.productId} disabled={disabled} excludeIds={selectedProducts} inputRef={element=>setRef(productInputs.current,item.key,element)} onChange={product=>{update(item.key,{productId:product?.id??'',unit:product?.defaultUnit??''});if(product)requestAnimationFrame(()=>quantityInputs.current.get(item.key)?.focus())}}/>
                 {errors[`${item.key}.productId`] && <span className="field-error">{errors[`${item.key}.productId`]}</span>}
                 <span className={exceedsStock ? 'stock-info stock-warning' : 'stock-info'}>
                   Mevcut stok: {stock ? formatQuantity(stock.totalQuantity, stock.unit) : '0,000'} {stock ? '' : item.unit ? unitLabel(item.unit) : ''}
                 </span>
               </label>
               <label className="field">Miktar
-                <input inputMode="decimal" value={item.quantity} disabled={disabled}
+                <input ref={element=>setRef(quantityInputs.current,item.key,element)} inputMode="decimal" value={item.quantity} disabled={disabled}
+                  onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();priceInputs.current.get(item.key)?.focus()}}}
                   onChange={event => update(item.key, { quantity: normalizeDecimalInput(event.target.value) })} placeholder="0,000" />
                 {errors[`${item.key}.quantity`] && <span className="field-error">{errors[`${item.key}.quantity`]}</span>}
               </label>
               <label className="field short-field">Birim<input value={item.unit ? unitLabel(item.unit) : ''} disabled placeholder="—" /></label>
               <label className="field">Birim fiyat
-                <input inputMode="decimal" value={item.unitPrice} disabled={disabled}
+                <input ref={element=>setRef(priceInputs.current,item.key,element)} inputMode="decimal" value={item.unitPrice} disabled={disabled}
+                  onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();const next=items[index+1];if(next)productInputs.current.get(next.key)?.focus();else if(item.productId&&item.quantity&&item.unitPrice)addLine()}}}
                   onChange={event => update(item.key, { unitPrice: normalizeDecimalInput(event.target.value) })} placeholder="0,0000" />
                 {errors[`${item.key}.unitPrice`] && <span className="field-error">{errors[`${item.key}.unitPrice`]}</span>}
               </label>
@@ -57,7 +65,7 @@ export function SaleItemsEditor({ items, inventory, errors, disabled, refreshing
                 <input value={item.notes} maxLength={500} disabled={disabled} onChange={event => update(item.key, { notes: event.target.value })} />
               </label>
               <button className="icon-button danger-text" type="button" aria-label={`${index + 1}. satırı kaldır`}
-                disabled={disabled || items.length === 1} onClick={() => onChange(items.filter(candidate => candidate.key !== item.key))}>×</button>
+                disabled={disabled || items.length === 1} onClick={() => removeLine(index)}>×</button>
               {exceedsStock && <div className="line-error stock-line-warning">Girilen miktar görüntülenen stoktan yüksek. Kesin stok kontrolü tamamlamada yapılacaktır.</div>}
             </div>
           )
@@ -66,6 +74,8 @@ export function SaleItemsEditor({ items, inventory, errors, disabled, refreshing
     </section>
   )
 }
+
+function setRef(map:Map<string,HTMLInputElement>,key:string,element:HTMLInputElement|null):void{if(element)map.set(key,element);else map.delete(key)}
 
 export function emptySaleItem(): EditableSaleItem {
   return { key: crypto.randomUUID(), productId: '', quantity: '', unit: '', unitPrice: '', notes: '' }

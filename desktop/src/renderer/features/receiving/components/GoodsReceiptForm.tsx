@@ -6,7 +6,8 @@ import { useUnsavedChanges } from '../../../shared/UnsavedChangesContext'
 import { ReceiptItemsEditor } from './ReceiptItemsEditor'
 import { receivingApi } from '../api'
 import { useShortcutActions } from '../../../shortcuts/KeyboardShortcutsContext'
-import type { GoodsReceiptFormValues, GoodsReceiptResponse, ProducerResponse,
+import { PartySelector } from '../../parties/PartySelector'
+import type { GoodsReceiptFormValues, GoodsReceiptResponse,
   UnitOfMeasure, UpdateGoodsReceiptRequest,ManualCommercialRuleSummary,CommercialRulePreviewItem,CommercialCalculationType } from '../types'
 
 interface GoodsReceiptFormProps {
@@ -15,19 +16,17 @@ interface GoodsReceiptFormProps {
   branchLabel: string
   initialValues: GoodsReceiptFormValues
   persistedManualRules:ManualCommercialRuleSummary[]
-  producers: ProducerResponse[]
   loadingLookups: boolean
   onSubmit: (payload: UpdateGoodsReceiptRequest) => Promise<GoodsReceiptResponse>
   onSaved: (receipt: GoodsReceiptResponse) => void
   onReload?: () => void
 }
 
-export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialValues, persistedManualRules, producers, loadingLookups,
+export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialValues, persistedManualRules, loadingLookups,
   onSubmit, onSaved, onReload }: GoodsReceiptFormProps): React.JSX.Element {
   const [values, setValues] = useState(initialValues)
   const navigate = useNavigate()
   const formRef = useRef<HTMLFormElement>(null)
-  const producerRef = useRef<HTMLSelectElement>(null)
   const baseline = useRef(serialize(initialValues))
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
@@ -41,7 +40,6 @@ export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialVal
     save: () => { if (!submittingRef.current && !loadingLookups) formRef.current?.requestSubmit() },
     cancel: () => guardAction(() => navigate(mode === 'edit' ? '..' : '/app/receiving', { relative: mode === 'edit' ? 'path' : undefined }))
   })
-  useEffect(() => { if (!loadingLookups) producerRef.current?.focus() }, [loadingLookups])
   const selectedProductIds = useMemo(() => values.items.map(item => item.productId).filter(Boolean), [values.items])
   useEffect(()=>{let active=true;setRulesError(null);void Promise.all([receivingApi.selectableManualRules(organizationId,values.receiptDate),receivingApi.automaticRules(organizationId,values.receiptDate)]).then(([manual,automatic])=>{if(active){setManualRules(manual);setAutomaticRules(automatic.matchingRules)}}).catch(()=>{if(active)setRulesError('Ticari kurallar yüklenemedi.')});return()=>{active=false}},[organizationId,values.receiptDate])
   const visibleManualRules=useMemo(()=>{const byId=new Map(manualRules.map(rule=>[rule.id,rule]));for(const rule of persistedManualRules)if(!byId.has(rule.id))byId.set(rule.id,rule);return [...byId.values()]},[manualRules,persistedManualRules])
@@ -80,9 +78,8 @@ export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialVal
       <button className="primary-button compact" disabled={submitting || loadingLookups}>{submitting ? 'Kaydediliyor…' : mode === 'edit' ? 'Değişiklikleri Kaydet' : 'Taslağı Kaydet'}</button></div></header>
     {requestError && <div className="page-error" role="alert"><span>{requestError}</span>{conflict && onReload && <button type="button" className="secondary-button" onClick={() => guardAction(onReload)}>Kaydı Yenile</button>}</div>}
     <section className="form-card header-form">
-      <label className="field">Üretici<select ref={producerRef} value={values.producerId} disabled={loadingLookups || submitting}
-        onChange={event => setValues(current => ({ ...current, producerId: event.target.value }))}><option value="">Üretici seçin</option>
-        {producers.map(producer => <option key={producer.id} value={producer.id} disabled={!producer.active && producer.id !== values.producerId}>{producer.name}{producer.city ? ` · ${producer.city}` : ''}{!producer.active ? ' · Pasif' : ''}</option>)}</select>{errors.producerId && <span className="field-error">{errors.producerId}</span>}</label>
+      <label className="field">Müstahsil<PartySelector kind="producer" value={values.producerId} autoFocus disabled={submitting}
+        onChange={producer => setValues(current => ({ ...current, producerId: producer?.id ?? '' }))}/>{errors.producerId && <span className="field-error">{errors.producerId}</span>}</label>
       <label className="field">Fiş numarası<input value={values.receiptNumber} maxLength={100} disabled={submitting} onChange={event => setValues(current => ({ ...current, receiptNumber: event.target.value }))} />{errors.receiptNumber && <span className="field-error">{errors.receiptNumber}</span>}</label>
       <label className="field">Fiş tarihi<input type="date" value={values.receiptDate} disabled={submitting} onChange={event => setValues(current => ({ ...current, receiptDate: event.target.value }))} />{errors.receiptDate && <span className="field-error">{errors.receiptDate}</span>}</label>
       <label className="field notes-field">Not<textarea value={values.notes} maxLength={1000} disabled={submitting} onChange={event => setValues(current => ({ ...current, notes: event.target.value }))} rows={2} /></label>
@@ -99,7 +96,7 @@ function ruleValue(rule:{calculationType:CommercialCalculationType;ratePercent:s
 
 function validateForm(values: GoodsReceiptFormValues, selectedProductIds: string[]): Record<string, string> {
   const errors: Record<string, string> = {}
-  if (!values.producerId) errors.producerId = 'Üretici seçin.'
+  if (!values.producerId) errors.producerId = 'Müstahsil seçin.'
   if (!values.receiptNumber.trim()) errors.receiptNumber = 'Fiş numarası girin.'
   if (!values.receiptDate) errors.receiptDate = 'Fiş tarihi seçin.'
   if (values.items.length === 0) errors.items = 'En az bir ürün satırı gereklidir.'

@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import org.springframework.data.domain.PageRequest;
 
 @Service
 public class ProducerService {
@@ -47,6 +48,14 @@ public class ProducerService {
         requireOrganization(organizationId);
         return producerRepository.findAllByOrganizationIdOrderByNameAsc(organizationId).stream()
                 .map(ProducerService::toResponse).toList();
+    }
+    @Transactional(readOnly = true)
+    public List<ProducerResponse> searchForSelection(UUID organizationId, String query, Boolean active, int limit) {
+        requireCurrentOrganization(organizationId);
+        if (!organizationRepository.existsById(organizationId)) throw new OrganizationNotFoundException(organizationId);
+        String term = boundedQuery(query);
+        return producerRepository.searchForSelection(organizationId, term, active,
+                PageRequest.of(0, Math.min(50, Math.max(1, limit)))).stream().map(ProducerService::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -88,6 +97,7 @@ public class ProducerService {
     private static String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
+    private static String boundedQuery(String value) { String term = value == null ? "" : value.trim(); return term.substring(0, Math.min(100, term.length())); }
     private static String normalizeEmail(String value){String email=trimToNull(value);return email==null?null:email.toLowerCase(Locale.ROOT);}
     private void requireCurrentOrganization(UUID organizationId){if(!currentUser.organizationId().equals(organizationId))throw new AccessDeniedException("Access denied");}
     private static void changed(List<String> fields,String field,Object before,Object after){if(!Objects.equals(before,after))fields.add(field);}

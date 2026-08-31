@@ -6,7 +6,9 @@ import { useUnsavedChanges } from '../../../shared/UnsavedChangesContext'
 import { SaleItemsEditor } from './SaleItemsEditor'
 import { salesApi } from '../api'
 import { useShortcutActions } from '../../../shortcuts/KeyboardShortcutsContext'
-import type { BranchInventoryResponse, CustomerResponse, SaleFormValues,
+import { PartySelector } from '../../parties/PartySelector'
+import type { PartyOption } from '../../parties/PartySelector'
+import type { BranchInventoryResponse, SaleFormValues,
   SaleResponse, UnitOfMeasure, UpdateSaleRequest, ManualCommercialRuleSummary, CommercialRulePreviewItem, CommercialCalculationType } from '../types'
 
 interface SaleFormProps {
@@ -15,7 +17,6 @@ interface SaleFormProps {
   branchLabel: string
   initialValues: SaleFormValues
   persistedManualRules:ManualCommercialRuleSummary[]
-  customers: CustomerResponse[]
   inventory: Map<string, BranchInventoryResponse>
   loadingLookups: boolean
   refreshingStock: boolean
@@ -25,12 +26,11 @@ interface SaleFormProps {
   onReload?: () => void
 }
 
-export function SaleForm({ mode, organizationId, branchLabel, initialValues, persistedManualRules, customers, inventory, loadingLookups,
+export function SaleForm({ mode, organizationId, branchLabel, initialValues, persistedManualRules, inventory, loadingLookups,
   refreshingStock, onRefreshStock, onSubmit, onSaved, onReload }: SaleFormProps): React.JSX.Element {
   const [values, setValues] = useState(initialValues)
   const navigate = useNavigate()
   const formRef = useRef<HTMLFormElement>(null)
-  const customerRef = useRef<HTMLSelectElement>(null)
   const baseline = useRef(serialize(initialValues))
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
@@ -40,6 +40,7 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
   const [manualRules,setManualRules]=useState<ManualCommercialRuleSummary[]>([])
   const [automaticRules,setAutomaticRules]=useState<CommercialRulePreviewItem[]>([])
   const [rulesError,setRulesError]=useState<string|null>(null)
+  const [selectedCustomer,setSelectedCustomer]=useState<PartyOption|null>(null)
   const dirty = serialize(values) !== baseline.current
   const { setDirty, guardAction } = useUnsavedChanges(dirty)
   useShortcutActions({
@@ -47,10 +48,8 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
     cancel: () => guardAction(() => navigate(mode === 'edit' ? '..' : '/app/sales', { relative: mode === 'edit' ? 'path' : undefined })),
     refresh: () => { if (!submitting) onRefreshStock() }
   })
-  useEffect(() => { if (!loadingLookups) customerRef.current?.focus() }, [loadingLookups])
   useEffect(()=>{let active=true;setRulesError(null);void Promise.all([salesApi.selectableManualRules(organizationId,values.saleDate),salesApi.automaticRules(organizationId,values.saleDate)]).then(([manual,automatic])=>{if(active){setManualRules(manual);setAutomaticRules(automatic.matchingRules)}}).catch(()=>{if(active)setRulesError('Ticari kurallar yüklenemedi.')});return()=>{active=false}},[organizationId,values.saleDate])
   const visibleManualRules=useMemo(()=>{const byId=new Map(manualRules.map(rule=>[rule.id,rule]));for(const rule of persistedManualRules)if(!byId.has(rule.id))byId.set(rule.id,rule);return [...byId.values()]},[manualRules,persistedManualRules])
-  const selectedCustomer=customers.find(customer=>customer.id===values.customerId)
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
@@ -84,7 +83,7 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
         {mode === 'edit' && <span className="status-badge status-draft">Taslak</span>}</div><p>{branchLabel}</p></div>
       <div className="toolbar-actions"><Link className="secondary-link" to={mode === 'edit' ? '..' : '/app/sales'}
         relative={mode === 'edit' ? 'path' : undefined}>Vazgeç</Link>
-        <button className="primary-button compact" disabled={submitting || loadingLookups || selectedCustomer?.risk.effectiveStatus==='BLOCKED'}>
+        <button className="primary-button compact" disabled={submitting || loadingLookups || selectedCustomer?.risk?.effectiveStatus==='BLOCKED'}>
           {submitting ? 'Kaydediliyor…' : mode === 'edit' ? 'Değişiklikleri Kaydet' : 'Taslak Olarak Kaydet'}
         </button></div></header>
     {requestError && <div className="page-error" role="alert"><span>{requestError}</span>
@@ -93,10 +92,8 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
         <Link className="secondary-link" to=".." relative="path">Detaya Dön</Link>
       </div>}</div>}
     <section className="form-card header-form">
-      <label className="field">Müşteri<select ref={customerRef} value={values.customerId} disabled={loadingLookups || submitting}
-        onChange={event => setValues(current => ({ ...current, customerId: event.target.value }))}>
-        <option value="">Müşteri seçin</option>{customers.map(customer => <option value={customer.id} key={customer.id}
-          disabled={!customer.active && customer.id !== values.customerId}>{customer.name}{customer.risk.effectiveStatus==='WARNING'?' · ⚠ Risk Uyarısı':customer.risk.effectiveStatus==='BLOCKED'?' · ⛔ Satış Bloklu':''}{customer.city ? ` · ${customer.city}` : ''}{!customer.active ? ' · Pasif' : ''}</option>)}</select>
+      <label className="field">Müşteri<PartySelector kind="customer" value={values.customerId} autoFocus disabled={submitting}
+        onResolved={setSelectedCustomer} onChange={customer => { setSelectedCustomer(customer); setValues(current => ({ ...current, customerId: customer?.id ?? '' })) }}/>
         {errors.customerId && <span className="field-error">{errors.customerId}</span>}</label>
       <label className="field">Satış numarası<input value={values.saleNumber} maxLength={100} disabled={submitting}
         onChange={event => setValues(current => ({ ...current, saleNumber: event.target.value }))} />
@@ -107,7 +104,7 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
       <label className="field notes-field">Notlar<textarea rows={2} value={values.notes} maxLength={1000} disabled={submitting}
         onChange={event => setValues(current => ({ ...current, notes: event.target.value }))} /></label>
     </section>
-    {selectedCustomer?.risk.effectiveStatus!=='NORMAL'&&<section className={`customer-risk-banner ${selectedCustomer?.risk.effectiveStatus==='BLOCKED'?'blocked':'warning'}`} role="alert"><strong>{selectedCustomer?.risk.effectiveStatus==='BLOCKED'?'⛔ Bu müşteriye satış işlemi yapılamaz.':'⚠ Bu müşteri risk uyarısında.'}</strong>{selectedCustomer?.risk.reason&&<p>{selectedCustomer.risk.reason}</p>}<small>{selectedCustomer?.risk.validTo?`${selectedCustomer.risk.validTo} tarihine kadar`:'Süresiz'}</small></section>}
+    {selectedCustomer?.risk&&selectedCustomer.risk.effectiveStatus!=='NORMAL'&&<section className={`customer-risk-banner ${selectedCustomer.risk.effectiveStatus==='BLOCKED'?'blocked':'warning'}`} role="alert"><strong>{selectedCustomer.risk.effectiveStatus==='BLOCKED'?'⛔ Bu müşteriye satış işlemi yapılamaz.':'⚠ Bu müşteri risk uyarısında.'}</strong>{selectedCustomer.risk.reason&&<p>{selectedCustomer.risk.reason}</p>}<small>{selectedCustomer.risk.validTo?`${selectedCustomer.risk.validTo} tarihine kadar`:'Süresiz'}</small></section>}
     <SaleItemsEditor items={values.items} inventory={inventory} errors={errors}
       disabled={submitting || loadingLookups} refreshingStock={refreshingStock}
       onChange={items => setValues(current => ({ ...current, items }))} onRefreshStock={onRefreshStock} />

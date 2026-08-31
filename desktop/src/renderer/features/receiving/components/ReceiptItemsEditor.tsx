@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import type { EditableReceiptItem } from '../types'
 import { unitLabel } from '../format'
 import { ProductSelector } from '../../products/ProductSelector'
@@ -18,6 +19,9 @@ export function emptyReceiptItem(): EditableReceiptItem {
 
 export function ReceiptItemsEditor({ items, errors, disabled, onChange }: ReceiptItemsEditorProps): React.JSX.Element {
   const selectedProducts = new Set(items.map(item => item.productId).filter(Boolean))
+  const productInputs = useRef(new Map<string, HTMLInputElement>())
+  const quantityInputs = useRef(new Map<string, HTMLInputElement>())
+  const costInputs = useRef(new Map<string, HTMLInputElement>())
 
   function update(key: string, values: Partial<EditableReceiptItem>): void {
     onChange(items.map(item => item.key === key ? { ...item, ...values } : item))
@@ -28,13 +32,15 @@ export function ReceiptItemsEditor({ items, errors, disabled, onChange }: Receip
     next.netWeightKg = calculateNetWeight(next.grossWeightKg, next.tareWeightKg)
     update(item.key, next)
   }
+  function addLine(): void { const item=emptyReceiptItem();onChange([...items,item]);requestAnimationFrame(()=>productInputs.current.get(item.key)?.focus()) }
+  function removeLine(index:number):void { const target=items[index+1]??items[index-1];onChange(items.filter((_,candidate)=>candidate!==index));if(target)requestAnimationFrame(()=>productInputs.current.get(target.key)?.focus()) }
 
   return (
     <section className="form-card item-editor">
       <div className="section-heading">
         <div><h2>Ürün satırları</h2><p>Ürün birimi sistemdeki varsayılan birimden alınır.</p></div>
         <button type="button" className="secondary-button" disabled={disabled}
-          onClick={() => onChange([...items, emptyReceiptItem()])}>+ Satır ekle</button>
+          onClick={addLine}>+ Satır Ekle</button>
       </div>
       {errors.items && <div className="form-error">{errors.items}</div>}
       <div className="receipt-lines">
@@ -42,11 +48,12 @@ export function ReceiptItemsEditor({ items, errors, disabled, onChange }: Receip
           <div className="receipt-line" key={item.key}>
             <div className="line-number">{index + 1}</div>
             <label className="field product-field">Ürün
-              <ProductSelector value={item.productId} disabled={disabled} excludeIds={selectedProducts} onChange={product=>update(item.key,{productId:product?.id??'',unit:product?.defaultUnit??''})}/>
+              <ProductSelector value={item.productId} disabled={disabled} excludeIds={selectedProducts} inputRef={element=>setRef(productInputs.current,item.key,element)} onChange={product=>{update(item.key,{productId:product?.id??'',unit:product?.defaultUnit??''});if(product)requestAnimationFrame(()=>quantityInputs.current.get(item.key)?.focus())}}/>
               {errors[`${item.key}.productId`] && <span className="field-error">{errors[`${item.key}.productId`]}</span>}
             </label>
             <label className="field">Miktar
-              <input inputMode="decimal" value={item.quantity} disabled={disabled}
+              <input ref={element=>setRef(quantityInputs.current,item.key,element)} inputMode="decimal" value={item.quantity} disabled={disabled}
+                onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();costInputs.current.get(item.key)?.focus()}}}
                 onChange={event => update(item.key, { quantity: normalizeDecimalInput(event.target.value) })} placeholder="0,000" />
               {errors[`${item.key}.quantity`] && <span className="field-error">{errors[`${item.key}.quantity`]}</span>}
             </label>
@@ -54,12 +61,13 @@ export function ReceiptItemsEditor({ items, errors, disabled, onChange }: Receip
               <input value={item.unit ? unitLabel(item.unit) : ''} disabled placeholder="—" />
             </label>
             <label className="field">Birim maliyet
-              <input inputMode="decimal" value={item.unitCost} disabled={disabled}
+              <input ref={element=>setRef(costInputs.current,item.key,element)} inputMode="decimal" value={item.unitCost} disabled={disabled}
+                onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();const next=items[index+1];if(next)productInputs.current.get(next.key)?.focus();else if(item.productId&&item.quantity&&item.unitCost!=='')addLine()}}}
                 onChange={event => update(item.key, { unitCost: normalizeDecimalInput(event.target.value) })} placeholder="0,0000" />
               {errors[`${item.key}.unitCost`] && <span className="field-error">{errors[`${item.key}.unitCost`]}</span>}
             </label>
             <button className="icon-button danger-text" type="button" aria-label={`${index + 1}. satırı kaldır`}
-              disabled={disabled || items.length === 1} onClick={() => onChange(items.filter(candidate => candidate.key !== item.key))}>×</button>
+              disabled={disabled || items.length === 1} onClick={() => removeLine(index)}>×</button>
             <div className="line-details">
               <label className="field">Birim ağırlık (KG)
                 <input inputMode="decimal" value={item.unitWeightKg} disabled={disabled}
@@ -88,6 +96,8 @@ export function ReceiptItemsEditor({ items, errors, disabled, onChange }: Receip
     </section>
   )
 }
+
+function setRef(map:Map<string,HTMLInputElement>,key:string,element:HTMLInputElement|null):void{if(element)map.set(key,element);else map.delete(key)}
 
 function normalizeDecimalInput(value: string): string {
   return value.replace(',', '.').replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1')

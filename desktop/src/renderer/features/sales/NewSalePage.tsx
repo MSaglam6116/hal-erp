@@ -5,12 +5,11 @@ import { useAuth } from '../../auth/AuthContext'
 import { salesApi } from './api'
 import { emptySaleItem } from './components/SaleItemsEditor'
 import { SaleForm } from './components/SaleForm'
-import type { BranchInventoryResponse, CustomerResponse, SaleFormValues } from './types'
+import type { BranchInventoryResponse, SaleFormValues } from './types'
 
 export function NewSalePage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
   const navigate = useNavigate()
-  const [customers, setCustomers] = useState<CustomerResponse[]>([])
   const [inventory, setInventory] = useState(new Map<string, BranchInventoryResponse>())
   const [pageError, setPageError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -32,10 +31,9 @@ export function NewSalePage(): React.JSX.Element {
     if (!currentUser || !selectedBranch) { setLoading(false); return }
     let active = true
     setLoading(true); setPageError(null)
-    void Promise.all([salesApi.listCustomers(currentUser.organizationId),salesApi.getInventory(selectedBranch.id)])
-      .then(([customerRows,stockRows]) => {
+    void salesApi.getInventory(selectedBranch.id)
+      .then(stockRows => {
         if (!active) return
-        setCustomers(customerRows.filter(row => row.active))
         setInventory(new Map(stockRows.map(row => [row.productId, row])))
       }).catch(caught => { if (active) setPageError(errorMessage(caught, 'Satış formu verileri yüklenemedi.')) })
       .finally(() => { if (active) setLoading(false) })
@@ -44,7 +42,7 @@ export function NewSalePage(): React.JSX.Element {
 
   if (!selectedBranch || !currentUser) return <div className="feature-page"><div className="empty-state table-card"><strong>Satış için erişilebilir şube bulunmuyor.</strong></div></div>
   return <><SaleForm mode="create" branchLabel={`${selectedBranch.code} · ${selectedBranch.name}`}
-    organizationId={currentUser.organizationId} initialValues={initialValues} persistedManualRules={[]} customers={customers} inventory={inventory}
+    organizationId={currentUser.organizationId} initialValues={initialValues} persistedManualRules={[]} inventory={inventory}
     loadingLookups={loading} refreshingStock={refreshingStock} onRefreshStock={() => void loadInventory()}
     onSubmit={payload => salesApi.createSale(selectedBranch.id, payload)}
     onSaved={created => navigate(`/app/sales/${created.id}`)} />

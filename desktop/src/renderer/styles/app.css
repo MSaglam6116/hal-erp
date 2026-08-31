@@ -10,6 +10,7 @@
 body { margin: 0; min-width: 900px; min-height: 100vh; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
+button:focus-visible, a:focus-visible, [role="button"]:focus-visible { outline: 3px solid rgba(54,115,90,.35); outline-offset: 2px; }
 .eyebrow { margin: 0 0 8px; color: #36735a; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .muted { color: #6d7872; line-height: 1.55; }
 
@@ -326,3 +327,4 @@ button { cursor: pointer; }
 .shortcut-help dd span { color: #66746d; font-size: 12px; }
 @media (max-width: 720px) { .shortcut-help dl { grid-template-columns: 1fr; } }
 .product-thumbnail{display:grid;place-items:center;flex:0 0 auto;overflow:hidden;background:var(--surface-soft,#eef2f3);color:var(--text-muted,#667);border:1px solid var(--border,#d8dfe2);border-radius:8px;font-weight:700}.product-thumbnail.small{width:38px;height:38px}.product-thumbnail.large{width:160px;height:160px;border-radius:14px;font-size:2rem}.product-thumbnail img{width:100%;height:100%;object-fit:cover}.product-selector{position:relative;min-width:240px}.product-selector-input{display:flex;align-items:center}.product-selector-input input{width:100%;padding-right:2rem}.product-selector-input button{margin-left:-2rem;border:0;background:transparent;cursor:pointer;font-size:1.2rem;z-index:1}.product-selector-menu{position:absolute;z-index:40;left:0;right:0;max-height:320px;overflow:auto;background:var(--surface,#fff);border:1px solid var(--border,#d8dfe2);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.15)}.product-selector-menu>button{width:100%;display:flex;gap:.65rem;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--border,#e2e6e8);background:transparent;padding:.6rem;cursor:pointer}.product-selector-menu>button.active,.product-selector-menu>button:hover{background:var(--surface-soft,#f2f6f6)}.product-selector-menu span{display:grid;gap:.15rem}.product-selector-menu small{color:var(--text-muted,#667)}.product-selector-state{padding:.8rem;color:var(--text-muted,#667)}.product-detail-layout{display:flex;gap:1.5rem;align-items:flex-start}.product-detail-layout .detail-grid{flex:1}.product-image-editor{display:grid;gap:.75rem;justify-items:start}.product-image-editor>img{width:160px;height:160px;object-fit:cover;border-radius:14px;border:1px solid var(--border,#d8dfe2)}
+.party-selector .product-selector-menu>button{justify-content:space-between}.party-selector .product-selector-menu>button>span:first-child{min-width:0}.party-selector .risk-badge{white-space:nowrap}
