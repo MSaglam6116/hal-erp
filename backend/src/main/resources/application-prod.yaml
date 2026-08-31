@@ -1,0 +1,41 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    hikari:
+      schema: ${DATABASE_SCHEMA:public}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    url: ${DATABASE_URL}
+    user: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    enabled: true
+    validate-on-migrate: true
+    clean-disabled: true
+    baseline-on-migrate: false
+    default-schema: ${DATABASE_SCHEMA:public}
+
+halerp:
+  web:
+    cors:
+      allowed-origins: ${HALERP_CORS_ALLOWED_ORIGINS}
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
+
+logging:
+  level:
+    root: ${LOG_LEVEL:INFO}
+  file:
+    name: ${SUPPORT_LOG_DIRECTORY:./var/log}/hal-erp-backend.log
+  logback:
+    rollingpolicy:
+      file-name-pattern: ${SUPPORT_LOG_DIRECTORY:./var/log}/archive/hal-erp-backend.%d{yyyy-MM-dd}.%i.log.gz
+      max-file-size: 20MB
+      max-history: 30
+      total-size-cap: 1GB
+      clean-history-on-start: true

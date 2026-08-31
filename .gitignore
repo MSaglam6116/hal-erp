@@ -15,10 +15,15 @@ Thumbs.db
 
 # Logs
 *.log
+var/
+backups/
+support-bundles/
+.tmp-*/
 
 # Node / frontend
 node_modules/
 dist/
+desktop/release/
 
 # Tauri
 desktop/src-tauri/target/

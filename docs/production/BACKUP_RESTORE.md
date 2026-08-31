@@ -1,0 +1,57 @@
+# PostgreSQL backup and recovery
+
+## Policy and prerequisites
+
+PostgreSQL is authoritative. HAL ERP uses `pg_dump` custom-format logical archives; it never serializes JPA entities. Install PostgreSQL 17 client tools on the operator host and make `pg_dump`, `pg_restore`, `psql`, `createdb`, and `dropdb` available on `PATH`. Run daily after business hours and before every release. Keep 14 days locally and copy validated archives to access-controlled storage on a different failure domain. Restrict the backup directory to the operations account and backup service account.
+
+Configure `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `BACKUP_DIRECTORY`, and optionally `BACKUP_RETENTION_DAYS`. The password is passed only through the process-scoped PostgreSQL `PGPASSWORD` environment variable and is restored afterward; for scheduled production jobs prefer a service-account `pgpass.conf` with restricted ACLs and omit `DATABASE_PASSWORD` only after adapting the operator environment policy. Never put a password in task arguments or logs.
+
+## Manual or scheduled backup
+
+Run from the repository or deployed operations folder:
+
+```powershell
+& .\scripts\Backup-HalErp.ps1
+```
+
+Schedule the same command with Windows Task Scheduler under the restricted backup account. A successful run creates `HALERP_<database>_yyyyMMddTHHmmssZ.dump` plus matching JSON metadata. It checks `pg_dump` exit status, non-zero length, `pg_restore --list`, and SHA-256 before publishing the final filename. Partial files are removed on failure. Retention deletes only direct-child files matching the HAL ERP timestamped `.dump`/`.json` pattern; it never recursively scans or deletes arbitrary files.
+
+Verify an existing archive without restoring:
+
+```powershell
+pg_restore --list 'D:\HAL ERP Backups\HALERP_halerp_20260830T120000Z.dump'
+Get-FileHash 'D:\HAL ERP Backups\HALERP_halerp_20260830T120000Z.dump' -Algorithm SHA256
+```
+
+Compare the hash to its JSON metadata.
+
+## Restore warning and procedure
+
+**Restore replaces the entire target database.** It is an operator-only action; there is no restore API or desktop button.
+
+1. Identify and announce the exact environment and target database.
+2. Stop the backend or otherwise block all application writes and verify readiness is down.
+3. Verify the archive and metadata/hash.
+4. Run the restore script. If the target exists, it first creates and validates a fresh safety backup, then forcibly disconnects and replaces only the named database.
+5. Confirm Flyway V24 in script output.
+6. Start the backend against the restored database. Flyway validates and applies only newer approved migrations; Hibernate validates mappings.
+7. Verify readiness, login, organization/company/branch, representative counts, a completed receipt/sale, inventory movements, and financial movements.
+
+Example; confirmation is case-sensitive and deliberately names the target:
+
+```powershell
+& .\scripts\Restore-HalErp.ps1 `
+  -BackupFile 'D:\HAL ERP Backups\HALERP_halerp_20260830T120000Z.dump' `
+  -TargetDatabase 'halerp' `
+  -Confirmation 'REPLACE:halerp'
+```
+
+`-AllowMissingTarget` is only for an approved new/disposable database. The script accepts an archive only when it is a direct child of `BACKUP_DIRECTORY` and matches the HAL ERP naming pattern. Database identifiers are character-restricted; raw shell fragments are never accepted.
+
+## Disposable restore drill
+
+Use a unique database such as `halerp_restore_drill_20260830`. Back up the source, record representative source counts using read-only SQL, restore with `-AllowMissingTarget`, compare `flyway_schema_history` and those counts, then start the backend once against the disposable JDBC URL to prove Flyway/Hibernate compatibility. Stop that backend. Drop only the exact disposable database with `dropdb --force <unique-name>` after resolving and rechecking its name. Never run the drill against a customer database.
+
+Some managed PostgreSQL roles can have an empty effective `search_path` in a newly created database. Verify `current_database()`, `current_schema()`, `current_setting('search_path')`, and the existence of the `public` namespace during a drill. HAL ERP explicitly configures Hikari and Flyway to `DATABASE_SCHEMA` (default `public`), and operator SQL must qualify recovery checks such as `public.flyway_schema_history`; do not alter Flyway history or use an implicit schema to mask a failed restore.
+
+If migration fails, keep the backend stopped, preserve logs and the current database, and do not run `flyway clean`, repair, or manual DDL without an reviewed recovery decision. Application-binary rollback does not undo schema changes; a non-backward-compatible migration requires restoring the verified pre-upgrade database backup.

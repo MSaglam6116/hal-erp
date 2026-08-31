@@ -1,8 +1,9 @@
 import type { ApiError, CurrentUser, LoginRequest, LoginResponse } from '../auth/types'
 
-const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim() || 'http://localhost:8080'
-const apiBaseUrl = configuredBaseUrl.replace(/\/$/, '')
+let apiBaseUrl = ''
+export function configureApiBaseUrl(value: string): void { apiBaseUrl = value.replace(/\/$/, '') }
 export function apiHost(): string { try { return new URL(apiBaseUrl).host } catch { return 'Yapılandırılamadı' } }
+export function apiTarget(): string { return apiBaseUrl || 'Yapılandırılmadı' }
 
 let accessToken: string | null = null
 let unauthorizedHandler: (() => void) | null = null
@@ -23,6 +24,7 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (!apiBaseUrl) throw new ApiClientError({ status: 0, error: 'Configuration Error', message: 'Backend adresi yapılandırılmamış.' })
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
   if (init.body) headers.set('Content-Type', 'application/json')
@@ -60,6 +62,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 }
 
 export async function apiBlob(path:string):Promise<Blob>{
+  if(!apiBaseUrl)throw new ApiClientError({status:0,error:'Configuration Error',message:'Backend adresi yapılandırılmamış.'})
   const headers=new Headers();if(accessToken)headers.set('Authorization',`Bearer ${accessToken}`)
   let response:Response;try{response=await fetch(`${apiBaseUrl}${path}`,{headers})}catch{throw new ApiClientError({status:0,error:'Network Error',message:'Sunucuya ulaşılamıyor.'})}
   if(!response.ok){const fallback:ApiError={status:response.status,error:response.statusText,message:messageForStatus(response.status)};let details=fallback;try{details={...fallback,...(await response.json() as Partial<ApiError>)}}catch{/* Keep the status fallback for non-JSON responses. */}if(response.status===401&&accessToken)unauthorizedHandler?.();throw new ApiClientError(details)}

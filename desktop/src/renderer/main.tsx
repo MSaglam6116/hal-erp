@@ -6,13 +6,25 @@ import { AuthProvider } from './auth/AuthContext'
 import { UnsavedChangesProvider } from './shared/UnsavedChangesContext'
 import { KeyboardShortcutsProvider } from './shortcuts/KeyboardShortcutsContext'
 import './styles/app.css'
+import { configureApiBaseUrl } from './api/client'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <MemoryRouter>
-      <AuthProvider>
-        <UnsavedChangesProvider><KeyboardShortcutsProvider><App /></KeyboardShortcutsProvider></UnsavedChangesProvider>
-      </AuthProvider>
-    </MemoryRouter>
-  </StrictMode>
-)
+async function start(): Promise<void> {
+  const configuration = await window.desktop.runtimeConfig()
+  const root = createRoot(document.getElementById('root')!)
+  if (!configuration.apiBaseUrl || configuration.error) {
+    root.render(<main className="startup-error"><h1>HAL ERP başlatılamadı</h1><p>{configuration.error}</p><p>Yapılandırma dosyası: {configuration.configPath}</p></main>)
+    return
+  }
+  configureApiBaseUrl(configuration.apiBaseUrl)
+  root.render(
+    <StrictMode>
+      <MemoryRouter>
+        <AuthProvider>
+          <UnsavedChangesProvider><KeyboardShortcutsProvider><App /></KeyboardShortcutsProvider></UnsavedChangesProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    </StrictMode>
+  )
+}
+
+void start()

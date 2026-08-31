@@ -4,6 +4,15 @@ interface Window {
   desktop: Readonly<{
     platform: NodeJS.Platform
     version: () => Promise<string>
+    runtimeConfig: () => Promise<RuntimeConfiguration>
+    exportSupportInfo: (diagnostics: Record<string, unknown>) => Promise<boolean>
     setUnsavedChanges: (dirty: boolean) => void
   }>
+}
+
+interface RuntimeConfiguration {
+  apiBaseUrl: string | null
+  source: 'environment' | 'file' | 'development-default' | 'missing'
+  configPath: string
+  error: string | null
 }
