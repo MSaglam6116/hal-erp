@@ -5,8 +5,8 @@ import { useAuth } from '../../auth/AuthContext'
 import { ConfirmDialog } from '../../shared/ConfirmDialog'
 import { formatQuantity, unitLabel } from '../../shared/format'
 import { useUnsavedChanges } from '../../shared/UnsavedChangesContext'
-import { receivingApi } from '../receiving/api'
-import type { ProductResponse } from '../receiving/types'
+import { ProductSelector } from '../products/ProductSelector'
+import type { CatalogProduct } from '../products/catalog'
 import { inventoryApi } from './api'
 import type { BranchInventoryResponse, CreateStockAdjustmentRequest, StockAdjustmentType } from './types'
 
@@ -17,7 +17,7 @@ const typeLabels: Record<StockAdjustmentType, string> = {
 export function NewStockAdjustmentPage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
   const navigate = useNavigate()
-  const [products, setProducts] = useState<ProductResponse[]>([])
+  const [product,setProduct]=useState<CatalogProduct|null>(null)
   const [inventory, setInventory] = useState<BranchInventoryResponse[]>([])
   const [type, setType] = useState<StockAdjustmentType>('ADJUSTMENT_IN')
   const [productId, setProductId] = useState('')
@@ -30,7 +30,6 @@ export function NewStockAdjustmentPage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const dirty = productId !== '' || quantity !== '' || reason !== '' || notes !== '' || type !== 'ADJUSTMENT_IN'
   const { setDirty, guardAction } = useUnsavedChanges(dirty)
-  const product = products.find(row => row.id === productId)
   const stock = inventory.find(row => row.productId === productId && row.unit === product?.defaultUnit)
   const insufficient = type !== 'ADJUSTMENT_IN' && !!quantity && Number(quantity) > Number(stock?.totalQuantity ?? 0)
   const allowed = currentUser?.roles.some(role => role === 'ORG_ADMIN' || role === 'MANAGER') ?? false
@@ -38,9 +37,8 @@ export function NewStockAdjustmentPage(): React.JSX.Element {
   useEffect(() => {
     if (!currentUser || !selectedBranch || !allowed) return
     let active = true; setLoading(true); setError(null)
-    void Promise.all([receivingApi.listProducts(currentUser.organizationId),
-      inventoryApi.getBranchInventory(selectedBranch.id)]).then(([productRows, stockRows]) => {
-      if (active) { setProducts(productRows.filter(row => row.active)); setInventory(stockRows) }
+    void inventoryApi.getBranchInventory(selectedBranch.id).then(stockRows => {
+      if(active)setInventory(stockRows)
     }).catch(caught => { if (active) setError(message(caught, 'Stok düzeltme bilgileri yüklenemedi.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -74,7 +72,7 @@ export function NewStockAdjustmentPage(): React.JSX.Element {
     {error && <div className="page-error" role="alert">{error}</div>}
     <form className="form-card definition-form" onSubmit={event => { event.preventDefault(); if (validation) setError(validation); else setConfirming(true) }}>
       <label className="field">İşlem Türü<select value={type} disabled={busy} onChange={event => setType(event.target.value as StockAdjustmentType)}>{Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <label className="field">Ürün<select value={productId} disabled={busy || loading} onChange={event => setProductId(event.target.value)}><option value="">Ürün seçin</option>{products.map(row => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></label>
+      <label className="field">Ürün<ProductSelector value={productId} disabled={busy||loading} onChange={row=>{setProduct(row);setProductId(row?.id??'')}}/></label>
       <label className="field">Birim<input value={product ? unitLabel(product.defaultUnit) : ''} readOnly placeholder="Üründen belirlenir" /></label>
       <label className="field">Miktar<input type="number" min="0.001" step="0.001" value={quantity} disabled={busy} onChange={event => setQuantity(event.target.value)} /></label>
       <label className="field field-wide">Sebep<input maxLength={500} value={reason} disabled={busy} onChange={event => setReason(event.target.value)} placeholder="Örn. Pilot stok sayım farkı" /></label>

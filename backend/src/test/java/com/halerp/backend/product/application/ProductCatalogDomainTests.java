@@ -1,0 +1,8 @@
+package com.halerp.backend.product.application;
+
+import com.halerp.backend.organization.domain.Organization;import com.halerp.backend.product.domain.*;import com.halerp.backend.shared.domain.UnitOfMeasure;import org.junit.jupiter.api.Test;import static org.assertj.core.api.Assertions.*;
+
+class ProductCatalogDomainTests{
+ @Test void turkishSearchNormalizationAndDisplayAreDeterministic(){assertThat(ProductTextNormalizer.fold("  Çeri İncir  ")).isEqualTo("CERI INCIR");Organization org=new Organization("Org","ORG");ProductCatalogOption variety=new ProductCatalogOption(org,ProductCatalogOptionType.VARIETY,"Salkım","SALKIM"),grade=new ProductCatalogOption(org,ProductCatalogOptionType.GRADE,"1. Sınıf","1. SINIF");Product product=new Product(org,"DOM-1","Domates",null,variety,grade,UnitOfMeasure.KG,ProductTextNormalizer.search("DOM-1","Domates","Salkım","1. Sınıf"));assertThat(ProductService.toResponse(product).displayName()).isEqualTo("Domates · Salkım · 1. Sınıf");assertThat(product.getName()).isEqualTo("Domates");}
+ @Test void sameNameDifferentVarietyRemainsLegal(){Organization org=new Organization("Org","ORG");ProductCatalogOption cherry=new ProductCatalogOption(org,ProductCatalogOptionType.VARIETY,"Çeri","CERI"),cluster=new ProductCatalogOption(org,ProductCatalogOptionType.VARIETY,"Salkım","SALKIM");Product first=new Product(org,"DOM-C","Domates",null,cherry,null,UnitOfMeasure.KG,ProductTextNormalizer.search("DOM-C","Domates","Çeri"));Product second=new Product(org,"DOM-S","Domates",null,cluster,null,UnitOfMeasure.KG,ProductTextNormalizer.search("DOM-S","Domates","Salkım"));assertThat(first.getName()).isEqualTo(second.getName());assertThat(first.getSearchText()).isNotEqualTo(second.getSearchText());}
+}

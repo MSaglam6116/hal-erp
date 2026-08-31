@@ -71,7 +71,7 @@ public class ImportChunkService {
         UUID imported=switch(batch.getImportType()){
             case CUSTOMER->customerService.create(org,new CreateCustomerRequest(CustomerType.valueOf(d.get("type")),required(d,"name"),value(d,"national_id"),value(d,"tax_number"),value(d,"tax_office"),value(d,"phone"),value(d,"email"),value(d,"city"),value(d,"district"),value(d,"address"))).id();
             case PRODUCER->producerService.create(org,new CreateProducerRequest(ProducerType.valueOf(d.get("type")),required(d,"name"),value(d,"national_id"),value(d,"tax_number"),value(d,"tax_office"),value(d,"phone"),value(d,"email"),value(d,"city"),value(d,"district"),value(d,"address"))).id();
-            case PRODUCT->productService.create(org,new CreateProductRequest(required(d,"code"),required(d,"name"),value(d,"category"),UnitOfMeasure.valueOf(d.get("unit")))).id();
+            case PRODUCT->productService.create(org,new CreateProductRequest(required(d,"code"),required(d,"name"),value(d,"category"),value(d,"variety"),value(d,"grade"),UnitOfMeasure.valueOf(d.get("unit")))).id();
             case CUSTOMER_OPENING_BALANCE->financial(batch,row,true);
             case PRODUCER_OPENING_BALANCE->financial(batch,row,false);
             case OPENING_INVENTORY->inventory(batch,row);

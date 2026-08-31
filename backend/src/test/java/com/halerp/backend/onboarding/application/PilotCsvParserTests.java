@@ -26,5 +26,11 @@ class PilotCsvParserTests {
         assertThatThrownBy(()->PilotCsvParser.parse(ImportType.PRODUCT,new byte[]{(byte)0xc3,(byte)0x28})).hasMessageContaining("UTF-8");
         assertThatThrownBy(()->parse(ImportType.PRODUCT,"code;name;unit\nP1;Domates")).hasMessageContaining("sütun sayısı");
     }
+    @Test void productTemplateRemainsBackwardCompatibleAndAcceptsOptionalCatalogFields(){
+        var oldTemplate=parse(ImportType.PRODUCT,"code;name;category;unit\nP1;Domates;Sebze;KG");
+        var catalogTemplate=parse(ImportType.PRODUCT,"code;name;category;variety;grade;unit\nP2;Domates;Sebze;Çeri;1. Sınıf;KG");
+        assertThat(oldTemplate.rows().getFirst().data()).doesNotContainKeys("variety","grade");
+        assertThat(catalogTemplate.rows().getFirst().data()).containsEntry("variety","Çeri").containsEntry("grade","1. Sınıf");
+    }
     private static PilotCsvParser.ParsedCsv parse(ImportType type,String value){return PilotCsvParser.parse(type,value.getBytes(StandardCharsets.UTF_8));}
 }

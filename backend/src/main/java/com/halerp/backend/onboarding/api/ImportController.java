@@ -45,7 +45,7 @@ public class ImportController {
     }
     private static String headers(ImportType type){return switch(type){
         case CUSTOMER,PRODUCER->"type;name;national_id;tax_number;tax_office;phone;email;city;district;address";
-        case PRODUCT->"code;name;category;unit";
+        case PRODUCT->"code;name;category;variety;grade;unit";
         case CUSTOMER_OPENING_BALANCE,PRODUCER_OPENING_BALANCE->"national_id;tax_number;amount;reason";
         case OPENING_INVENTORY->"branch_code;product_code;quantity;unit;unit_cost;reason";
     };}

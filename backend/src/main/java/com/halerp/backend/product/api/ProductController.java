@@ -32,6 +32,14 @@ public class ProductController {
     public List<ProductResponse> findByOrganization(@PathVariable UUID organizationId) {
         return productService.findByOrganization(organizationId);
     }
+    @GetMapping("/organizations/{organizationId}/products/search")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','RECEIVING') and @accessControl.organization(#organizationId)")
+    public com.halerp.backend.product.api.dto.ProductPageResponse search(@PathVariable UUID organizationId,
+            @RequestParam(defaultValue="")String query,@RequestParam(required=false)UUID categoryId,
+            @RequestParam(required=false)UUID varietyId,@RequestParam(required=false)UUID gradeId,
+            @RequestParam(required=false)Boolean active,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size){
+        return productService.search(organizationId,query,categoryId,varietyId,gradeId,active,page,size);
+    }
     @GetMapping("/products/{id}")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','RECEIVING') and @accessControl.product(#id)")
     public ProductResponse findById(@PathVariable UUID id) { return productService.findById(id); }

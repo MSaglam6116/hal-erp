@@ -1,5 +1,5 @@
 import { apiRequest } from '../../api/client'
-import type { BranchResponse, CloneCommercialRuleRequest, CommercialRuleOverlapResponse, CommercialRulePreviewRequest, CommercialRulePreviewResponse, CommercialRuleResponse, CompanyResponse, CreateBranchRequest, CreateCommercialRuleRequest, CreateCompanyRequest, CreateCustomerRequest, CreateProducerRequest, CreateProductRequest, CustomerResponse, ProducerResponse, ProductResponse, UpdateCustomerRequest, UpdateProducerRequest, UpdateProductRequest,UpdateCustomerRiskRequest,CustomerRiskResponse } from './types'
+import type { BranchResponse, CloneCommercialRuleRequest, CommercialRuleOverlapResponse, CommercialRulePreviewRequest, CommercialRulePreviewResponse, CommercialRuleResponse, CompanyResponse, CreateBranchRequest, CreateCommercialRuleRequest, CreateCompanyRequest, CreateCustomerRequest, CreateProducerRequest, CreateProductRequest, CustomerResponse, ProducerResponse, ProductResponse, UpdateCustomerRequest, UpdateProducerRequest, UpdateProductRequest,UpdateCustomerRiskRequest,CustomerRiskResponse,PageResponse,ProductCatalogOption } from './types'
 
 function active<T>(path: string, value: boolean): Promise<T> {
   return apiRequest<T>(path, { method: 'PATCH', body: JSON.stringify({ active: value }) })
@@ -17,10 +17,14 @@ export const definitionsApi = {
   updateProducer: (id: string, body: UpdateProducerRequest) => apiRequest<ProducerResponse>(`/api/producers/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   setProducerActive: (id: string, value: boolean) => active<ProducerResponse>(`/api/producers/${id}/active`, value),
   listProducts: (organizationId: string) => apiRequest<ProductResponse[]>(`/api/organizations/${organizationId}/products`),
+  searchProducts:(organizationId:string,query:string)=>apiRequest<PageResponse<ProductResponse>>(`/api/organizations/${organizationId}/products/search?${query}`),
+  listProductOptions:(organizationId:string,type:'CATEGORY'|'VARIETY'|'GRADE',active?:boolean)=>apiRequest<PageResponse<ProductCatalogOption>>(`/api/organizations/${organizationId}/product-catalog-options?type=${type}${active===undefined?'':`&active=${active}`}&size=100`),
   getProduct: (id: string) => apiRequest<ProductResponse>(`/api/products/${id}`),
   createProduct: (organizationId: string, body: CreateProductRequest) => apiRequest<ProductResponse>(`/api/organizations/${organizationId}/products`, { method: 'POST', body: JSON.stringify(body) }),
   updateProduct: (id: string, body: UpdateProductRequest) => apiRequest<ProductResponse>(`/api/products/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   setProductActive: (id: string, value: boolean) => active<ProductResponse>(`/api/products/${id}/active`, value),
+  uploadProductImage:(id:string,file:File)=>{const body=new FormData();body.append('file',file);return apiRequest<ProductResponse>(`/api/products/${id}/image`,{method:'PUT',body})},
+  removeProductImage:(id:string)=>apiRequest<ProductResponse>(`/api/products/${id}/image`,{method:'DELETE'}),
   listRules: (organizationId: string) => apiRequest<CommercialRuleResponse[]>(`/api/organizations/${organizationId}/commercial-charge-definitions`),
   getRule: (id: string) => apiRequest<CommercialRuleResponse>(`/api/commercial-charge-definitions/${id}`),
   createRule: (organizationId: string, body: CreateCommercialRuleRequest) => apiRequest<CommercialRuleResponse>(`/api/organizations/${organizationId}/commercial-charge-definitions`, { method: 'POST', body: JSON.stringify(body) }),

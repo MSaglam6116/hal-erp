@@ -6,7 +6,7 @@ import { useUnsavedChanges } from '../../../shared/UnsavedChangesContext'
 import { SaleItemsEditor } from './SaleItemsEditor'
 import { salesApi } from '../api'
 import { useShortcutActions } from '../../../shortcuts/KeyboardShortcutsContext'
-import type { BranchInventoryResponse, CustomerResponse, ProductResponse, SaleFormValues,
+import type { BranchInventoryResponse, CustomerResponse, SaleFormValues,
   SaleResponse, UnitOfMeasure, UpdateSaleRequest, ManualCommercialRuleSummary, CommercialRulePreviewItem, CommercialCalculationType } from '../types'
 
 interface SaleFormProps {
@@ -16,7 +16,6 @@ interface SaleFormProps {
   initialValues: SaleFormValues
   persistedManualRules:ManualCommercialRuleSummary[]
   customers: CustomerResponse[]
-  products: ProductResponse[]
   inventory: Map<string, BranchInventoryResponse>
   loadingLookups: boolean
   refreshingStock: boolean
@@ -26,7 +25,7 @@ interface SaleFormProps {
   onReload?: () => void
 }
 
-export function SaleForm({ mode, organizationId, branchLabel, initialValues, persistedManualRules, customers, products, inventory, loadingLookups,
+export function SaleForm({ mode, organizationId, branchLabel, initialValues, persistedManualRules, customers, inventory, loadingLookups,
   refreshingStock, onRefreshStock, onSubmit, onSaved, onReload }: SaleFormProps): React.JSX.Element {
   const [values, setValues] = useState(initialValues)
   const navigate = useNavigate()
@@ -109,7 +108,7 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
         onChange={event => setValues(current => ({ ...current, notes: event.target.value }))} /></label>
     </section>
     {selectedCustomer?.risk.effectiveStatus!=='NORMAL'&&<section className={`customer-risk-banner ${selectedCustomer?.risk.effectiveStatus==='BLOCKED'?'blocked':'warning'}`} role="alert"><strong>{selectedCustomer?.risk.effectiveStatus==='BLOCKED'?'⛔ Bu müşteriye satış işlemi yapılamaz.':'⚠ Bu müşteri risk uyarısında.'}</strong>{selectedCustomer?.risk.reason&&<p>{selectedCustomer.risk.reason}</p>}<small>{selectedCustomer?.risk.validTo?`${selectedCustomer.risk.validTo} tarihine kadar`:'Süresiz'}</small></section>}
-    <SaleItemsEditor items={values.items} products={products} inventory={inventory} errors={errors}
+    <SaleItemsEditor items={values.items} inventory={inventory} errors={errors}
       disabled={submitting || loadingLookups} refreshingStock={refreshingStock}
       onChange={items => setValues(current => ({ ...current, items }))} onRefreshStock={onRefreshStock} />
     <CommercialRulesSection automaticRules={automaticRules} manualRules={visibleManualRules} selectedIds={values.selectedManualCommercialRuleIds} currentDate={values.saleDate} error={rulesError} disabled={submitting} onToggle={id=>setValues(current=>({...current,selectedManualCommercialRuleIds:current.selectedManualCommercialRuleIds.includes(id)?current.selectedManualCommercialRuleIds.filter(value=>value!==id):[...current.selectedManualCommercialRuleIds,id]}))}/>

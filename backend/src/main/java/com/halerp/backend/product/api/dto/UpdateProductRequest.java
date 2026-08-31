@@ -8,5 +8,7 @@ import jakarta.validation.constraints.Size;
 public record UpdateProductRequest(
         @NotBlank @Size(max = 150) String name,
         @Size(max = 100) String category,
+        @Size(max = 100) String variety,
+        @Size(max = 100) String grade,
         @NotNull UnitOfMeasure defaultUnit
-) {}
+) { public UpdateProductRequest(String name,String category,UnitOfMeasure defaultUnit){this(name,category,null,null,defaultUnit);} }

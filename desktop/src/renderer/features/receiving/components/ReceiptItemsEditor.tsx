@@ -1,9 +1,9 @@
-import type { EditableReceiptItem, ProductResponse } from '../types'
+import type { EditableReceiptItem } from '../types'
 import { unitLabel } from '../format'
+import { ProductSelector } from '../../products/ProductSelector'
 
 interface ReceiptItemsEditorProps {
   items: EditableReceiptItem[]
-  products: ProductResponse[]
   errors: Record<string, string>
   disabled: boolean
   onChange: (items: EditableReceiptItem[]) => void
@@ -16,7 +16,7 @@ export function emptyReceiptItem(): EditableReceiptItem {
   }
 }
 
-export function ReceiptItemsEditor({ items, products, errors, disabled, onChange }: ReceiptItemsEditorProps): React.JSX.Element {
+export function ReceiptItemsEditor({ items, errors, disabled, onChange }: ReceiptItemsEditorProps): React.JSX.Element {
   const selectedProducts = new Set(items.map(item => item.productId).filter(Boolean))
 
   function update(key: string, values: Partial<EditableReceiptItem>): void {
@@ -42,19 +42,7 @@ export function ReceiptItemsEditor({ items, products, errors, disabled, onChange
           <div className="receipt-line" key={item.key}>
             <div className="line-number">{index + 1}</div>
             <label className="field product-field">Ürün
-              <select value={item.productId} disabled={disabled} onChange={event => {
-                const product = products.find(candidate => candidate.id === event.target.value)
-                update(item.key, { productId: event.target.value, unit: product?.defaultUnit ?? '' })
-              }}>
-                <option value="">Ürün seçin</option>
-                {products.map(product => (
-                  <option key={product.id} value={product.id}
-                    disabled={(selectedProducts.has(product.id) && product.id !== item.productId)
-                      || (!product.active && product.id !== item.productId)}>
-                    {product.code} · {product.name}{!product.active ? ' · Pasif' : ''}
-                  </option>
-                ))}
-              </select>
+              <ProductSelector value={item.productId} disabled={disabled} excludeIds={selectedProducts} onChange={product=>update(item.key,{productId:product?.id??'',unit:product?.defaultUnit??''})}/>
               {errors[`${item.key}.productId`] && <span className="field-error">{errors[`${item.key}.productId`]}</span>}
             </label>
             <label className="field">Miktar

@@ -2,7 +2,7 @@
 
 ## Policy and prerequisites
 
-PostgreSQL is authoritative. HAL ERP uses `pg_dump` custom-format logical archives; it never serializes JPA entities. Install PostgreSQL 17 client tools on the operator host and make `pg_dump`, `pg_restore`, `psql`, `createdb`, and `dropdb` available on `PATH`. Run daily after business hours and before every release. Keep 14 days locally and copy validated archives to access-controlled storage on a different failure domain. Restrict the backup directory to the operations account and backup service account.
+PostgreSQL is authoritative for business data. Product images are optional filesystem media and are not contained in `pg_dump`. A complete recovery set therefore consists of the validated database archive plus a same-date copy of `PRODUCT_MEDIA_DIRECTORY`. Install PostgreSQL 17 client tools on the operator host and make `pg_dump`, `pg_restore`, `psql`, `createdb`, and `dropdb` available on `PATH`. Run daily after business hours and before every release. Keep 14 days locally and copy validated archives and media to access-controlled storage on a different failure domain. Restrict both directories to the operations account and backup service account.
 
 Configure `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `BACKUP_DIRECTORY`, and optionally `BACKUP_RETENTION_DAYS`. The password is passed only through the process-scoped PostgreSQL `PGPASSWORD` environment variable and is restored afterward; for scheduled production jobs prefer a service-account `pgpass.conf` with restricted ACLs and omit `DATABASE_PASSWORD` only after adapting the operator environment policy. Never put a password in task arguments or logs.
 
@@ -25,6 +25,14 @@ Get-FileHash 'D:\HAL ERP Backups\HALERP_halerp_20260830T120000Z.dump' -Algorithm
 
 Compare the hash to its JSON metadata.
 
+After the database backup succeeds, copy product media to a timestamped directory on the same protected backup volume. The destination must be new for each run; do not mirror with deletion enabled:
+
+```cmd
+robocopy "C:\ProgramData\HAL ERP\product-media" "D:\HAL ERP Backups\media_20260830T120000Z" /E /COPY:DAT /DCOPY:DAT /R:2 /W:2
+```
+
+Treat Robocopy exit codes 0–7 as success and 8 or greater as failure. Record the media directory name alongside the database JSON metadata. Product media contains no authoritative ledger state, but losing it removes catalog images.
+
 ## Restore warning and procedure
 
 **Restore replaces the entire target database.** It is an operator-only action; there is no restore API or desktop button.
@@ -33,9 +41,10 @@ Compare the hash to its JSON metadata.
 2. Stop the backend or otherwise block all application writes and verify readiness is down.
 3. Verify the archive and metadata/hash.
 4. Run the restore script. If the target exists, it first creates and validates a fresh safety backup, then forcibly disconnects and replaces only the named database.
-5. Confirm Flyway V24 in script output.
+5. Confirm the expected Flyway version (V26 for Product Catalog V2) in script output.
 6. Start the backend against the restored database. Flyway validates and applies only newer approved migrations; Hibernate validates mappings.
-7. Verify readiness, login, organization/company/branch, representative counts, a completed receipt/sale, inventory movements, and financial movements.
+7. Restore the matching media directory to the configured `PRODUCT_MEDIA_DIRECTORY` without placing it in the application install directory.
+8. Verify readiness, login, organization/company/branch, representative counts, a completed receipt/sale, inventory movements, financial movements, and a representative product image.
 
 Example; confirmation is case-sensitive and deliberately names the target:
 

@@ -65,3 +65,6 @@ The repository ignores `.env`, `.env.*`, logs, backups, support bundles, and ins
 ## Current first-start limitation
 
 Flyway creates schema only; it does not create an organization, company, or branch. An organization must currently be inserted through an approved manual database procedure before bootstrap. When all three `BOOTSTRAP_*` values are present, the initializer locks and finds that existing organization, refuses inactive/missing organizations, and creates an admin only if the organization has no users. Partial bootstrap configuration fails startup. Existing users are never overwritten, but leaving bootstrap secrets configured is unnecessary risk and they should be removed after first successful login. P3.2 must replace the manual organization step with audited provisioning.
+# Product media
+
+Set `PRODUCT_MEDIA_DIRECTORY` to a restricted, persistent directory outside the application installation directory, for example `C:\ProgramData\HAL ERP\product-media`. The backend creates tenant UUID subdirectories and generated filenames; operators must not manually rename individual media files. Include this directory in backup and restore operations as documented in `BACKUP_RESTORE.md`.

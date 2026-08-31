@@ -30,6 +30,7 @@ Her dosya `yükle → parse → normalize → doğrula → önizle → karar →
 - Ondalık ayırıcı olarak virgül veya nokta kullanılabilir; ikisini aynı değerde kullanmak yasaktır. Binlik ayırıcı yoktur.
 - Tarih dosyada değil, açılış batch'i oluşturulurken ISO `YYYY-MM-DD` olarak seçilir.
 - Birimler: `KG`, `PIECE`, `CRATE`, `BOX`, `BAG`. Tipler: `INDIVIDUAL`, `COMPANY`.
+- Ürün dosyasında `category`, `variety` ve `grade` isteğe bağlıdır. Bu sütunları içermeyen P3.2 ürün şablonları geçerli kalır.
 - Tanınmayan/tekrarlı başlık, bozuk tırnak, geçersiz UTF-8 ve formül önekli metin reddedilir. Orijinal dosya diskte tutulmaz; yalnız normalize edilmiş, sınırlı staging verisi saklanır.
 
 Şablonlar `docs/onboarding/templates` altındadır ve aynı şablonlar Onboarding ekranından indirilebilir. Örnekler gerçek kişi veya müşteri verisi değildir.

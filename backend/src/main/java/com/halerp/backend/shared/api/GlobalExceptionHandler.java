@@ -26,6 +26,10 @@ import com.halerp.backend.producer.application.ProducerNotFoundException;
 import com.halerp.backend.product.application.DuplicateProductCodeException;
 import com.halerp.backend.product.application.ProductNotFoundException;
 import com.halerp.backend.product.application.ProductUnitChangeConflictException;
+import com.halerp.backend.product.application.ProductCatalogException;
+import com.halerp.backend.product.application.InvalidProductImageException;
+import com.halerp.backend.product.application.ProductImageNotFoundException;
+import com.halerp.backend.product.application.ProductMediaStorageException;
 import com.halerp.backend.receiving.application.DuplicateReceiptNumberException;
 import com.halerp.backend.receiving.application.GoodsReceiptNotFoundException;
 import com.halerp.backend.receiving.application.GoodsReceiptReversalConflictException;
@@ -65,6 +69,7 @@ public class GlobalExceptionHandler {
             ProducerPaymentNotFoundException.class,
             ProducerNotFoundException.class,
             ProductNotFoundException.class,
+            ProductImageNotFoundException.class,
             GoodsReceiptNotFoundException.class,
             LotNotFoundException.class,
             StockAdjustmentNotFoundException.class,
@@ -111,7 +116,7 @@ public class GlobalExceptionHandler {
             DuplicateUsernameException.class,
             StockAdjustmentConflictException.class
             ,StockTransferConflictException.class, UserAccessConflictException.class,
-            OrganizationStructureConflictException.class, ProductUnitChangeConflictException.class, TreasuryConflictException.class
+            OrganizationStructureConflictException.class, ProductUnitChangeConflictException.class, ProductCatalogException.class, TreasuryConflictException.class
             ,InvalidManualCommercialRuleSelectionException.class, CustomerRiskBlockedException.class,ReportExportLimitException.class,
             OperationalConflictException.class
     })
@@ -122,6 +127,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidCustomerRiskRequestException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidCustomerRiskRequest(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.BAD_REQUEST,exception.getMessage(),request,Map.of());}
+
+    @ExceptionHandler(InvalidProductImageException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidProductImage(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.BAD_REQUEST,exception.getMessage(),request,Map.of());}
+
+    @ExceptionHandler(ProductMediaStorageException.class)
+    public ResponseEntity<ApiErrorResponse> handleProductMediaStorage(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.INTERNAL_SERVER_ERROR,"Ürün görseli depolanamadı.",request,Map.of());}
 
     @ExceptionHandler(InvalidOperationalRequestException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidOperationalRequest(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.BAD_REQUEST,exception.getMessage(),request,Map.of());}

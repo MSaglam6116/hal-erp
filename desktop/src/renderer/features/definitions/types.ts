@@ -22,9 +22,11 @@ export interface ProducerResponse {
 export interface CreateProducerRequest extends Omit<ProducerResponse, 'id' | 'organizationId' | 'active' | 'createdAt' | 'updatedAt'> {}
 export type UpdateProducerRequest = Pick<ProducerResponse, 'name' | 'taxOffice' | 'phone' | 'email' | 'city' | 'district' | 'address'>
 
-export interface ProductResponse { id: string; organizationId: string; code: string; name: string; category: string | null; defaultUnit: UnitOfMeasure; active: boolean; createdAt: string; updatedAt: string }
-export interface CreateProductRequest { code: string; name: string; category: string | null; defaultUnit: UnitOfMeasure }
-export type UpdateProductRequest = Pick<ProductResponse, 'name' | 'category' | 'defaultUnit'>
+export interface ProductResponse { id:string;organizationId:string;code:string;name:string;displayName:string;categoryId:string|null;category:string|null;varietyId:string|null;variety:string|null;gradeId:string|null;grade:string|null;defaultUnit:UnitOfMeasure;active:boolean;imageUrl:string|null;imageUpdatedAt:string|null;createdAt:string;updatedAt:string }
+export interface CreateProductRequest { code:string;name:string;category:string|null;variety:string|null;grade:string|null;defaultUnit:UnitOfMeasure }
+export type UpdateProductRequest = Pick<ProductResponse,'name'|'category'|'variety'|'grade'|'defaultUnit'>
+export interface PageResponse<T>{content:T[];number:number;size:number;totalElements:number;totalPages:number;first:boolean;last:boolean}
+export interface ProductCatalogOption{id:string;organizationId:string;type:'CATEGORY'|'VARIETY'|'GRADE';name:string;active:boolean;createdAt:string;updatedAt:string}
 
 export type ChargeType = 'COMMISSION' | 'MARKET_FEE' | 'SERVICE_FEE' | 'OTHER'
 export type CalculationType = 'PERCENTAGE' | 'FIXED'

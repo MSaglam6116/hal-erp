@@ -74,6 +74,7 @@ public class ImportRowValidator {
     private Validation product(UUID org, Map<String, String> d,Lookup lookup) {
         String code = boundedRequired(d.get("code"), "code", 50).toUpperCase(Locale.ROOT);
         boundedRequired(d.get("name"), "name", 150); bounded(d.get("category"), "category", 100);
+        bounded(d.get("variety"), "variety", 100); bounded(d.get("grade"), "grade", 100);
         UnitOfMeasure.valueOf(required(d.get("unit"), "unit").toUpperCase(Locale.ROOT));
         Optional<com.halerp.backend.product.domain.Product> existing=lookup==null?products.findByOrganizationIdAndCode(org,code):Optional.ofNullable(lookup.products.get(code));
         return existing

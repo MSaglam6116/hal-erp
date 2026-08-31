@@ -1,9 +1,9 @@
 import { formatQuantity, unitLabel } from '../../../shared/format'
-import type { BranchInventoryResponse, EditableSaleItem, ProductResponse } from '../types'
+import { ProductSelector } from '../../products/ProductSelector'
+import type { BranchInventoryResponse, EditableSaleItem } from '../types'
 
 interface Props {
   items: EditableSaleItem[]
-  products: ProductResponse[]
   inventory: Map<string, BranchInventoryResponse>
   errors: Record<string, string>
   disabled: boolean
@@ -12,7 +12,7 @@ interface Props {
   onRefreshStock: () => void
 }
 
-export function SaleItemsEditor({ items, products, inventory, errors, disabled, refreshingStock, onChange, onRefreshStock }: Props): React.JSX.Element {
+export function SaleItemsEditor({ items, inventory, errors, disabled, refreshingStock, onChange, onRefreshStock }: Props): React.JSX.Element {
   const selectedProducts = new Set(items.map(item => item.productId).filter(Boolean))
   const update = (key: string, patch: Partial<EditableSaleItem>): void =>
     onChange(items.map(item => item.key === key ? { ...item, ...patch } : item))
@@ -36,17 +36,7 @@ export function SaleItemsEditor({ items, products, inventory, errors, disabled, 
             <div className="sale-line" key={item.key}>
               <span className="line-number">{index + 1}</span>
               <label className="field">Ürün
-                <select value={item.productId} disabled={disabled} onChange={event => {
-                  const product = products.find(candidate => candidate.id === event.target.value)
-                  update(item.key, { productId: event.target.value, unit: product?.defaultUnit ?? '' })
-                }}>
-                  <option value="">Ürün seçin</option>
-                  {products.map(product => <option key={product.id} value={product.id}
-                    disabled={(!product.active && product.id !== item.productId)
-                      || (selectedProducts.has(product.id) && product.id !== item.productId)}>
-                    {product.code} · {product.name}{!product.active ? ' · Pasif' : ''}
-                  </option>)}
-                </select>
+                <ProductSelector value={item.productId} disabled={disabled} excludeIds={selectedProducts} onChange={product=>update(item.key,{productId:product?.id??'',unit:product?.defaultUnit??''})}/>
                 {errors[`${item.key}.productId`] && <span className="field-error">{errors[`${item.key}.productId`]}</span>}
                 <span className={exceedsStock ? 'stock-info stock-warning' : 'stock-info'}>
                   Mevcut stok: {stock ? formatQuantity(stock.totalQuantity, stock.unit) : '0,000'} {stock ? '' : item.unit ? unitLabel(item.unit) : ''}

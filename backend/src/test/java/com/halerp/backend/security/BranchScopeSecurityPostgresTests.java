@@ -220,8 +220,8 @@ class BranchScopeSecurityPostgresTests {
                 customer, organizationA, prefix + " CUSTOMER");
         update("insert into producers(id,organization_id,producer_type,name,created_at,updated_at) values (?,?,'INDIVIDUAL',?,now(),now())",
                 producer, organizationA, prefix + " PRODUCER");
-        update("insert into products(id,organization_id,code,name,default_unit,created_at,updated_at) values (?,?,?,?, 'KG',now(),now())",
-                product, organizationA, prefix, prefix + " PRODUCT");
+        update("insert into products(id,organization_id,code,name,search_text,default_unit,created_at,updated_at) values (?,?,?,?,?, 'KG',now(),now())",
+                product, organizationA, prefix, prefix + " PRODUCT", prefix + " " + prefix + " PRODUCT");
 
         BranchBusiness a1 = business(prefix + "-A1", organizationA, companyA, branchA1, customer, producer,
                 product, managerA1, new BigDecimal("5"), new BigDecimal("20"), new BigDecimal("10"),

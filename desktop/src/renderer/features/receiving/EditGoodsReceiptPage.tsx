@@ -4,7 +4,7 @@ import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { receivingApi } from './api'
 import { GoodsReceiptForm } from './components/GoodsReceiptForm'
-import type { GoodsReceiptFormValues, GoodsReceiptResponse, ProducerResponse, ProductResponse } from './types'
+import type { GoodsReceiptFormValues, GoodsReceiptResponse, ProducerResponse } from './types'
 
 export function EditGoodsReceiptPage(): React.JSX.Element {
   const { receiptId } = useParams()
@@ -12,7 +12,6 @@ export function EditGoodsReceiptPage(): React.JSX.Element {
   const navigate = useNavigate()
   const [receipt, setReceipt] = useState<GoodsReceiptResponse | null>(null)
   const [producers, setProducers] = useState<ProducerResponse[]>([])
-  const [products, setProducts] = useState<ProductResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -20,14 +19,11 @@ export function EditGoodsReceiptPage(): React.JSX.Element {
     if (!receiptId || !currentUser) return
     setLoading(true); setError(null)
     try {
-      const [receiptRow, producerRows, productRows] = await Promise.all([
-        receivingApi.getReceipt(receiptId), receivingApi.listProducers(currentUser.organizationId),
-        receivingApi.listProducts(currentUser.organizationId)
+      const [receiptRow,producerRows] = await Promise.all([
+        receivingApi.getReceipt(receiptId),receivingApi.listProducers(currentUser.organizationId)
       ])
       setReceipt(receiptRow)
-      const currentProductIds = new Set(receiptRow.items.map(item => item.productId))
       setProducers(producerRows.filter(row => row.active || row.id === receiptRow.producerId))
-      setProducts(productRows.filter(row => row.active || currentProductIds.has(row.id)))
     } catch (caught) { setError(loadError(caught)) } finally { setLoading(false) }
   }, [receiptId, currentUser])
   useEffect(() => { void load() }, [load])
@@ -51,7 +47,7 @@ export function EditGoodsReceiptPage(): React.JSX.Element {
   }
   return <GoodsReceiptForm key={`${receipt.id}:${receipt.updatedAt}`} mode="edit"
     branchLabel={`${selectedBranch.code} · ${selectedBranch.name} · ${receipt.receiptNumber}`}
-    organizationId={currentUser!.organizationId} initialValues={initialValues} persistedManualRules={receipt.selectedManualCommercialRules} producers={producers} products={products} loadingLookups={loading}
+    organizationId={currentUser!.organizationId} initialValues={initialValues} persistedManualRules={receipt.selectedManualCommercialRules} producers={producers} loadingLookups={loading}
     onSubmit={payload => receivingApi.updateReceipt(receipt.id, payload)}
     onSaved={saved => navigate(`/app/receiving/${saved.id}`, { replace: true })} onReload={() => void load()} />
 }

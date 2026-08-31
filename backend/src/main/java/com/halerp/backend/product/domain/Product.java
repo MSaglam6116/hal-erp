@@ -21,8 +21,17 @@ public class Product {
     private String code;
     @Column(nullable = false, length = 150)
     private String name;
-    @Column(length = 100)
-    private String category;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    private ProductCatalogOption category;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "variety_id")
+    private ProductCatalogOption variety;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "grade_id")
+    private ProductCatalogOption grade;
+    @Column(name="search_text",nullable=false,length=500)
+    private String searchText;
     @Enumerated(EnumType.STRING)
     @Column(name = "default_unit", nullable = false, length = 20)
     private UnitOfMeasure defaultUnit;
@@ -32,29 +41,45 @@ public class Product {
     private Instant createdAt;
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+    @Column(name="image_file_name",length=100) private String imageFileName;
+    @Column(name="image_content_type",length=30) private String imageContentType;
+    @Column(name="image_size_bytes") private Long imageSizeBytes;
+    @Column(name="image_updated_at") private Instant imageUpdatedAt;
 
     protected Product() {}
-    public Product(Organization organization, String code, String name, String category, UnitOfMeasure defaultUnit) {
+    public Product(Organization organization, String code, String name, ProductCatalogOption category,
+                   ProductCatalogOption variety, ProductCatalogOption grade, UnitOfMeasure defaultUnit,String searchText) {
         this.organization = organization;
         this.code = code;
         this.name = name;
         this.category = category;
+        this.variety = variety;
+        this.grade = grade;
         this.defaultUnit = defaultUnit;
+        this.searchText=searchText;
         this.active = true;
     }
+    public Product(Organization organization,String code,String name,String ignoredLegacyCategory,UnitOfMeasure defaultUnit){this(organization,code,name,null,null,null,defaultUnit,com.halerp.backend.product.application.ProductTextNormalizer.search(code,name,ignoredLegacyCategory));}
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
     @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
     public void setActive(boolean active) { this.active = active; }
-    public void updateDetails(String name, String category, UnitOfMeasure defaultUnit) {
-        this.name = name; this.category = category; this.defaultUnit = defaultUnit;
+    public void updateDetails(String name, ProductCatalogOption category,ProductCatalogOption variety,
+                              ProductCatalogOption grade,UnitOfMeasure defaultUnit,String searchText) {
+        this.name=name;this.category=category;this.variety=variety;this.grade=grade;this.defaultUnit=defaultUnit;this.searchText=searchText;
     }
+    public void attachImage(String fileName,String contentType,long size){imageFileName=fileName;imageContentType=contentType;imageSizeBytes=size;imageUpdatedAt=Instant.now();}
+    public void removeImage(){imageFileName=null;imageContentType=null;imageSizeBytes=null;imageUpdatedAt=null;}
     public UUID getId() { return id; }
     public Organization getOrganization() { return organization; }
     public String getCode() { return code; }
     public String getName() { return name; }
-    public String getCategory() { return category; }
+    public ProductCatalogOption getCategoryOption(){return category;} public ProductCatalogOption getVariety(){return variety;} public ProductCatalogOption getGrade(){return grade;}
+    public String getCategory(){return category==null?null:category.getName();}
+    public String getSearchText(){return searchText;}
     public UnitOfMeasure getDefaultUnit() { return defaultUnit; }
     public boolean isActive() { return active; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public String getImageFileName(){return imageFileName;} public String getImageContentType(){return imageContentType;}
+    public Long getImageSizeBytes(){return imageSizeBytes;} public Instant getImageUpdatedAt(){return imageUpdatedAt;}
 }

@@ -6,7 +6,7 @@ import { useUnsavedChanges } from '../../../shared/UnsavedChangesContext'
 import { ReceiptItemsEditor } from './ReceiptItemsEditor'
 import { receivingApi } from '../api'
 import { useShortcutActions } from '../../../shortcuts/KeyboardShortcutsContext'
-import type { GoodsReceiptFormValues, GoodsReceiptResponse, ProducerResponse, ProductResponse,
+import type { GoodsReceiptFormValues, GoodsReceiptResponse, ProducerResponse,
   UnitOfMeasure, UpdateGoodsReceiptRequest,ManualCommercialRuleSummary,CommercialRulePreviewItem,CommercialCalculationType } from '../types'
 
 interface GoodsReceiptFormProps {
@@ -16,14 +16,13 @@ interface GoodsReceiptFormProps {
   initialValues: GoodsReceiptFormValues
   persistedManualRules:ManualCommercialRuleSummary[]
   producers: ProducerResponse[]
-  products: ProductResponse[]
   loadingLookups: boolean
   onSubmit: (payload: UpdateGoodsReceiptRequest) => Promise<GoodsReceiptResponse>
   onSaved: (receipt: GoodsReceiptResponse) => void
   onReload?: () => void
 }
 
-export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialValues, persistedManualRules, producers, products, loadingLookups,
+export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialValues, persistedManualRules, producers, loadingLookups,
   onSubmit, onSaved, onReload }: GoodsReceiptFormProps): React.JSX.Element {
   const [values, setValues] = useState(initialValues)
   const navigate = useNavigate()
@@ -88,7 +87,7 @@ export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialVal
       <label className="field">Fiş tarihi<input type="date" value={values.receiptDate} disabled={submitting} onChange={event => setValues(current => ({ ...current, receiptDate: event.target.value }))} />{errors.receiptDate && <span className="field-error">{errors.receiptDate}</span>}</label>
       <label className="field notes-field">Not<textarea value={values.notes} maxLength={1000} disabled={submitting} onChange={event => setValues(current => ({ ...current, notes: event.target.value }))} rows={2} /></label>
     </section>
-    <ReceiptItemsEditor items={values.items} products={products} errors={errors} disabled={submitting || loadingLookups}
+    <ReceiptItemsEditor items={values.items} errors={errors} disabled={submitting || loadingLookups}
       onChange={items => setValues(current => ({ ...current, items }))} />
     <CommercialRulesSection automaticRules={automaticRules} manualRules={visibleManualRules} selectedIds={values.selectedManualCommercialRuleIds} currentDate={values.receiptDate} error={rulesError} disabled={submitting} onToggle={id=>setValues(current=>({...current,selectedManualCommercialRuleIds:current.selectedManualCommercialRuleIds.includes(id)?current.selectedManualCommercialRuleIds.filter(value=>value!==id):[...current.selectedManualCommercialRuleIds,id]}))}/>
     <p className="organization-notice">Nihai alım tutarı ve ticari düzeltmeler mal kabul tamamlandığında sunucu tarafından hesaplanır.</p>

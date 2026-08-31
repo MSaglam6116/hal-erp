@@ -19,6 +19,8 @@ spring:
     default-schema: ${DATABASE_SCHEMA:public}
 
 halerp:
+  product-media:
+    directory: ${PRODUCT_MEDIA_DIRECTORY}
   web:
     cors:
       allowed-origins: ${HALERP_CORS_ALLOWED_ORIGINS}
