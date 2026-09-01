@@ -34,6 +34,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.*;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.math.*;
 import java.time.Instant;
@@ -208,7 +209,8 @@ public class SaleService {
         }
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Order.desc("saleDate"), Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
-        Page<Sale> result = saleRepository.search(branchId, status, from, to, trimToNull(saleNumber), customerId, pageable);
+        Page<Sale> result = saleRepository.findAll(searchSpecification(
+                branchId, status, from, to, trimToEmpty(saleNumber), customerId), pageable);
         return new PageImpl<>(loadResponses(result.getContent()), pageable, result.getTotalElements());
     }
 
@@ -485,6 +487,24 @@ public class SaleService {
     }
     private static String normalizeNumber(String value) { return value.trim().toUpperCase(Locale.ROOT); }
     private static String trimToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
+    private static String trimToEmpty(String value) { return value == null ? "" : value.trim(); }
+
+    private static Specification<Sale> searchSpecification(UUID branchId, SaleStatus status,
+            LocalDate from, LocalDate to, String saleNumber, UUID customerId) {
+        return (root, query, builder) -> {
+            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+            predicates.add(builder.equal(root.get("branch").get("id"), branchId));
+            if (status != null) predicates.add(builder.equal(root.get("status"), status));
+            if (from != null) predicates.add(builder.greaterThanOrEqualTo(root.get("saleDate"), from));
+            if (to != null) predicates.add(builder.lessThanOrEqualTo(root.get("saleDate"), to));
+            if (!saleNumber.isBlank()) {
+                predicates.add(builder.like(builder.lower(root.get("saleNumber")),
+                        builder.lower(builder.literal("%" + saleNumber + "%"))));
+            }
+            if (customerId != null) predicates.add(builder.equal(root.get("customer").get("id"), customerId));
+            return builder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+    }
 
     private static SaleResponse toResponse(Sale sale, List<SaleItem> items,
                                            Map<UUID, List<SaleItemLotAllocation>> allocations,

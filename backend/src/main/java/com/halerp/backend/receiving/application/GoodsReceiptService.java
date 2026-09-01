@@ -41,8 +41,10 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.*;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.*;
@@ -234,8 +236,8 @@ public class GoodsReceiptService {
         }
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Order.desc("receiptDate"), Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
-        Page<GoodsReceipt> result = receiptRepository.search(branchId, status, from, to,
-                trimToNull(receiptNumber), producerId, pageable);
+        Page<GoodsReceipt> result = receiptRepository.findAll(searchSpecification(
+                branchId, status, from, to, trimToEmpty(receiptNumber), producerId), pageable);
         return new PageImpl<>(loadResponses(result.getContent()), pageable, result.getTotalElements());
     }
 
@@ -522,6 +524,24 @@ public class GoodsReceiptService {
     }
 
     private static String trimToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
+    private static String trimToEmpty(String value) { return value == null ? "" : value.trim(); }
+
+    private static Specification<GoodsReceipt> searchSpecification(UUID branchId, GoodsReceiptStatus status,
+            LocalDate from, LocalDate to, String receiptNumber, UUID producerId) {
+        return (root, query, builder) -> {
+            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+            predicates.add(builder.equal(root.get("branch").get("id"), branchId));
+            if (status != null) predicates.add(builder.equal(root.get("status"), status));
+            if (from != null) predicates.add(builder.greaterThanOrEqualTo(root.get("receiptDate"), from));
+            if (to != null) predicates.add(builder.lessThanOrEqualTo(root.get("receiptDate"), to));
+            if (!receiptNumber.isBlank()) {
+                predicates.add(builder.like(builder.lower(root.get("receiptNumber")),
+                        builder.lower(builder.literal("%" + receiptNumber + "%"))));
+            }
+            if (producerId != null) predicates.add(builder.equal(root.get("producer").get("id"), producerId));
+            return builder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+    }
     private static Set<UUID> normalizeIds(Collection<UUID> ids){return ids==null?Set.of():new HashSet<>(ids);}
 
     private record ReceiptItemKey(UUID productId, com.halerp.backend.shared.domain.UnitOfMeasure unit) {}

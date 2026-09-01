@@ -11,18 +11,10 @@ import java.util.*;
 import java.time.LocalDate;
 import com.halerp.backend.report.persistence.TransactionReportProjection;
 
-public interface SaleRepository extends JpaRepository<Sale, UUID> {
+public interface SaleRepository extends JpaRepository<Sale, UUID>, JpaSpecificationExecutor<Sale> {
     boolean existsByBranchIdAndSaleNumber(UUID branchId, String saleNumber);
     boolean existsByBranchIdAndSaleNumberAndIdNot(UUID branchId, String saleNumber, UUID id);
     List<Sale> findAllByBranchIdOrderBySaleDateDescCreatedAtDesc(UUID branchId);
-    @Query("select sale from Sale sale where sale.branch.id = :branchId " +
-            "and (:status is null or sale.status = :status) and (:fromDate is null or sale.saleDate >= :fromDate) " +
-            "and (:toDate is null or sale.saleDate <= :toDate) " +
-            "and (:number is null or lower(sale.saleNumber) like lower(concat('%', :number, '%'))) " +
-            "and (:customerId is null or sale.customer.id = :customerId)")
-    Page<Sale> search(@Param("branchId") UUID branchId, @Param("status") SaleStatus status,
-            @Param("fromDate") LocalDate from, @Param("toDate") LocalDate to,
-            @Param("number") String number, @Param("customerId") UUID customerId, Pageable pageable);
     @Query(value="select count(*) as \"transactionCount\", coalesce(sum(subtotal),0) as subtotal, coalesce(sum(charge_total),0) as \"chargeTotal\", coalesce(sum(total_amount),0) as \"totalAmount\" from sales where branch_id=:branchId and status='COMPLETED' and sale_date>=coalesce(cast(:fromDate as date),sale_date) and sale_date<=coalesce(cast(:toDate as date),sale_date)", nativeQuery=true)
     TransactionReportProjection summarizeCompleted(@Param("branchId") UUID branchId,
             @Param("fromDate") LocalDate from, @Param("toDate") LocalDate to);
