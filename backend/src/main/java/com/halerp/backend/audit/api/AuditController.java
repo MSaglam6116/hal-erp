@@ -3,7 +3,7 @@ package com.halerp.backend.audit.api;
 import com.halerp.backend.audit.api.dto.AuditEventResponse;
 import com.halerp.backend.audit.application.AuditQueryService;
 import com.halerp.backend.audit.domain.*;
-import org.springframework.data.domain.Page;
+import com.halerp.backend.shared.api.PageResponse;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -18,7 +18,7 @@ public class AuditController {
     private final AuditQueryService queryService;
     public AuditController(AuditQueryService queryService) { this.queryService = queryService; }
     @GetMapping
-    public Page<AuditEventResponse> search(
+    public PageResponse<AuditEventResponse> search(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @RequestParam(required = false) UUID actorUserId,
@@ -29,7 +29,7 @@ public class AuditController {
             @RequestParam(required = false) AuditAction action,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size) {
-        return queryService.search(from, to, actorUserId, actorUsername, branchId,
-                entityType, entityId, action, page, size);
+        return PageResponse.from(queryService.search(from, to, actorUserId, actorUsername, branchId,
+                entityType, entityId, action, page, size));
     }
 }

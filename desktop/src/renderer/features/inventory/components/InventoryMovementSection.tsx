@@ -26,7 +26,7 @@ export function InventoryMovementSection({ scope, branchId, productId, lotId }: 
   useEffect(() => { void load() }, [load])
 
   return <section className="table-card detail-section"><div className="section-heading"><div><h2>Hareket Geçmişi</h2>
-    <p>Değiştirilemez, sunucu kaynaklı stok ledger kayıtları.</p></div><div className="toolbar-actions">
+    <p>Kesinleşmiş stok hareketleri değiştirilemez ve izlenebilir biçimde saklanır.</p></div><div className="toolbar-actions">
       <label className="compact-filter">Hareket<select value={movementType} onChange={event => { setMovementType(event.target.value as InventoryMovementType | ''); setPage(0) }}>
         <option value="">Tümü</option>{movementTypes.map(type => <option key={type} value={type}>{movementTypeLabels[type]}</option>)}</select></label>
       <button type="button" className="secondary-button" disabled={loading} onClick={() => void load()}>Yenile</button></div></div>
@@ -42,7 +42,7 @@ function historyError(error: unknown): string {
   if (error instanceof ApiClientError) {
     if (error.details.status === 403) return 'Bu stok geçmişini görüntüleme yetkiniz bulunmuyor.'
     if (error.details.status === 404) return 'Kayıt bulunamadı.'
-    return error.details.message
+    return error.details.message === 'İşlem tamamlanamadı.' ? 'Stok hareketleri yüklenemedi. Lütfen tekrar deneyin.' : error.details.message
   }
-  return 'Sunucuya ulaşılamıyor.'
+  return 'Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip tekrar deneyin.'
 }

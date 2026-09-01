@@ -22,7 +22,7 @@ export const shortcutDefinitions: ShortcutDefinition[] = [
   { id: 'receiving.open', key: 'F4', label: 'Mal Kabul', description: 'Mal kabul listesini açar', category: 'Navigasyon', path: '/app/receiving', roles: ['ORG_ADMIN','MANAGER','RECEIVING'] },
   { id: 'sales.open', key: 'F5', label: 'Satış', description: 'Satış listesini açar', category: 'Navigasyon', path: '/app/sales', roles: ['ORG_ADMIN','MANAGER','SALES'] },
   { id: 'inventory.open', key: 'F6', label: 'Stok', description: 'Stok ekranını açar', category: 'Navigasyon', path: '/app/inventory', roles: ['ORG_ADMIN','MANAGER','SALES','RECEIVING'] },
-  { id: 'treasury.open', key: 'F7', label: 'Kasa ve Hesaplar', description: 'Treasury hesaplarını açar', category: 'Navigasyon', path: '/app/treasury', roles: ['ORG_ADMIN','MANAGER','CASHIER'] },
+  { id: 'treasury.open', key: 'F7', label: 'Kasa ve Hesaplar', description: 'Kasa ve hesapları açar', category: 'Navigasyon', path: '/app/treasury', roles: ['ORG_ADMIN','MANAGER','CASHIER'] },
   { id: 'dashboard.open', key: 'F8', label: 'Dashboard', description: 'Dashboard ekranını açar', category: 'Navigasyon', path: '/app' },
   { id: 'reports.open', key: 'F9', label: 'Raporlar', description: 'Raporları açar', category: 'Navigasyon', path: '/app/reports', roles: ['ORG_ADMIN','MANAGER'] },
   { id: 'sale.new', key: 's', primary: true, alt: true, label: 'Yeni Satış', description: 'Yeni satış formunu açar', category: 'Yeni Kayıt', path: '/app/sales/new', roles: ['ORG_ADMIN','MANAGER','SALES'] },

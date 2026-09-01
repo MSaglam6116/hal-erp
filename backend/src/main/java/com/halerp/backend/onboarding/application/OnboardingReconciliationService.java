@@ -37,7 +37,7 @@ public class OnboardingReconciliationService {
           where b.organization_id=:org and b.import_type='OPENING_INVENTORY' and r.result='IMPORTED'
           group by r.normalized_data->>'unit' order by unit
           """,p,(rs,n)->new OnboardingReconciliationResponse.InventoryTotals(rs.getString("unit"),rs.getBigDecimal("total"),rs.getBigDecimal("known"),rs.getBigDecimal("unknown")));
-        return new OnboardingReconciliationResponse(Map.copyOf(imports),customer,producer,inventory,"Treasury açılış ve güncel bakiyeleri mevcut Treasury hesap ekranından doğrulanır.");
+        return new OnboardingReconciliationResponse(Map.copyOf(imports),customer,producer,inventory,"Kasa ve hesapların açılış ve güncel bakiyeleri Kasa ve Hesaplar ekranından doğrulanır.");
     }
     private BigDecimal amount(ImportType type,Map<String,Object> p){Map<String,Object> values=new HashMap<>(p);values.put("type",type.name());return jdbc.queryForObject("""
       select coalesce(sum((replace(r.normalized_data->>'amount',',','.'))::numeric),0)

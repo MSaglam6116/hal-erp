@@ -14,6 +14,7 @@ import com.halerp.backend.organization.persistence.OrganizationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.*;
+import com.halerp.backend.shared.api.PageResponse;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -127,11 +128,11 @@ public class FinancialQueryService {
                     Page<FinancialMovementResponse> rows = movementRepository.findStatementMovements(
                             account.getId(), from, to, movementType, pageable).map(FinancialQueryService::toResponse);
                     return new FinancialStatementResponse(partyId, type, from, to, movementType, opening,
-                            period, opening.add(period).setScale(2), "TRY", rows);
+                            period, opening.add(period).setScale(2), "TRY", PageResponse.from(rows));
                 })
                 .orElseGet(() -> new FinancialStatementResponse(partyId, type, from, to, movementType,
                         BigDecimal.ZERO.setScale(2), BigDecimal.ZERO.setScale(2), BigDecimal.ZERO.setScale(2),
-                        "TRY", Page.empty(pageable)));
+                        "TRY", PageResponse.from(Page.empty(pageable))));
     }
     private static FinancialMovementResponse toResponse(FinancialMovement movement) {
         return new FinancialMovementResponse(movement.getId(), movement.getMovementType(), movement.getAmount(),

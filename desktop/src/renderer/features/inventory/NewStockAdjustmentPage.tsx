@@ -69,7 +69,7 @@ export function NewStockAdjustmentPage(): React.JSX.Element {
 
   return <div className="feature-page">
     <header className="page-header"><div><p className="eyebrow">Stok Kontrolü</p><h1>Stok Düzelt</h1><p>{selectedBranch.code} · {selectedBranch.name}</p></div></header>
-    <div className="info-panel"><p>Stok düzeltmeleri mevcut hareketleri değiştirmez; yeni, değiştirilemez ledger ve denetim kayıtları oluşturur.</p></div>
+    <div className="info-panel"><p>Stok düzeltmeleri mevcut hareketleri değiştirmez; yeni, değiştirilemez stok ve denetim kayıtları oluşturur.</p></div>
     {error && <div className="page-error" role="alert">{error}</div>}
     <form className="form-card definition-form" onSubmit={event => { event.preventDefault(); if (validation) setError(validation); else setConfirming(true) }}>
       <label className="field">İşlem Türü<select value={type} disabled={busy} onChange={event => setType(event.target.value as StockAdjustmentType)}>{Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>

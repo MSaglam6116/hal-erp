@@ -2,11 +2,11 @@ package com.halerp.backend.sale.api;
 
 import com.halerp.backend.sale.api.dto.*;
 import com.halerp.backend.sale.application.SaleService;
+import com.halerp.backend.shared.api.PageResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.data.domain.Page;
 import java.time.LocalDate;
 
 import java.net.URI;
@@ -31,12 +31,12 @@ public class SaleController {
     }
     @GetMapping("/branches/{branchId}/sales/search")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES') and @accessControl.branch(#branchId)")
-    public Page<SaleResponse> search(@PathVariable UUID branchId,
+    public PageResponse<SaleResponse> search(@PathVariable UUID branchId,
             @RequestParam(required = false) com.halerp.backend.sale.domain.SaleStatus status,
             @RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to,
             @RequestParam(required = false) String saleNumber, @RequestParam(required = false) UUID customerId,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size) {
-        return saleService.search(branchId, status, from, to, saleNumber, customerId, page, size);
+        return PageResponse.from(saleService.search(branchId, status, from, to, saleNumber, customerId, page, size));
     }
     @GetMapping("/sales/{id}")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES') and @accessControl.sale(#id)")

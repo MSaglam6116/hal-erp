@@ -91,7 +91,8 @@ function EmptyPanel({ title, message }: { title: string, message: string }): Rea
 function errorMessage(error: unknown): string {
   if (error instanceof ApiClientError) {
     if (error.details.status === 403) return 'Bu şubenin mal kabul kayıtlarını görüntüleme yetkiniz bulunmuyor.'
-    return error.details.message
+    return error.details.message === 'İşlem tamamlanamadı.'
+      ? 'Mal kabul kayıtları yüklenemedi. Lütfen tekrar deneyin.' : error.details.message
   }
-  return 'Mal kabul kayıtları yüklenemedi.'
+  return 'Mal kabul kayıtları yüklenemedi. Lütfen tekrar deneyin.'
 }

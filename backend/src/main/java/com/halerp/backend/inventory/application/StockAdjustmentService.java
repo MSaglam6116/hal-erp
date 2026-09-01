@@ -109,7 +109,7 @@ public class StockAdjustmentService {
                 .collect(Collectors.toSet());
         List<Lot> lockedLots = lotRepository.findAllByIdForAdjustmentReversal(lotIds);
         if (lockedLots.size() != lotIds.size()) {
-            throw new StockAdjustmentConflictException("Stok düzeltmesinin lot provenance kaydı eksik.");
+            throw new StockAdjustmentConflictException("Stok düzeltmesinin kaynak stok kaydı eksik.");
         }
         Map<UUID, Lot> lotsById = lockedLots.stream().collect(Collectors.toMap(Lot::getId, lot -> lot));
         validateOriginalMovements(adjustment, allocations);
@@ -151,7 +151,7 @@ public class StockAdjustmentService {
         Map<UUID, InventoryMovement> byReference = originals.stream().collect(Collectors.toMap(
                 InventoryMovement::getReferenceId, movement -> movement));
         if (originals.size() != allocations.size()) {
-            throw new StockAdjustmentConflictException("Stok düzeltmesinin orijinal hareket provenance kaydı eksik.");
+            throw new StockAdjustmentConflictException("Stok düzeltmesinin ilk hareket kaydı eksik.");
         }
         for (StockAdjustmentAllocation allocation : allocations) {
             InventoryMovement movement = byReference.get(allocation.getId());
@@ -168,13 +168,13 @@ public class StockAdjustmentService {
                                           List<StockAdjustmentAllocation> allocations,
                                           Map<UUID, Lot> lotsById) {
         if (allocations.size() != 1) {
-            throw new StockAdjustmentConflictException("Stok girişi provenance kaydı geçersiz.");
+            throw new StockAdjustmentConflictException("Stok girişinin kaynak kaydı geçersiz.");
         }
         StockAdjustmentAllocation allocation = allocations.getFirst();
         Lot lot = lotsById.get(allocation.getLot().getId());
         if (lot.getOriginType() != LotOriginType.STOCK_ADJUSTMENT || lot.getStockAdjustment() == null
                 || !lot.getStockAdjustment().getId().equals(adjustment.getId()) || !lot.isActive()) {
-            throw new StockAdjustmentConflictException("Stok girişi lot provenance veya lifecycle bilgisi geçersiz.");
+            throw new StockAdjustmentConflictException("Stok girişinin kaynak veya kullanım durumu bilgisi geçersiz.");
         }
         if (movementRepository.countByLotIdIn(Set.of(lot.getId())) != 1L) {
             throw consumedIncomingConflict();
@@ -232,7 +232,7 @@ public class StockAdjustmentService {
     }
 
     private static StockAdjustmentConflictException consumedIncomingConflict() {
-        return new StockAdjustmentConflictException("Bu stok girişinden daha sonra çıkış yapıldığı için işlem tersine alınamaz. Önce ilgili downstream işlemleri düzeltin.");
+        return new StockAdjustmentConflictException("Bu stok girişinden daha sonra çıkış yapıldığı için işlem tersine alınamaz. Önce bu stoktan yapılan sonraki işlemleri düzeltin.");
     }
 
     private List<StockAdjustmentAllocation> allocateOutgoing(StockAdjustment adjustment, UUID branchId,

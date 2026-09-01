@@ -72,6 +72,10 @@ function BlockingState(): React.JSX.Element {
 }
 
 function errorMessage(error: unknown): string {
-  if (error instanceof ApiClientError) return error.details.status === 403 ? 'Bu satış alanını görüntülemek için yetkiniz bulunmuyor.' : error.details.message
-  return 'Satışlar yüklenemedi.'
+  if (error instanceof ApiClientError) {
+    if (error.details.status === 403) return 'Bu satış alanını görüntülemek için yetkiniz bulunmuyor.'
+    return error.details.message === 'İşlem tamamlanamadı.'
+      ? 'Satış kayıtları yüklenemedi. Lütfen tekrar deneyin.' : error.details.message
+  }
+  return 'Satış kayıtları yüklenemedi. Lütfen tekrar deneyin.'
 }

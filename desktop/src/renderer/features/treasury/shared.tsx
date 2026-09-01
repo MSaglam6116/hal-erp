@@ -10,5 +10,5 @@ export function TreasuryAccess({ children }: { children: React.ReactNode }): Rea
 }
 export function canAdminTreasury(roles: string[]): boolean { return roles.includes('ORG_ADMIN')||roles.includes('MANAGER') }
 export function scopeLabel(account:TreasuryAccount):string{return account.branchId?`${account.branchCode} · ${account.branchName}`:'Tüm Organizasyon'}
-export function treasuryError(error:unknown,fallback:string):string { if(error instanceof ApiClientError){if(error.details.status===403)return 'Bu Treasury hesabına erişim yetkiniz bulunmuyor.';if(error.details.status===404)return 'Kasa / hesap bulunamadı.';return error.details.message}return fallback }
+export function treasuryError(error:unknown,fallback:string):string { if(error instanceof ApiClientError){if(error.details.status===403)return 'Bu kasa veya hesaba erişim yetkiniz bulunmuyor.';if(error.details.status===404)return 'Kasa / hesap bulunamadı.';return error.details.message==='İşlem tamamlanamadı.'?fallback:error.details.message}return fallback }
 export function localToday():string{const now=new Date(),offset=now.getTimezoneOffset()*60_000;return new Date(now.getTime()-offset).toISOString().slice(0,10)}

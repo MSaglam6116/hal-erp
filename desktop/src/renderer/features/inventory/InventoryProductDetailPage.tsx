@@ -54,7 +54,7 @@ export function InventoryProductDetailPage(): React.JSX.Element {
             <tr key={lot.lotId}><td><span className="fifo-position">{index + 1}</span></td><td><strong>{lot.lotNumber}</strong></td><td>{formatDateTime(lot.receivedAt)}</td><td>{unitLabel(lot.unit)}</td><td>{formatQuantity(lot.totalReceived, lot.unit)}</td><td>{formatQuantity(lot.totalOutgoing, lot.unit)}</td><td className="quantity-value">{formatQuantity(lot.remainingQuantity, lot.unit)}</td>
               <td><Link className="table-link" to={`/app/inventory/lots/${lot.lotId}`}>Lotu Aç</Link></td></tr>)}</tbody></table>}</div></section>
       <InventoryMovementSection scope="product" branchId={selectedBranch.id} productId={productId} />
-      <div className="info-panel"><h2>Ledger kaynaklı stok</h2><p>Bu miktarlar inventory hareketlerinin toplamından hesaplanır. Lot sırası ve kalan miktarlar kullanıcı tarafından değiştirilemez.</p></div>
+      <div className="info-panel"><h2>Kesinleşmiş stok</h2><p>Bu miktarlar stok hareketlerinin toplamından hesaplanır. Lot sırası ve kalan miktarlar kullanıcı tarafından değiştirilemez.</p></div>
     </>}
   </div>
 }
@@ -67,7 +67,7 @@ function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiClientError) {
     if (error.details.status === 403) return 'Bu stok detayını görüntülemek için yetkiniz bulunmuyor.'
     if (error.details.status === 404) return 'Ürün bulunamadı.'
-    return error.details.message
+    return error.details.message === 'İşlem tamamlanamadı.' ? `${fallback} Lütfen tekrar deneyin.` : error.details.message
   }
-  return fallback
+  return `${fallback} Lütfen tekrar deneyin.`
 }

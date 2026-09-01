@@ -49,7 +49,9 @@ export function SaleDetailPage(): React.JSX.Element {
       else await salesApi.cancelSale(saleId)
       setPendingAction(null)
       await load()
-    } catch (caught) { setError(errorMessage(caught, 'İşlem tamamlanamadı.')) }
+    } catch (caught) { setError(errorMessage(caught, pendingAction === 'complete'
+      ? 'Satış tamamlanamadı. Bilgileri kontrol edip tekrar deneyin.'
+      : 'Satış iptal edilemedi. Lütfen tekrar deneyin.')) }
     finally { setBusy(false) }
   }
 
@@ -79,20 +81,20 @@ export function SaleDetailPage(): React.JSX.Element {
         <div className="detail-item"><span>Son Güncelleme</span><strong>{formatDateTime(sale.updatedAt)}</strong></div>
         <div className="detail-item detail-wide"><span>Notlar</span><strong>{sale.notes || '—'}</strong></div>
       </section>
-      <section className="table-card detail-section"><div className="section-heading"><div><h2>Satış kalemleri</h2><p>Kalem toplamları backend tarafından hesaplanmıştır.</p></div></div>
+      <section className="table-card detail-section"><div className="section-heading"><div><h2>Satış kalemleri</h2><p>Kalem toplamları kaydedilen miktar ve fiyatlara göre hesaplanmıştır.</p></div></div>
         <div className="table-scroll"><table className="data-table"><thead><tr><th>Ürün</th><th>Miktar</th><th>Birim Fiyat</th><th>Satır Toplamı</th><th>Not</th></tr></thead>
           <tbody>{sale.items.map(item => <ItemWithAllocations key={item.id} item={item} productName={productNames.get(item.productId) ?? 'Bilinmeyen ürün'} completed={sale.status !== 'DRAFT'} />)}</tbody></table></div>
       </section>
-      {sale.status === 'DRAFT' ? <div className="info-panel"><h2>Taslak satış</h2><p>FIFO tahsisi ve ticari kurallar satış tamamlandığında sunucu tarafından uygulanır. Taslak kalemler stok ayırmaz.</p></div>
+      {sale.status === 'DRAFT' ? <div className="info-panel"><h2>Taslak satış</h2><p>FIFO tahsisi ve ticari kurallar satış tamamlandığında uygulanır. Taslak kalemler stok ayırmaz.</p></div>
         : <CommercialSummary sale={sale} />}
       <NotesSection entityType="SALE" entityId={sale.id}/>
       {sale.status === 'COMPLETED' && <div className="receivable-note">Bu satış müşteri carisine <strong>{formatMoney(sale.totalAmount)}</strong> borç olarak işlendi.</div>}
-      {sale.status === 'CANCELLED' && <div className="readonly-note">Bu satış iptal edilmiştir. Kayıt ve ticari snapshot’lar korunur; tamamlanmış satışlarda stok ve müşteri cari hareketleri ters kayıtlarla düzeltilir.</div>}
+      {sale.status === 'CANCELLED' && <div className="readonly-note">Bu satış iptal edilmiştir. Kayıt ve kesinleşmiş ticari hesaplama korunur; tamamlanmış satışlarda stok ve müşteri cari hareketleri ters kayıtlarla düzeltilir.</div>}
       {pendingAction === 'complete' && <ConfirmDialog title="Satış tamamlansın mı?" confirmLabel="Satışı Tamamla" busyLabel="Tamamlanıyor…" busy={busy} onClose={() => setPendingAction(null)} onConfirm={() => void runAction()}>
-        <p>Mevcut stok tüketilecek, FIFO lotları dağıtılacak; otomatik ve seçili manuel ticari kurallar sunucu tarafından yeniden doğrulanıp hesaplanacaktır.</p><p>Kesin stok ve tutarlar backend tarafından belirlenir ve ticari snapshot değişmez hale gelir.</p>
+        <p>Mevcut stok tüketilecek, FIFO lotları dağıtılacak; otomatik ve seçili manuel ticari kurallar yeniden doğrulanıp hesaplanacaktır.</p><p>Kesin stok ve tutarlar kaydedilecek, tamamlanan ticari hesaplama değiştirilemeyecektir.</p>
       </ConfirmDialog>}
       {pendingAction === 'cancel' && <ConfirmDialog title={sale.status === 'DRAFT' ? 'Taslak iptal edilsin mi?' : 'Satış iptal edilsin mi?'} confirmLabel={sale.status === 'DRAFT' ? 'Taslağı İptal Et' : 'Satışı İptal Et'} busyLabel="İptal ediliyor…" danger busy={busy} onClose={() => setPendingAction(null)} onConfirm={() => void runAction()}>
-        {sale.status === 'DRAFT' ? <p>Taslak satış iptal durumuna alınacaktır.</p> : <><p>Satış silinmez; orijinal kayıt ve ticari snapshot’lar korunur.</p><p>Stok <strong>SALE_RETURN</strong> hareketleriyle geri alınır ve müşteri finansal bakiyesi ters kayıtla düzeltilir.</p></>}
+        {sale.status === 'DRAFT' ? <p>Taslak satış iptal durumuna alınacaktır.</p> : <><p>Satış silinmez; orijinal kayıt ve ticari hesaplama korunur.</p><p>Stok iade hareketiyle geri alınır ve müşteri cari bakiyesi ters kayıtla düzeltilir.</p></>}
       </ConfirmDialog>}
     </div>
   )
@@ -118,7 +120,7 @@ function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiClientError) {
     if (error.details.status === 403) return 'Bu işlem için yetkiniz bulunmuyor.'
     if (error.details.status === 404) return 'Satış kaydı bulunamadı.'
-    return error.details.message
+    return error.details.message === 'İşlem tamamlanamadı.' ? fallback : error.details.message
   }
   return fallback
 }

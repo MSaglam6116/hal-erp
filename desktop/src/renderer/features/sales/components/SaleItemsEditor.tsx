@@ -26,7 +26,7 @@ export function SaleItemsEditor({ items, inventory, errors, disabled, refreshing
   return (
     <section className="form-card item-editor">
       <div className="section-heading">
-        <div><h2>Satış kalemleri</h2><p>Stok bilgisi anlık rehberdir; kesin kontrol tamamlamada backend tarafından yapılır.</p></div>
+        <div><h2>Satış kalemleri</h2><p>Stok bilgisi anlık rehberdir; kesin kontrol satış tamamlanırken yapılır.</p></div>
         <div className="toolbar-actions">
           <button className="secondary-button" type="button" disabled={disabled || refreshingStock} onClick={onRefreshStock}>
             {refreshingStock ? 'Stok yenileniyor…' : 'Stoku Yenile'}

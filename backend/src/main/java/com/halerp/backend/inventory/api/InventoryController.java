@@ -10,7 +10,7 @@ import com.halerp.backend.inventory.application.InventoryOperationSummaryService
 import com.halerp.backend.inventory.api.dto.InventoryOperationSummaryResponse;
 import com.halerp.backend.inventory.domain.InventoryMovementType;
 import com.halerp.backend.shared.domain.UnitOfMeasure;
-import org.springframework.data.domain.Page;
+import com.halerp.backend.shared.api.PageResponse;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -36,7 +36,7 @@ public class InventoryController {
 
     @GetMapping("/inventory/operation-summary")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','RECEIVING') and @accessControl.branch(#branchId)")
-    public Page<InventoryOperationSummaryResponse> getOperationSummary(
+    public PageResponse<InventoryOperationSummaryResponse> getOperationSummary(
             @RequestParam UUID branchId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -44,7 +44,7 @@ public class InventoryController {
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size) {
-        return operationSummaryService.summarize(branchId, from, to, productId, search, page, size);
+        return PageResponse.from(operationSummaryService.summarize(branchId, from, to, productId, search, page, size));
     }
     @GetMapping("/branches/{branchId}/inventory")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','RECEIVING') and @accessControl.branch(#branchId)")
@@ -66,7 +66,7 @@ public class InventoryController {
 
     @GetMapping("/branches/{branchId}/inventory-movements")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','RECEIVING') and @accessControl.branch(#branchId)")
-    public Page<InventoryMovementResponse> getBranchMovements(
+    public PageResponse<InventoryMovementResponse> getBranchMovements(
             @PathVariable UUID branchId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
@@ -76,13 +76,13 @@ public class InventoryController {
             @RequestParam(required = false) String referenceType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size) {
-        return movementQueryService.branchHistory(branchId, from, to, productId, lotId,
-                movementType, referenceType, page, size);
+        return PageResponse.from(movementQueryService.branchHistory(branchId, from, to, productId, lotId,
+                movementType, referenceType, page, size));
     }
 
     @GetMapping("/products/{productId}/inventory-movements")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','RECEIVING') and @accessControl.branch(#branchId)")
-    public Page<InventoryMovementResponse> getProductMovements(
+    public PageResponse<InventoryMovementResponse> getProductMovements(
             @PathVariable UUID productId, @RequestParam UUID branchId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
@@ -90,18 +90,18 @@ public class InventoryController {
             @RequestParam(required = false) InventoryMovementType movementType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size) {
-        return movementQueryService.productHistory(productId, branchId, from, to, lotId, movementType, page, size);
+        return PageResponse.from(movementQueryService.productHistory(productId, branchId, from, to, lotId, movementType, page, size));
     }
 
     @GetMapping("/lots/{lotId}/inventory-movements")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','RECEIVING') and @accessControl.lot(#lotId)")
-    public Page<InventoryMovementResponse> getLotMovements(
+    public PageResponse<InventoryMovementResponse> getLotMovements(
             @PathVariable UUID lotId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @RequestParam(required = false) InventoryMovementType movementType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size) {
-        return movementQueryService.lotHistory(lotId, from, to, movementType, page, size);
+        return PageResponse.from(movementQueryService.lotHistory(lotId, from, to, movementType, page, size));
     }
 }

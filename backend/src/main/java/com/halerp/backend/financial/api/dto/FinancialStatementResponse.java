@@ -2,7 +2,7 @@ package com.halerp.backend.financial.api.dto;
 
 import com.halerp.backend.financial.domain.FinancialMovementType;
 import com.halerp.backend.financial.domain.FinancialPartyType;
-import org.springframework.data.domain.Page;
+import com.halerp.backend.shared.api.PageResponse;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -18,5 +18,5 @@ public record FinancialStatementResponse(
         BigDecimal periodMovementTotal,
         BigDecimal closingBalance,
         String currency,
-        Page<FinancialMovementResponse> movements
+        PageResponse<FinancialMovementResponse> movements
 ) {}

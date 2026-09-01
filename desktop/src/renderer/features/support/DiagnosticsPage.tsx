@@ -47,16 +47,16 @@ export function DiagnosticsPage(): React.JSX.Element {
   }
 
   return <div className="feature-page">
-    <header className="page-header"><div><p className="eyebrow">Destek</p><h1>Bağlantı ve Tanılama</h1><p>Destek için güvenli çalışma bilgileri; token, parola ve dosya yolu içermez.</p></div><div className="toolbar-actions"><button className="secondary-button" onClick={() => void copy()}>Kopyala</button><button className="secondary-button" onClick={() => void exportInfo()}>Dışa Aktar</button><button className="secondary-button" onClick={() => void load()}>Tekrar Dene</button></div></header>
+    <header className="page-header"><div><p className="eyebrow">Destek</p><h1>Bağlantı ve Tanılama</h1><p>Destek için güvenli çalışma bilgileri; parola ve kişisel dosya yolu içermez.</p></div><div className="toolbar-actions"><button className="secondary-button" onClick={() => void copy()}>Kopyala</button><button className="secondary-button" onClick={() => void exportInfo()}>Dışa Aktar</button><button className="secondary-button" onClick={() => void load()}>Tekrar Dene</button></div></header>
     {error && <div className="page-error">{error}</div>}{notice && <div className="page-success">{notice}</div>}
     <section className="detail-section"><dl className="detail-grid">
-      <div><dt>Backend</dt><dd>{data?.reachable ? 'Ulaşılabilir' : 'Ulaşılamıyor'}</dd></div><div><dt>Veritabanı</dt><dd>{data?.databaseStatus ?? 'Bilinmiyor'}</dd></div>
-      <div><dt>Kimlik Doğrulama</dt><dd>{currentUser ? 'Doğrulandı' : 'Doğrulanmadı'}</dd></div><div><dt>API Hedefi</dt><dd>{apiTarget()}</dd></div>
-      <div><dt>Desktop Sürümü</dt><dd>{desktopVersion || '—'}</dd></div><div><dt>Backend Sürümü</dt><dd>{data?.backendVersion || '—'}</dd></div>
+      <div><dt>Uygulama Sunucusu</dt><dd>{data?.reachable ? 'Ulaşılabilir' : 'Ulaşılamıyor'}</dd></div><div><dt>Veritabanı</dt><dd>{data?.databaseStatus ?? 'Bilinmiyor'}</dd></div>
+      <div><dt>Kimlik Doğrulama</dt><dd>{currentUser ? 'Doğrulandı' : 'Doğrulanmadı'}</dd></div><div><dt>Bağlantı Adresi</dt><dd>{apiTarget()}</dd></div>
+      <div><dt>Masaüstü Sürümü</dt><dd>{desktopVersion || '—'}</dd></div><div><dt>Sunucu Sürümü</dt><dd>{data?.backendVersion || '—'}</dd></div>
       <div><dt>Şema / Flyway</dt><dd>{data?.schemaVersion ? `V${data.schemaVersion}` : '—'}</dd></div><div><dt>Ortam</dt><dd>{data?.environment || '—'}</dd></div>
       <div><dt>Sunucu Zamanı</dt><dd>{data?.serverTime || '—'}</dd></div><div><dt>Java</dt><dd>{data?.javaVersion || '—'}</dd></div>
       <div><dt>Organizasyon</dt><dd>{data?.organizationId || currentUser?.organizationId || '—'}</dd></div><div><dt>Şube</dt><dd>{data?.branch || 'Şube seçilmedi'}</dd></div>
-      <div><dt>Platform</dt><dd>{window.desktop.platform}</dd></div><div><dt>API Host</dt><dd>{apiHost()}</dd></div>
+      <div><dt>Platform</dt><dd>{window.desktop.platform}</dd></div><div><dt>Sunucu Adresi</dt><dd>{apiHost()}</dd></div>
     </dl></section>
   </div>
 }

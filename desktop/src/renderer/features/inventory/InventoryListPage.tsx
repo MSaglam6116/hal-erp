@@ -39,11 +39,11 @@ export function InventoryListPage(): React.JSX.Element {
           <Link className="primary-link" to="/app/inventory/adjustments/new">Stok Düzelt</Link>}
         <button className="primary-button compact" type="button" disabled={loading} onClick={() => void load()}>{loading ? 'Yenileniyor…' : 'Stoku Yenile'}</button></div></header>
     <div className="inventory-summary"><div><span>Stok kalemi</span><strong>{rows.length}</strong></div><div><span>Farklı birim</span><strong>{unitCount}</strong></div>
-      <p>Stok miktarları mal kabul, satış ve iade hareketlerinden sunucu tarafından hesaplanır.</p></div>
+      <p>Stok miktarları kesinleşmiş mal kabul, satış ve iade hareketlerine göre hesaplanır.</p></div>
     <section className="inventory-toolbar"><label className="search-field"><span>Ürün ara</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Ürün kodu veya adı" /></label></section>
     {error && <div className="page-error" role="alert">{error}</div>}
     <section className="table-card table-scroll">{loading ? <div className="loading-state">Stok yükleniyor…</div> : filteredRows.length === 0 ?
-      <div className="empty-state"><strong>{rows.length ? 'Aramayla eşleşen ürün bulunamadı.' : 'Bu şubede stok hareketi bulunmuyor.'}</strong><p>{rows.length ? 'Arama ifadesini değiştirin.' : 'Ürünler ilk ledger hareketinden sonra burada görünür.'}</p></div> :
+      <div className="empty-state"><strong>{rows.length ? 'Aramayla eşleşen ürün bulunamadı.' : 'Bu şubede stok hareketi bulunmuyor.'}</strong><p>{rows.length ? 'Arama ifadesini değiştirin.' : 'Ürünler ilk kesinleşmiş stok hareketinden sonra burada görünür.'}</p></div> :
       <table className="data-table"><thead><tr><th>Ürün Kodu</th><th>Ürün</th><th>Birim</th><th>Mevcut Stok</th><th>Durum</th><th></th></tr></thead><tbody>{filteredRows.map(row =>
         <tr key={`${row.productId}:${row.unit}`}><td><strong>{row.productCode}</strong></td><td>{row.productName}</td><td>{unitLabel(row.unit)}</td><td className="quantity-value">{formatQuantity(row.totalQuantity, row.unit)}</td><td><StockLevelBadge quantity={row.totalQuantity} /></td>
           <td><Link className="table-link" to={`/app/inventory/products/${row.productId}?unit=${row.unit}`}>Detay</Link></td></tr>)}</tbody></table>}
@@ -52,6 +52,9 @@ export function InventoryListPage(): React.JSX.Element {
 }
 
 function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiClientError) return error.details.status === 403 ? 'Stok bilgilerini görüntülemek için yetkiniz bulunmuyor.' : error.details.message
-  return fallback
+  if (error instanceof ApiClientError) {
+    if (error.details.status === 403) return 'Stok bilgilerini görüntülemek için yetkiniz bulunmuyor.'
+    return error.details.message === 'İşlem tamamlanamadı.' ? `${fallback} Lütfen tekrar deneyin.` : error.details.message
+  }
+  return `${fallback} Lütfen tekrar deneyin.`
 }

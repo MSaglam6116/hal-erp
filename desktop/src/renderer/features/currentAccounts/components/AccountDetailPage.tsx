@@ -97,7 +97,7 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
     {canMutate && !selectedBranch && <div className="readonly-note">Tahsilat veya ödeme kaydetmek için erişilebilir bir şube gereklidir.</div>}
     {canMutate && !party.active && <div className="readonly-note">Bu cari taraf pasiftir; yeni tahsilat veya ödeme kaydedilemez.</div>}
     {dialogOpen && selectedBranch && <TransactionDialog kind={customer ? 'collection' : 'payment'} branch={selectedBranch} balance={balance.balance} busy={busy} error={dialogError} treasuryAccounts={treasuryAccounts} accountsLoading={accountsLoading} onClose={() => setDialogOpen(false)} onSubmit={values => void submit(values)} />}
-    {cancelMovement && <ConfirmDialog title={customer ? 'Tahsilat iptal edilsin mi?' : 'Ödeme iptal edilsin mi?'} confirmLabel={customer ? 'Tahsilatı İptal Et' : 'Ödemeyi İptal Et'} busyLabel="İptal ediliyor…" danger busy={busy} onClose={() => setCancelMovement(null)} onConfirm={() => void cancel()}><p>Orijinal işlem korunacak, yeni bir ters kayıt oluşturulacak ve bakiye ledger hareketlerinden yeniden hesaplanacaktır.</p></ConfirmDialog>}
+    {cancelMovement && <ConfirmDialog title={customer ? 'Tahsilat iptal edilsin mi?' : 'Ödeme iptal edilsin mi?'} confirmLabel={customer ? 'Tahsilatı İptal Et' : 'Ödemeyi İptal Et'} busyLabel="İptal ediliyor…" danger busy={busy} onClose={() => setCancelMovement(null)} onConfirm={() => void cancel()}><p>Orijinal işlem korunacak, yeni bir ters kayıt oluşturulacak ve bakiye kesinleşmiş cari hareketlere göre yeniden hesaplanacaktır.</p></ConfirmDialog>}
   </div>
 }
 function partyType(party: Party): string { const type = 'customerType' in party ? party.customerType : party.producerType; return type === 'COMPANY' ? 'Tüzel Kişi' : 'Gerçek Kişi' }
@@ -106,4 +106,4 @@ function movementOptions(type: PartyType): FinancialMovementType[] {
     ? ['CUSTOMER_SALE', 'CUSTOMER_COLLECTION', 'CUSTOMER_SALE_REVERSAL', 'CUSTOMER_COLLECTION_REVERSAL']
     : ['PRODUCER_PURCHASE', 'PRODUCER_PAYMENT', 'PRODUCER_PURCHASE_REVERSAL', 'PRODUCER_PAYMENT_REVERSAL']
 }
-function errorMessage(error: unknown): string { if (error instanceof ApiClientError) { if (error.details.status === 403) return 'Bu cari işlem için yetkiniz bulunmuyor.'; if (error.details.status === 404) return 'Cari taraf bulunamadı.'; return error.details.message } return 'Cari işlem tamamlanamadı.' }
+function errorMessage(error: unknown): string { if (error instanceof ApiClientError) { if (error.details.status === 403) return 'Bu cari işlem için yetkiniz bulunmuyor.'; if (error.details.status === 404) return 'Cari taraf bulunamadı.'; return error.details.message === 'İşlem tamamlanamadı.' ? 'Cari işlem gerçekleştirilemedi. Lütfen tekrar deneyin.' : error.details.message } return 'Cari işlem gerçekleştirilemedi. Lütfen tekrar deneyin.' }

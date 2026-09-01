@@ -1,5 +1,5 @@
 import { useAuth } from '../auth/AuthContext'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useUnsavedChanges } from '../shared/UnsavedChangesContext'
 import { activeNavigationPath, navigationItems, roleAllowed } from '../navigation'
 import { useShortcutHelp } from '../shortcuts/KeyboardShortcutsContext'
@@ -21,10 +21,10 @@ export function AppShell(): React.JSX.Element {
         <div className="sidebar-brand"><span>HAL</span> ERP</div>
         <nav aria-label="Ana menü">
           {visibleNavigation.map(item => (
-            <NavLink key={item.label} to={item.path}
+            <Link key={item.label} to={item.path}
               className={item.path === selectedNavigationPath ? 'nav-item active' : 'nav-item'}>
               <span>{item.label}</span>{item.shortcut && <kbd>{item.shortcut}</kbd>}
-            </NavLink>
+            </Link>
           ))}
         </nav>
         <button type="button" className="shortcut-help-link" onClick={openShortcutHelp}>Klavye Kısayolları <kbd>F1</kbd></button>

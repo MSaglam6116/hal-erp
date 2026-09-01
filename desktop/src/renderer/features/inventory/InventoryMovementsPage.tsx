@@ -73,7 +73,7 @@ function historyError(error: unknown): string {
   if (error instanceof ApiClientError) {
     if (error.details.status === 403) return 'Bu stok geçmişini görüntüleme yetkiniz bulunmuyor.'
     if (error.details.status === 404) return 'Kayıt bulunamadı.'
-    return error.details.message
+    return error.details.message === 'İşlem tamamlanamadı.' ? 'Stok hareketleri yüklenemedi. Lütfen tekrar deneyin.' : error.details.message
   }
-  return 'Sunucuya ulaşılamıyor.'
+  return 'Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip tekrar deneyin.'
 }

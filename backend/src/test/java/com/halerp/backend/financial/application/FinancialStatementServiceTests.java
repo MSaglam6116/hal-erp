@@ -63,8 +63,8 @@ class FinancialStatementServiceTests {
         var result = service.producerStatement(partyId, null, LocalDate.of(2026, 8, 31), null, -2, 500);
 
         assertThat(result.closingBalance()).isEqualByComparingTo("0.00");
-        assertThat(result.movements().getPageable().getPageNumber()).isZero();
-        assertThat(result.movements().getPageable().getPageSize()).isEqualTo(100);
+        assertThat(result.movements().number()).isZero();
+        assertThat(result.movements().size()).isEqualTo(100);
         verifyNoInteractions(movements);
     }
 

@@ -116,7 +116,7 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
         <NotesSection entityType="GOODS_RECEIPT" entityId={receipt.id}/>
       </>}
       {pendingAction === 'complete' && <ConfirmDialog title="Mal kabul tamamlansın mı?" confirmLabel="Tamamla" busy={acting} onClose={() => setPendingAction(null)} onConfirm={() => void executeAction()}>
-        <p>Bu işlem stok lotlarını oluşturur, stoğu artırır; otomatik ve seçili manuel ticari kuralları yeniden doğrulayıp üretici alacağını kaydeder.</p><p>Nihai ticari snapshot tamamlamada değişmez hale gelir.</p>
+        <p>Bu işlem stok lotlarını oluşturur, stoğu artırır; otomatik ve seçili manuel ticari kuralları yeniden doğrulayıp üretici alacağını kaydeder.</p><p>Tamamlanan ticari hesaplama daha sonra değiştirilemez.</p>
         <p><strong>Tamamlanan mal kabul yalnızca oluşturduğu stoklar hiç tüketilmediyse ters kayıtlarla geri alınabilir.</strong></p>
       </ConfirmDialog>}
       {pendingAction === 'cancel' && <ConfirmDialog title="Taslak iptal edilsin mi?" confirmLabel="Taslağı İptal Et" danger busy={acting} onClose={() => setPendingAction(null)} onConfirm={() => void executeAction()}>
@@ -133,7 +133,7 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
 }
 
 function CommercialSection({ receipt }: { receipt: GoodsReceiptResponse }): React.JSX.Element {
-  if (receipt.status === 'DRAFT') return <section className="info-panel"><h2>Ticari hesaplama bekleniyor</h2><p>Alım tutarı, ticari masraflar ve üretici alacağı mal kabul tamamlandığında sunucu tarafından kesinleştirilir.</p></section>
+  if (receipt.status === 'DRAFT') return <section className="info-panel"><h2>Ticari hesaplama bekleniyor</h2><p>Alım tutarı, ticari masraflar ve üretici alacağı mal kabul tamamlandığında kesinleştirilir.</p></section>
   return <section className="commercial-card">
     <div className="summary-grid"><Summary label="Alım tutarı" value={formatMoney(receipt.purchaseSubtotal)} /><Summary label="Ticari düzeltmeler" value={formatMoney(receipt.chargeTotal)} /><Summary label="Üretici alacağı" value={formatMoney(receipt.producerPayableAmount)} prominent /></div>
     {receipt.charges.length > 0 && <div className="table-scroll"><table className="data-table charge-table"><thead><tr><th>Tanım</th><th>Hesaplama</th><th>Etki</th><th>Oran / Sabit</th><th>Matrah</th><th>Tutar</th><th>Net etki</th></tr></thead>
@@ -157,10 +157,16 @@ function detailError(error: unknown): string {
 function actionError(error: unknown, action: PendingAction): string {
   if (error instanceof ApiClientError) {
     if (error.details.status === 403) return 'Bu işlem için yetkiniz bulunmuyor.'
-    if (error.details.status === 409 && action === 'reverse') return 'Bu mal kabule ait stoklardan çıkış yapıldığı veya kayıt daha önce tersine alındığı için işlem gerçekleştirilemez. Önce ilgili downstream işlemleri düzeltin.'
+    if (error.details.status === 409 && action === 'reverse') return 'Bu mal kabule ait stoklardan çıkış yapıldığı veya kayıt daha önce tersine alındığı için işlem gerçekleştirilemez. Önce bu kayda bağlı sonraki işlemleri düzeltin.'
     if (error.details.status === 409) return error.details.message
     if (error.details.status === 400) return error.details.message
-    return error.details.message
+    return error.details.message === 'İşlem tamamlanamadı.'
+      ? actionFallback(action) : error.details.message
   }
-  return 'İşlem tamamlanamadı.'
+  return actionFallback(action)
+}
+function actionFallback(action: PendingAction): string {
+  if (action === 'complete') return 'Mal kabul tamamlanamadı. Bilgileri kontrol edip tekrar deneyin.'
+  if (action === 'reverse') return 'Mal kabul tersine alınamadı. Lütfen tekrar deneyin.'
+  return 'Mal kabul iptal edilemedi. Lütfen tekrar deneyin.'
 }

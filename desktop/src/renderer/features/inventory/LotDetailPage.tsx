@@ -41,7 +41,7 @@ export function LotDetailPage(): React.JSX.Element {
         <div className="detail-item"><span>Şube</span><strong>{selectedBranch.code} · {selectedBranch.name}</strong></div><div className="detail-item"><span>Birim</span><strong>{unitLabel(lot.unit)}</strong></div><div className="detail-item"><span>Oluşum Kaynağı</span><strong>{lot.originType === 'STOCK_ADJUSTMENT' ? 'Manuel Stok Düzeltme' : lot.originType === 'STOCK_TRANSFER' ? 'Stok Transferi' : 'Mal Kabul'}</strong>{lot.stockAdjustmentId && <Link className="table-link" to={`/app/inventory/adjustments/${lot.stockAdjustmentId}`}> Kaynağı Aç</Link>}{lot.stockTransferId && <Link className="table-link" to={`/app/inventory/transfers/${lot.stockTransferId}`}> {lot.stockTransferNumber ?? 'Transferi Aç'}</Link>}</div><div className="detail-item"><span>Alış Zamanı</span><strong>{formatDateTime(lot.receivedAt)}</strong></div><div className="detail-item"><span>Lot Durumu</span><strong>{lot.active ? 'Aktif' : 'Pasif'}</strong></div>{lot.originType === 'STOCK_TRANSFER' && <div className="detail-item detail-wide"><span>Transfer Provenance</span><strong>{lot.transferSourceBranchCode} → {lot.transferDestinationBranchCode} · Kaynak lot {lot.sourceLotNumber}</strong></div>}</section>
       <section className="lot-balance-card"><div><span>Toplam Giriş</span><strong>{formatQuantity(lot.totalReceived, lot.unit)}</strong></div><div><span>Toplam Çıkış</span><strong>{formatQuantity(lot.totalOutgoing, lot.unit)}</strong></div><div className="prominent"><span>Kalan Miktar</span><strong>{formatQuantity(lot.remainingQuantity, lot.unit)}</strong></div></section>
       <InventoryMovementSection scope="lot" lotId={lot.lotId} />
-      <div className="info-panel"><h2>Salt okunur lot bakiyesi</h2><p>Lot bakiyesi mal kabul, satış ve iade ledger hareketlerinden hesaplanır. Bu ekrandan miktar, durum veya FIFO sırası değiştirilemez.</p></div>
+      <div className="info-panel"><h2>Salt okunur lot bakiyesi</h2><p>Lot bakiyesi mal kabul, satış ve iade hareketlerine göre hesaplanır. Bu ekrandan miktar, durum veya FIFO sırası değiştirilemez.</p></div>
     </>}
   </div>
 }
@@ -50,7 +50,7 @@ function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiClientError) {
     if (error.details.status === 403) return 'Bu lotu görüntülemek için yetkiniz bulunmuyor.'
     if (error.details.status === 404) return 'Lot bulunamadı.'
-    return error.details.message
+    return error.details.message === 'İşlem tamamlanamadı.' ? fallback : error.details.message
   }
   return fallback
 }

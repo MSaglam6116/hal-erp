@@ -45,7 +45,7 @@ export function InventoryOperationSummaryPage(): React.JSX.Element {
   const branch = currentUser.accessibleBranches.find(item => item.id === applied.branchId)
   return <div className="feature-page">
     <header className="page-header"><div><p className="eyebrow">Envanter · Operasyonel Görünüm</p><h1>Satış / Stok Özeti</h1>
-      <p>{branch ? `${branch.code} · ${branch.name}` : 'Şube seçin'} · Değerler InventoryMovement ledgerından hesaplanır.</p></div>
+      <p>{branch ? `${branch.code} · ${branch.name}` : 'Şube seçin'} · Değerler kesinleşmiş stok hareketlerine göre hesaplanır.</p></div>
       <div className="toolbar-actions"><Link className="secondary-link" to="/app/inventory">Stoka Dön</Link>
         <button className="secondary-button" type="button" disabled={loading} onClick={() => void load()}>{loading ? 'Yenileniyor…' : 'Yenile'}</button></div></header>
     <form className="audit-filters form-card" onSubmit={event => { event.preventDefault(); setPage(0); setApplied(draft) }}>
@@ -57,7 +57,7 @@ export function InventoryOperationSummaryPage(): React.JSX.Element {
       <div className="filter-actions"><button className="primary-button compact">Filtrele</button>
         <button type="button" className="secondary-button" onClick={() => { const next = { ...draft, from: today, to: today, search: '' }; setDraft(next); setApplied(next); setPage(0) }}>Bugün</button></div>
     </form>
-    <div className="info-panel"><p>Devir, seçilen başlangıçtan önceki hareketlerin toplamıdır. Kapanış seçilen dönemin sonunu, güncel stok ise tüm ledger geçmişini gösterir. Ters kayıtlar ayrıca gösterilir.</p></div>
+    <div className="info-panel"><p>Devir, seçilen başlangıçtan önceki hareketlerin toplamıdır. Kapanış seçilen dönemin sonunu, güncel stok ise tüm hareket geçmişini gösterir. Ters kayıtlar ayrıca gösterilir.</p></div>
     {error && <div className="page-error" role="alert">{error} <button className="secondary-button" type="button" onClick={() => void load()}>Tekrar Dene</button></div>}
     <section className="table-card table-scroll operation-summary-table">{loading && !data ? <div className="loading-state">Stok özeti yükleniyor…</div> : !data?.content.length ?
       <div className="empty-state"><strong>Seçilen koşullarda stok satırı bulunmuyor.</strong><p>Dönem hareketi veya stok bakiyesi olan ürün/birim satırları burada görünür.</p></div> :
@@ -85,7 +85,7 @@ function localDate(value: Date): string { const offset = value.getTimezoneOffset
 function summaryError(error: unknown): string {
   if (error instanceof ApiClientError) {
     if (error.details.status === 403) return 'Bu şubenin stok özetini görüntüleme yetkiniz bulunmuyor.'
-    return error.details.message
+    return error.details.message === 'İşlem tamamlanamadı.' ? 'Stok özeti yüklenemedi. Lütfen tekrar deneyin.' : error.details.message
   }
-  return 'Sunucuya ulaşılamıyor.'
+  return 'Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip tekrar deneyin.'
 }
