@@ -1,7 +1,7 @@
 import { useAuth } from '../auth/AuthContext'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useUnsavedChanges } from '../shared/UnsavedChangesContext'
-import { navigationItems, roleAllowed } from '../navigation'
+import { activeNavigationPath, navigationItems, roleAllowed } from '../navigation'
 import { useShortcutHelp } from '../shortcuts/KeyboardShortcutsContext'
 
 export function AppShell(): React.JSX.Element {
@@ -13,6 +13,7 @@ export function AppShell(): React.JSX.Element {
   if (!currentUser) return <></>
 
   const visibleNavigation = navigationItems.filter(item => roleAllowed(currentUser.roles, item.roles))
+  const selectedNavigationPath = activeNavigationPath(location.pathname, visibleNavigation)
 
   return (
     <div className="app-layout">
@@ -20,8 +21,8 @@ export function AppShell(): React.JSX.Element {
         <div className="sidebar-brand"><span>HAL</span> ERP</div>
         <nav aria-label="Ana menü">
           {visibleNavigation.map(item => (
-            <NavLink key={item.label} to={item.path} end={item.path === '/app'}
-              className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
+            <NavLink key={item.label} to={item.path}
+              className={item.path === selectedNavigationPath ? 'nav-item active' : 'nav-item'}>
               <span>{item.label}</span>{item.shortcut && <kbd>{item.shortcut}</kbd>}
             </NavLink>
           ))}

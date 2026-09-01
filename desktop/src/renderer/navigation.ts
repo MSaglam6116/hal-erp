@@ -23,3 +23,9 @@ export const navigationItems: NavigationItem[] = [
 export function roleAllowed(roles: UserRole[], allowed?: UserRole[]): boolean {
   return !allowed || allowed.some(role => roles.includes(role))
 }
+
+export function activeNavigationPath(pathname: string, items: NavigationItem[] = navigationItems): string | null {
+  return items
+    .filter(item => pathname === item.path || (item.path !== '/app' && pathname.startsWith(`${item.path}/`)))
+    .sort((left, right) => right.path.length - left.path.length)[0]?.path ?? null
+}
