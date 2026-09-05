@@ -470,3 +470,10 @@ input::placeholder, textarea::placeholder { color: #8a948f; opacity: 1; }
 .party-selector .product-selector-menu > button { justify-content: space-between; }
 .party-selector .product-selector-menu > button > span:first-child { min-width: 0; }
 .party-selector .risk-badge { white-space: nowrap; }
+.login-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 9px; background: #e9efec; }
+.login-mode button { min-height: 34px; border: 0; border-radius: 7px; color: #5d6962; background: transparent; font-weight: 700; }
+.login-mode button.active { color: #204e39; background: white; box-shadow: 0 1px 3px rgba(29,52,41,.12); }
+.status-suspended { color: #765c18; background: #fff3cb; }
+.status-expired { color: #80502f; background: #fff0dc; }
+.table-subtitle { display: block; margin-top: 3px; color: #758079; }
+.form-card > .form-actions { padding: 0 16px 16px; }

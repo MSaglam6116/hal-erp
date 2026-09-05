@@ -3,6 +3,8 @@ package com.halerp.backend.auth.application;
 import com.halerp.backend.auth.api.dto.*;
 import com.halerp.backend.organization.domain.*;
 import com.halerp.backend.organization.persistence.*;
+import com.halerp.backend.platform.domain.PlatformUser;
+import com.halerp.backend.platform.persistence.PlatformUserRepository;
 import com.halerp.backend.shared.security.*;
 import com.halerp.backend.audit.application.AuditService;
 import com.halerp.backend.audit.domain.*;
@@ -21,6 +23,7 @@ public class AuthService {
     private final OrganizationRepository organizationRepository;
     private final BranchRepository branchRepository;
     private final AppUserRepository userRepository;
+    private final PlatformUserRepository platformUserRepository;
     private final UserBranchAccessRepository branchAccessRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService tokenService;
@@ -29,12 +32,13 @@ public class AuthService {
     private final String dummyPasswordHash;
 
     public AuthService(OrganizationRepository organizationRepository, BranchRepository branchRepository,
-                       AppUserRepository userRepository, UserBranchAccessRepository branchAccessRepository,
-                       PasswordEncoder passwordEncoder, JwtTokenService tokenService, CurrentUser currentUser,
-                       AuditService auditService) {
+                       AppUserRepository userRepository, PlatformUserRepository platformUserRepository,
+                       UserBranchAccessRepository branchAccessRepository, PasswordEncoder passwordEncoder,
+                       JwtTokenService tokenService, CurrentUser currentUser, AuditService auditService) {
         this.organizationRepository = organizationRepository;
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
+        this.platformUserRepository = platformUserRepository;
         this.branchAccessRepository = branchAccessRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
@@ -59,8 +63,32 @@ public class AuthService {
         return new LoginResponse(token.value(), "Bearer", token.expiresAt());
     }
 
+    @Transactional(readOnly = true)
+    public LoginResponse platformLogin(PlatformLoginRequest request) {
+        String username = UserService.normalize(request.username());
+        PlatformUser user = platformUserRepository.findByUsername(username).orElse(null);
+        String candidateHash = user == null ? dummyPasswordHash : user.getPasswordHash();
+        boolean passwordMatches = passwordEncoder.matches(request.password(), candidateHash);
+        if (user == null || !user.isActive() || user.getRole() != UserRole.SUPER_ADMIN || !passwordMatches) {
+            throw new InvalidCredentialsException();
+        }
+        JwtTokenService.IssuedToken token = tokenService.issue(user);
+        return new LoginResponse(token.value(), "Bearer", token.expiresAt());
+    }
+
     @Transactional
     public void changePassword(ChangePasswordRequest request) {
+        if (currentUser.isPlatformAdmin()) {
+            PlatformUser user = platformUserRepository.findById(currentUser.userId())
+                    .orElseThrow(InvalidCredentialsException::new);
+            if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+                throw new InvalidCredentialsException();
+            }
+            UserService.validatePassword(request.newPassword());
+            user.changePassword(passwordEncoder.encode(request.newPassword()));
+            platformUserRepository.saveAndFlush(user);
+            return;
+        }
         AppUser user = userRepository.findById(currentUser.userId())
                 .orElseThrow(InvalidCredentialsException::new);
         if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
@@ -74,7 +102,14 @@ public class AuthService {
     }
 
     @Transactional(readOnly = true)
-    public UserResponse me() {
+    public SessionUserResponse me() {
+        if (currentUser.isPlatformAdmin()) {
+            PlatformUser user = platformUserRepository.findById(currentUser.userId())
+                    .orElseThrow(InvalidCredentialsException::new);
+            return new SessionUserResponse(AccountType.PLATFORM, user.getId(), null, user.getUsername(),
+                    user.getEmail(), user.getFirstName(), user.getLastName(), user.isActive(),
+                    Set.of(UserRole.SUPER_ADMIN), List.of(), user.getCreatedAt(), user.getUpdatedAt());
+        }
         AppUser user = userRepository.findById(currentUser.userId())
                 .orElseThrow(InvalidCredentialsException::new);
         List<Branch> branches = user.getRoles().contains(UserRole.ORG_ADMIN)
@@ -85,11 +120,9 @@ public class AuthService {
                     .filter(branch -> branch.isActive() && branch.getCompany().isActive()).toList();
         List<UserBranchResponse> branchResponses = branches.stream()
                 .map(branch -> new UserBranchResponse(branch.getId(), branch.getCode(), branch.getName())).toList();
-        List<UserBranchResponse> assignedResponses = branchAccessRepository.findAllByUserIdOrderByBranchNameAsc(user.getId()).stream()
-                .map(UserBranchAccess::getBranch).map(branch -> new UserBranchResponse(branch.getId(), branch.getCode(), branch.getName())).toList();
-        return new UserResponse(user.getId(), user.getOrganization().getId(), user.getUsername(), user.getEmail(),
-                user.getFirstName(), user.getLastName(), user.isActive(), Set.copyOf(user.getRoles()), assignedResponses,
-                branchResponses, user.getCreatedAt(), user.getUpdatedAt());
+        return new SessionUserResponse(AccountType.ORGANIZATION, user.getId(), user.getOrganization().getId(),
+                user.getUsername(), user.getEmail(), user.getFirstName(), user.getLastName(), user.isActive(),
+                Set.copyOf(user.getRoles()), branchResponses, user.getCreatedAt(), user.getUpdatedAt());
     }
 
     private static String normalize(String value) { return value.trim().toUpperCase(Locale.ROOT); }

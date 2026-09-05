@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
-import type { UserRole } from '../../auth/types'
+import type { TenantUserRole } from '../../auth/types'
 import { OrganizationNotice } from './shared'
 
-const cards: { title: string; text: string; path: string; roles: UserRole[] }[] = [
+const cards: { title: string; text: string; path: string; roles: TenantUserRole[] }[] = [
   { title: 'Müşteriler', text: 'Satışlarda ve müşteri cari işlemlerinde kullanılan taraf kayıtları.', path: '/app/definitions/customers', roles: ['ORG_ADMIN','MANAGER','SALES','CASHIER'] },
   { title: 'Müstahsiller', text: 'Mal kabul ve üretici ödeme süreçlerinde kullanılan üretici kayıtları.', path: '/app/definitions/producers', roles: ['ORG_ADMIN','MANAGER','RECEIVING','CASHIER'] },
   { title: 'Ürünler', text: 'Operasyonlarda ve lot bazlı stokta kullanılan ürün kartları.', path: '/app/definitions/products', roles: ['ORG_ADMIN','MANAGER','SALES','RECEIVING'] },

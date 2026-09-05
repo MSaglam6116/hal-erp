@@ -4,6 +4,11 @@ export interface LoginRequest {
   password: string
 }
 
+export interface PlatformLoginRequest {
+  username: string
+  password: string
+}
+
 export interface LoginResponse {
   accessToken: string
   tokenType: string
@@ -16,9 +21,11 @@ export interface AccessibleBranch {
   name: string
 }
 
-export type UserRole = 'ORG_ADMIN' | 'MANAGER' | 'SALES' | 'RECEIVING' | 'CASHIER'
+export type UserRole = 'SUPER_ADMIN' | 'ORG_ADMIN' | 'MANAGER' | 'SALES' | 'RECEIVING' | 'CASHIER'
+export type TenantUserRole = Exclude<UserRole, 'SUPER_ADMIN'>
 
 export interface CurrentUser {
+  accountType: 'ORGANIZATION'
   id: string
   organizationId: string
   username: string
@@ -26,11 +33,28 @@ export interface CurrentUser {
   firstName: string
   lastName: string
   active: boolean
-  roles: UserRole[]
+  roles: TenantUserRole[]
   accessibleBranches: AccessibleBranch[]
   createdAt: string
   updatedAt: string
 }
+
+export interface PlatformCurrentUser {
+  accountType: 'PLATFORM'
+  id: string
+  organizationId: null
+  username: string
+  email: string | null
+  firstName: string
+  lastName: string
+  active: boolean
+  roles: ['SUPER_ADMIN']
+  accessibleBranches: []
+  createdAt: string
+  updatedAt: string
+}
+
+export type SessionUser = CurrentUser | PlatformCurrentUser
 
 export interface ApiError {
   timestamp?: string

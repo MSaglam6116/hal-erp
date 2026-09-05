@@ -3,6 +3,7 @@ package com.halerp.backend.audit.application;
 import com.halerp.backend.audit.domain.*;
 import com.halerp.backend.audit.persistence.AuditEventRepository;
 import com.halerp.backend.organization.domain.*;
+import com.halerp.backend.platform.domain.PlatformUser;
 import com.halerp.backend.shared.security.CurrentUser;
 import com.halerp.backend.user.domain.AppUser;
 import jakarta.persistence.EntityManager;
@@ -25,7 +26,8 @@ public class AuditService {
             "fromRiskStatus", "toRiskStatus", "validFrom", "validTo", "reasonChanged",
             "entityType", "entityId", "dueAtChanged", "assigneeChanged", "priorityChanged",
             "batchId", "importType", "totalRowCount", "validRowCount", "invalidRowCount",
-            "importedRowCount", "skippedRowCount", "adoptionDate", "knownCost", "result");
+            "importedRowCount", "skippedRowCount", "adoptionDate", "knownCost", "result",
+            "planCode", "fromExpiresAt", "toExpiresAt");
     private final AuditEventRepository repository;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;
@@ -46,6 +48,17 @@ public class AuditService {
         Branch branch = branchId == null ? null : entityManager.getReference(Branch.class, branchId);
         AppUser actor = entityManager.getReference(AppUser.class, currentUser.userId());
         repository.save(new AuditEvent(organization, branch, actor, entityType, entityId,
+                action, Instant.now(), safeMetadata));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordPlatform(UUID organizationId, AuditEntityType entityType, UUID entityId,
+                               AuditAction action, Map<String, ?> metadata) {
+        if (!currentUser.isPlatformAdmin()) throw new IllegalArgumentException("Platform administrator required");
+        Map<String, Object> safeMetadata = safeMetadata(metadata);
+        Organization organization = entityManager.getReference(Organization.class, organizationId);
+        PlatformUser actor = entityManager.getReference(PlatformUser.class, currentUser.userId());
+        repository.save(new AuditEvent(organization, null, actor, entityType, entityId,
                 action, Instant.now(), safeMetadata));
     }
 

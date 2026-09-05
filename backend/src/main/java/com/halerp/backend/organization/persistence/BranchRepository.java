@@ -23,6 +23,15 @@ public interface BranchRepository extends JpaRepository<Branch, UUID> {
     @EntityGraph(attributePaths = "company")
     List<Branch> findAllByCompanyOrganizationIdOrderByCompanyNameAscNameAsc(UUID organizationId);
     boolean existsByCompanyIdAndActiveTrue(UUID companyId);
+    @Query("select count(branch.id) from Branch branch where branch.company.organization.id = :organizationId and branch.active = true and branch.company.active = true")
+    long countActiveByOrganizationId(@Param("organizationId") UUID organizationId);
+    @Query("select branch.company.organization.id as organizationId, count(branch.id) as count from Branch branch where branch.active = true and branch.company.active = true group by branch.company.organization.id")
+    List<OrganizationBranchCount> countAllActiveByOrganization();
+
+    interface OrganizationBranchCount {
+        UUID getOrganizationId();
+        long getCount();
+    }
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select branch from Branch branch where branch.id = :id")

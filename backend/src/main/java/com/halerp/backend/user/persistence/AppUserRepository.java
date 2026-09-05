@@ -21,4 +21,15 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     Optional<AppUser> findByIdForUpdate(@Param("id") UUID id);
     @Query("select count(distinct user.id) from AppUser user join user.roles role where user.organization.id = :organizationId and user.active = true and role = com.halerp.backend.user.domain.UserRole.ORG_ADMIN")
     long countActiveOrganizationAdmins(@Param("organizationId") UUID organizationId);
+    long countByOrganizationId(UUID organizationId);
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update AppUser user set user.securityVersion = user.securityVersion + 1 where user.organization.id = :organizationId")
+    int invalidateOrganizationSessions(@Param("organizationId") UUID organizationId);
+    @Query("select user.organization.id as organizationId, count(user.id) as count from AppUser user group by user.organization.id")
+    List<OrganizationUserCount> countAllByOrganization();
+
+    interface OrganizationUserCount {
+        UUID getOrganizationId();
+        long getCount();
+    }
 }

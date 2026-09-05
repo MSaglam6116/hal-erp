@@ -24,6 +24,7 @@ import com.halerp.backend.inventory.application.StockAdjustmentNotFoundException
 import com.halerp.backend.inventory.application.StockTransferNotFoundException;
 import com.halerp.backend.inventory.application.StockTransferConflictException;
 import com.halerp.backend.producer.application.ProducerNotFoundException;
+import com.halerp.backend.platform.application.PlatformProvisioningConflictException;
 import com.halerp.backend.product.application.DuplicateProductCodeException;
 import com.halerp.backend.product.application.ProductNotFoundException;
 import com.halerp.backend.product.application.ProductUnitChangeConflictException;
@@ -42,6 +43,7 @@ import com.halerp.backend.receiving.application.ProductUnitMismatchException;
 import com.halerp.backend.receiving.application.ReceiptCompletionConflictException;
 import com.halerp.backend.receiving.application.TenantBoundaryViolationException;
 import com.halerp.backend.sale.application.*;
+import com.halerp.backend.subscription.application.*;
 import com.halerp.backend.report.application.ReportExportLimitException;
 import com.halerp.backend.report.application.InvalidReportRequestException;
 import com.halerp.backend.user.application.*;
@@ -77,7 +79,8 @@ public class GlobalExceptionHandler {
             StockTransferNotFoundException.class,
             SaleNotFoundException.class,
             CommercialChargeDefinitionNotFoundException.class,
-            UserNotFoundException.class, OperationalNotFoundException.class
+            UserNotFoundException.class, OperationalNotFoundException.class,
+            SubscriptionNotFoundException.class
     })
     public ResponseEntity<ApiErrorResponse> handleNotFound(RuntimeException exception,
                                                             HttpServletRequest request) {
@@ -119,14 +122,15 @@ public class GlobalExceptionHandler {
             ,StockTransferConflictException.class, UserAccessConflictException.class,
             OrganizationStructureConflictException.class, ProductUnitChangeConflictException.class, ProductCatalogException.class, TreasuryConflictException.class
             ,InvalidManualCommercialRuleSelectionException.class, CustomerRiskBlockedException.class,ReportExportLimitException.class,
-            OperationalConflictException.class
+            OperationalConflictException.class, SubscriptionConflictException.class,
+            PlatformProvisioningConflictException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {
         return response(HttpStatus.CONFLICT, exception.getMessage(), request, Map.of());
     }
 
-    @ExceptionHandler(InvalidCustomerRiskRequestException.class)
+    @ExceptionHandler({InvalidCustomerRiskRequestException.class, InvalidSubscriptionRequestException.class})
     public ResponseEntity<ApiErrorResponse> handleInvalidCustomerRiskRequest(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.BAD_REQUEST,exception.getMessage(),request,Map.of());}
 
     @ExceptionHandler(InvalidDateRangeException.class)

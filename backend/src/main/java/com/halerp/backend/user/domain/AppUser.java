@@ -49,6 +49,7 @@ public class AppUser {
         this.passwordHash = passwordHash;
         this.firstName = firstName;
         this.lastName = lastName;
+        validateTenantRoles(roles);
         this.roles = new HashSet<>(roles);
         this.active = true;
     }
@@ -56,9 +57,24 @@ public class AppUser {
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
     @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
     public void setActive(boolean active) { if (this.active != active) { this.active = active; securityVersion++; } }
-    public void replaceRoles(Set<UserRole> roles) { this.roles.clear(); this.roles.addAll(roles); securityVersion++; }
+    public void updateProfile(String email, String firstName, String lastName) {
+        this.email = email;
+        this.firstName = firstName;
+        this.lastName = lastName;
+    }
+    public void replaceRoles(Set<UserRole> roles) {
+        validateTenantRoles(roles);
+        this.roles.clear();
+        this.roles.addAll(roles);
+        securityVersion++;
+    }
     public void accessChanged() { securityVersion++; }
     public void changePassword(String passwordHash) { this.passwordHash = passwordHash; securityVersion++; }
+    private static void validateTenantRoles(Set<UserRole> roles) {
+        if (roles == null || roles.isEmpty() || roles.contains(UserRole.SUPER_ADMIN)) {
+            throw new IllegalArgumentException("Invalid organization user roles");
+        }
+    }
     public UUID getId() { return id; }
     public Organization getOrganization() { return organization; }
     public String getUsername() { return username; }

@@ -23,6 +23,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class UserService {
+    private static final Set<UserRole> ORGANIZATION_ROLES = EnumSet.of(
+            UserRole.ORG_ADMIN, UserRole.MANAGER, UserRole.SALES, UserRole.RECEIVING, UserRole.CASHIER);
     private final AppUserRepository userRepository;
     private final UserBranchAccessRepository branchAccessRepository;
     private final BranchRepository branchRepository;
@@ -46,6 +48,8 @@ public class UserService {
 
     @Transactional
     public UserResponse create(CreateUserRequest request) {
+        requireOrganizationAdministrator();
+        validateOrganizationRoles(request.roles());
         UUID organizationId = currentUser.organizationId();
         String username = normalize(request.username());
         validatePassword(request.password());
@@ -90,6 +94,7 @@ public class UserService {
 
     @Transactional
     public UserResponse updateActive(UUID id, boolean active) {
+        requireOrganizationAdministrator();
         lockOrganization();
         AppUser user = requireOwnOrganizationForUpdate(id);
         if (!active && id.equals(currentUser.userId())) throw new UserAccessConflictException(
@@ -108,6 +113,8 @@ public class UserService {
 
     @Transactional
     public UserResponse updateAccess(UUID id, UpdateUserAccessRequest request) {
+        requireOrganizationAdministrator();
+        validateOrganizationRoles(request.roles());
         lockOrganization();
         AppUser user = requireOwnOrganizationForUpdate(id);
         if (id.equals(currentUser.userId())) throw new UserAccessConflictException(
@@ -135,7 +142,29 @@ public class UserService {
     }
 
     @Transactional
+    public UserResponse updateProfile(UUID id, UpdateUserProfileRequest request) {
+        requireOrganizationAdministrator();
+        lockOrganization();
+        AppUser user = requireOwnOrganizationForUpdate(id);
+        String email = trimToNull(request.email());
+        String firstName = request.firstName().trim();
+        String lastName = request.lastName().trim();
+        List<String> changedFields = new ArrayList<>();
+        if (!Objects.equals(user.getEmail(), email)) changedFields.add("email");
+        if (!user.getFirstName().equals(firstName)) changedFields.add("firstName");
+        if (!user.getLastName().equals(lastName)) changedFields.add("lastName");
+        user.updateProfile(email, firstName, lastName);
+        userRepository.saveAndFlush(user);
+        auditService.record(currentUser.organizationId(), null, AuditEntityType.USER, id, AuditAction.UPDATE,
+                Map.of("username", user.getUsername(), "changedFields", changedFields));
+        List<Branch> branches = branchAccessRepository.findAllByUserIdOrderByBranchNameAsc(id).stream()
+                .map(UserBranchAccess::getBranch).toList();
+        return toResponse(user, branches, visibleBranches(user, branches));
+    }
+
+    @Transactional
     public void resetPassword(UUID id, String newPassword) {
+        requireOrganizationAdministrator();
         lockOrganization();
         AppUser user = requireOwnOrganizationForUpdate(id);
         if (id.equals(currentUser.userId())) throw new UserAccessConflictException(
@@ -197,6 +226,16 @@ public class UserService {
                         user.getOrganization().getId()).stream()
                         .filter(branch -> branch.getCompany().isActive()).toList()
                 : assigned.stream().filter(branch -> branch.isActive() && branch.getCompany().isActive()).toList();
+    }
+
+    private void requireOrganizationAdministrator() {
+        if (!currentUser.hasRole(UserRole.ORG_ADMIN)) throw new AccessDeniedException("Access denied");
+    }
+
+    private static void validateOrganizationRoles(Set<UserRole> roles) {
+        if (roles == null || roles.isEmpty() || !ORGANIZATION_ROLES.containsAll(roles)) {
+            throw new UserAccessConflictException("Organizasyon kullanıcısına geçersiz rol atanamaz.");
+        }
     }
 
     public static void validatePassword(String password) {

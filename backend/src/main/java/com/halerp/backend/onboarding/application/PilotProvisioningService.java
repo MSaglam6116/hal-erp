@@ -4,6 +4,8 @@ import com.halerp.backend.audit.domain.*;
 import com.halerp.backend.audit.persistence.AuditEventRepository;
 import com.halerp.backend.organization.domain.*;
 import com.halerp.backend.organization.persistence.*;
+import com.halerp.backend.subscription.domain.OrganizationSubscription;
+import com.halerp.backend.subscription.persistence.OrganizationSubscriptionRepository;
 import com.halerp.backend.user.application.UserService;
 import com.halerp.backend.user.domain.*;
 import com.halerp.backend.user.persistence.*;
@@ -19,11 +21,11 @@ public class PilotProvisioningService {
     private final OrganizationRepository organizations; private final CompanyRepository companies;
     private final BranchRepository branches; private final AppUserRepository users;
     private final UserBranchAccessRepository accesses; private final AuditEventRepository audits;
-    private final PasswordEncoder passwordEncoder;
+    private final OrganizationSubscriptionRepository subscriptions; private final PasswordEncoder passwordEncoder;
     public PilotProvisioningService(OrganizationRepository organizations,CompanyRepository companies,
             BranchRepository branches,AppUserRepository users,UserBranchAccessRepository accesses,
-            AuditEventRepository audits,PasswordEncoder passwordEncoder){this.organizations=organizations;this.companies=companies;
-        this.branches=branches;this.users=users;this.accesses=accesses;this.audits=audits;this.passwordEncoder=passwordEncoder;}
+            AuditEventRepository audits,OrganizationSubscriptionRepository subscriptions,PasswordEncoder passwordEncoder){this.organizations=organizations;this.companies=companies;
+        this.branches=branches;this.users=users;this.accesses=accesses;this.audits=audits;this.subscriptions=subscriptions;this.passwordEncoder=passwordEncoder;}
 
     @Transactional
     public ProvisioningResult provision(ProvisioningCommand c){
@@ -36,7 +38,8 @@ public class PilotProvisioningService {
         UserService.validatePassword(c.adminPassword());
         AppUser admin=users.saveAndFlush(new AppUser(organization,username,text(c.adminEmail()),passwordEncoder.encode(c.adminPassword()),c.adminFirstName().trim(),c.adminLastName().trim(),Set.of(UserRole.ORG_ADMIN)));
         accesses.saveAndFlush(new UserBranchAccess(admin,branch));
-        audits.save(new AuditEvent(organization,branch,admin,AuditEntityType.ORGANIZATION,organization.getId(),AuditAction.PROVISION,Instant.now(),Map.of("code",orgCode,"type","PILOT_PROVISIONING")));
+        Instant now=Instant.now();subscriptions.saveAndFlush(OrganizationSubscription.perpetual(organization,"STANDARD",now));
+        audits.save(new AuditEvent(organization,branch,admin,AuditEntityType.ORGANIZATION,organization.getId(),AuditAction.PROVISION,now,Map.of("code",orgCode,"type","PILOT_PROVISIONING")));
         return new ProvisioningResult(organization.getId(),company.getId(),branch.getId(),admin.getId(),false);
     }
     private ProvisioningResult verifyRetry(Organization org,ProvisioningCommand c,String branchCode,String username){
@@ -44,7 +47,8 @@ public class PilotProvisioningService {
         Optional<Branch> branch=company.flatMap(x->branches.findByCompanyIdAndCode(x.getId(),branchCode));
         Optional<AppUser> admin=users.findByOrganizationIdAndUsername(org.getId(),username);
         boolean exact=org.getName().equals(c.organizationName().trim())&&company.isPresent()&&branch.isPresent()&&admin.isPresent()
-                &&admin.get().getRoles().contains(UserRole.ORG_ADMIN)&&accesses.existsByUserIdAndBranchId(admin.get().getId(),branch.get().getId());
+                &&admin.get().getRoles().contains(UserRole.ORG_ADMIN)&&accesses.existsByUserIdAndBranchId(admin.get().getId(),branch.get().getId())
+                &&subscriptions.existsByOrganizationId(org.getId());
         if(!exact)throw new IllegalStateException("Organization code already exists with different or incomplete provisioning identity");
         return new ProvisioningResult(org.getId(),company.get().getId(),branch.get().getId(),admin.get().getId(),true);
     }

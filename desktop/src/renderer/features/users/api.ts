@@ -1,5 +1,5 @@
 import { apiRequest } from '../../api/client'
-import type { CreateUserRequest, UpdateUserAccessRequest, UserResponse } from './types'
+import type { CreateUserRequest, UpdateUserAccessRequest, UpdateUserProfileRequest, UserResponse } from './types'
 
 export const usersApi = {
   list: () => apiRequest<UserResponse[]>('/api/users'),
@@ -11,6 +11,9 @@ export const usersApi = {
     method: 'PATCH', body: JSON.stringify({ active })
   }),
   updateAccess: (id: string, payload: UpdateUserAccessRequest) => apiRequest<UserResponse>(`/api/users/${id}/access`, {
+    method: 'PUT', body: JSON.stringify(payload)
+  }),
+  updateProfile: (id: string, payload: UpdateUserProfileRequest) => apiRequest<UserResponse>(`/api/users/${id}/profile`, {
     method: 'PUT', body: JSON.stringify(payload)
   }),
   resetPassword: (id: string, newPassword: string) => apiRequest<void>(`/api/users/${id}/reset-password`, {

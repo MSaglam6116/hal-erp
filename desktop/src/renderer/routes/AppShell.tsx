@@ -5,14 +5,15 @@ import { activeNavigationPath, navigationItems, roleAllowed } from '../navigatio
 import { useShortcutHelp } from '../shortcuts/KeyboardShortcutsContext'
 
 export function AppShell(): React.JSX.Element {
-  const { currentUser, selectedBranch, selectBranch, logout } = useAuth()
+  const { currentUser, platformUser, sessionUser, subscription, selectedBranch, selectBranch, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const { guardAction } = useUnsavedChanges()
   const openShortcutHelp = useShortcutHelp()
-  if (!currentUser) return <></>
+  if (!sessionUser) return <></>
 
-  const visibleNavigation = navigationItems.filter(item => roleAllowed(currentUser.roles, item.roles))
+  const visibleNavigation = navigationItems.filter(item => roleAllowed(sessionUser.roles, item.roles)
+    && (!currentUser || subscription?.usable || item.subscriptionRequired === false))
   const selectedNavigationPath = activeNavigationPath(location.pathname, visibleNavigation)
 
   return (
@@ -28,16 +29,16 @@ export function AppShell(): React.JSX.Element {
           ))}
         </nav>
         <button type="button" className="shortcut-help-link" onClick={openShortcutHelp}>Klavye Kısayolları <kbd>F1</kbd></button>
-        <p className="sidebar-note">Masaüstü temel sürümü</p>
+        <p className="sidebar-note">{platformUser ? 'Platform yönetimi' : 'Masaüstü temel sürümü'}</p>
       </aside>
       <section className="workspace">
         <header className="topbar">
           <div>
-            <p className="eyebrow">Çalışma alanı</p>
-            <strong>{selectedBranch ? `${selectedBranch.code} · ${selectedBranch.name}` : 'Şube erişimi bulunmuyor'}</strong>
+            <p className="eyebrow">{platformUser ? 'Platform' : 'Çalışma alanı'}</p>
+            <strong>{platformUser ? 'HAL ERP Platform Yönetimi' : selectedBranch ? `${selectedBranch.code} · ${selectedBranch.name}` : 'Şube erişimi bulunmuyor'}</strong>
           </div>
           <div className="topbar-actions">
-            {currentUser.accessibleBranches.length > 1 && (
+            {currentUser && currentUser.accessibleBranches.length > 1 && (
               <label className="branch-select">
                 <span>Şube</span>
                 <select value={selectedBranch?.id ?? ''} onChange={event => {
@@ -57,8 +58,8 @@ export function AppShell(): React.JSX.Element {
               </label>
             )}
             <div className="user-summary">
-              <strong>{currentUser.firstName} {currentUser.lastName}</strong>
-              <span>{currentUser.roles.join(' · ')}</span>
+              <strong>{sessionUser.firstName} {sessionUser.lastName}</strong>
+              <span>{sessionUser.roles.join(' · ')}</span>
             </div>
             <button className="secondary-button" type="button" onClick={() => guardAction(logout)}>Çıkış</button>
           </div>

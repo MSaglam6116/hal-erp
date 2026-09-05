@@ -66,14 +66,15 @@ public class DashboardQueryService {
 
         BigDecimal customerTotal = null;
         Long customerCount = null;
-        if (administration || hasAny(UserRole.SALES, UserRole.CASHIER)) {
+        boolean organizationFinancials = currentUser.hasRole(UserRole.ORG_ADMIN);
+        if (organizationFinancials) {
             DashboardFinancialProjection row = financialRepository.summarizeCustomerDashboard(organizationId);
             customerTotal = money(row.getPositiveBalanceTotal());
             customerCount = row.getPositiveBalanceCount();
         }
         BigDecimal producerTotal = null;
         Long producerCount = null;
-        if (administration || currentUser.hasRole(UserRole.CASHIER)) {
+        if (organizationFinancials) {
             DashboardFinancialProjection row = financialRepository.summarizeProducerDashboard(organizationId);
             producerTotal = money(row.getPositiveBalanceTotal());
             producerCount = row.getPositiveBalanceCount();
@@ -83,7 +84,7 @@ public class DashboardQueryService {
         LocalDate today = LocalDate.now(); Long todaySaleCount=null,todayReceiptCount=null; BigDecimal todaySaleTotal=null,todayReceiptTotal=null,collections=null,payments=null;
         if(administration||currentUser.hasRole(UserRole.SALES)){TransactionReportProjection row=saleRepository.summarizeCompleted(branchId,today,today);todaySaleCount=row==null?0L:row.getTransactionCount();todaySaleTotal=money(row==null?null:row.getTotalAmount());}
         if(administration||currentUser.hasRole(UserRole.RECEIVING)){TransactionReportProjection row=receiptRepository.summarizeCompleted(branchId,today,today);todayReceiptCount=row==null?0L:row.getTransactionCount();todayReceiptTotal=money(row==null?null:row.getTotalAmount());}
-        if(administration||currentUser.hasRole(UserRole.CASHIER)){BigDecimal collectionValue=financialRepository.summarizeMovementType(organizationId,FinancialMovementType.CUSTOMER_COLLECTION,today,today);BigDecimal paymentValue=financialRepository.summarizeMovementType(organizationId,FinancialMovementType.PRODUCER_PAYMENT,today,today);collections=money(collectionValue==null?null:collectionValue.negate());payments=money(paymentValue==null?null:paymentValue.negate());}
+        if(organizationFinancials){BigDecimal collectionValue=financialRepository.summarizeMovementType(organizationId,FinancialMovementType.CUSTOMER_COLLECTION,today,today);BigDecimal paymentValue=financialRepository.summarizeMovementType(organizationId,FinancialMovementType.PRODUCER_PAYMENT,today,today);collections=money(collectionValue==null?null:collectionValue.negate());payments=money(paymentValue==null?null:paymentValue.negate());}
         DashboardResponse.TodaySummary todaySummary=new DashboardResponse.TodaySummary(todaySaleCount,todaySaleTotal,todayReceiptCount,todayReceiptTotal,collections,payments);
         return new DashboardResponse(new DashboardResponse.BranchSummary(branch.getId(), branch.getCode(), branch.getName()),
                 new DashboardResponse.OperationsSummary(receiptDrafts, saleDrafts), inventory, financials,todaySummary);

@@ -4,7 +4,8 @@ import { ApiClientError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 
 export function LoginPage(): React.JSX.Element {
-  const { login, loading } = useAuth()
+  const { login, platformLogin, loading } = useAuth()
+  const [mode, setMode] = useState<'organization' | 'platform'>('organization')
   const [organizationCode, setOrganizationCode] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -20,12 +21,13 @@ export function LoginPage(): React.JSX.Element {
     if (loading) return
     setError(null)
     try {
-      await login({ organizationCode, username, password })
+      if (mode === 'platform') await platformLogin({ username, password })
+      else await login({ organizationCode, username, password })
       setPassword('')
     } catch (caught) {
       setPassword('')
       if (caught instanceof ApiClientError && caught.details.status === 401) {
-        setError('Organizasyon kodu, kullanıcı adı veya parola hatalı.')
+        setError(mode === 'platform' ? 'Platform kullanıcı adı veya parola hatalı.' : 'Organizasyon kodu, kullanıcı adı veya parola hatalı.')
       } else if (caught instanceof ApiClientError) {
         setError(caught.details.message)
       } else {
@@ -47,17 +49,21 @@ export function LoginPage(): React.JSX.Element {
           <div>
             <p className="eyebrow">HAL ERP</p>
             <h2>Oturum açın</h2>
-            <p className="muted">Çalışma alanınıza devam etmek için bilgilerinizi girin.</p>
+            <p className="muted">{mode === 'platform' ? 'Platform yönetimi hesabınızla devam edin.' : 'Çalışma alanınıza devam etmek için bilgilerinizi girin.'}</p>
+          </div>
+          <div className="login-mode" role="group" aria-label="Giriş türü">
+            <button type="button" className={mode === 'organization' ? 'active' : ''} onClick={() => { setMode('organization'); setError(null) }}>Organizasyon</button>
+            <button type="button" className={mode === 'platform' ? 'active' : ''} onClick={() => { setMode('platform'); setError(null) }}>Platform</button>
           </div>
           {sessionExpired && <div className="form-error" role="status">Oturumunuz sona erdi. Lütfen tekrar giriş yapın.</div>}
-          <label>
+          {mode === 'organization' && <label>
             Organizasyon kodu
             <input autoFocus autoComplete="organization" value={organizationCode}
               onChange={event => setOrganizationCode(event.target.value)} disabled={loading} required />
-          </label>
+          </label>}
           <label>
             Kullanıcı adı
-            <input autoComplete="username" value={username}
+            <input autoFocus={mode === 'platform'} autoComplete="username" value={username}
               onChange={event => setUsername(event.target.value)} disabled={loading} required />
           </label>
           <label>

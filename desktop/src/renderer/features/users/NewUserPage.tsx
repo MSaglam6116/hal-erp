@@ -2,21 +2,21 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
-import type { UserRole } from '../../auth/types'
+import type { TenantUserRole } from '../../auth/types'
 import { roleLabels } from './components/RoleBadge'
 import { usersApi } from './api'
 import { userError } from './shared'
 
-const roles: UserRole[] = ['ORG_ADMIN','MANAGER','SALES','RECEIVING','CASHIER']
-const roleGuidance: Record<UserRole,string> = { ORG_ADMIN:'Organizasyon genelindeki tüm aktif şubelere erişir.', MANAGER:'Atanan operasyonel şubelerde yönetim işlemleri.', SALES:'Atanan şubelerde satış işlemleri.', RECEIVING:'Atanan şubelerde mal kabul işlemleri.', CASHIER:'Atanan şubelerde finansal işlemler.' }
+const roles: TenantUserRole[] = ['ORG_ADMIN','MANAGER','SALES','RECEIVING','CASHIER']
+const roleGuidance: Record<TenantUserRole,string> = { ORG_ADMIN:'Organizasyon genelindeki tüm aktif şubelere erişir.', MANAGER:'Atanan operasyonel şubelerde yönetim işlemleri.', SALES:'Atanan şubelerde satış işlemleri.', RECEIVING:'Atanan şubelerde mal kabul işlemleri.', CASHIER:'Atanan şubelerde finansal işlemler.' }
 export function NewUserPage(): React.JSX.Element {
   const { currentUser } = useAuth(); const navigate = useNavigate()
   const [form,setForm]=useState({username:'',email:'',password:'',firstName:'',lastName:''})
-  const [selectedRoles,setSelectedRoles]=useState<UserRole[]>([]); const [branchIds,setBranchIds]=useState<string[]>([]); const [showPassword,setShowPassword]=useState(false)
+  const [selectedRoles,setSelectedRoles]=useState<TenantUserRole[]>([]); const [branchIds,setBranchIds]=useState<string[]>([]); const [showPassword,setShowPassword]=useState(false)
   const [errors,setErrors]=useState<Record<string,string>>({}); const [requestError,setRequestError]=useState<string|null>(null); const [busy,setBusy]=useState(false)
   if (!currentUser?.roles.includes('ORG_ADMIN')) return <Navigate to="/app" replace />
   const orgAdmin = selectedRoles.includes('ORG_ADMIN')
-  function toggleRole(role:UserRole):void { setSelectedRoles(old => old.includes(role) ? old.filter(value=>value!==role) : [...old,role]) }
+  function toggleRole(role:TenantUserRole):void { setSelectedRoles(old => old.includes(role) ? old.filter(value=>value!==role) : [...old,role]) }
   function toggleBranch(id:string):void { setBranchIds(old=>old.includes(id)?old.filter(value=>value!==id):[...old,id]) }
   async function submit(event:FormEvent):Promise<void>{event.preventDefault();const next:Record<string,string>={};if(!form.username.trim())next.username='Kullanıcı adı zorunludur.';if(!form.firstName.trim())next.firstName='Ad zorunludur.';if(!form.lastName.trim())next.lastName='Soyad zorunludur.';if(form.password.length<8||form.password.length>64)next.password='Şifre 8-64 karakter olmalıdır.';if(form.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))next.email='Geçerli bir e-posta girin.';if(!selectedRoles.length)next.roles='En az bir rol seçin.';setErrors(next);if(Object.keys(next).length)return;setBusy(true);setRequestError(null)
     try { const created=await usersApi.create({username:form.username.trim(),email:form.email.trim()||null,password:form.password,firstName:form.firstName.trim(),lastName:form.lastName.trim(),roles:selectedRoles,branchIds});setForm(old=>({...old,password:''}));navigate(`/app/users/${created.id}`) } catch(caught) { setForm(old=>({...old,password:''}));setRequestError(userError(caught,'Kullanıcı oluşturulamadı.'));setBusy(false) }

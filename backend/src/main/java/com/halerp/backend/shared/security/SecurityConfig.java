@@ -21,6 +21,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import jakarta.servlet.DispatcherType;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.List;
 
 @Configuration
@@ -30,6 +31,7 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationFilter jwtFilter,
+                                            SubscriptionEnforcementFilter subscriptionFilter,
                                             RestAuthenticationEntryPoint authenticationEntryPoint,
                                             RestAccessDeniedHandler accessDeniedHandler,
                                             CorsConfigurationSource corsConfigurationSource) throws Exception {
@@ -45,11 +47,18 @@ public class SecurityConfig {
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST,
+                                "/api/auth/login", "/api/platform/auth/login").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
-                        .requestMatchers("/api/**").authenticated()
+                        .requestMatchers("/api/platform/**").hasRole("SUPER_ADMIN")
+                        .requestMatchers("/api/auth/me", "/api/auth/change-password").authenticated()
+                        .requestMatchers("/api/subscription/status").hasAnyRole(
+                                "ORG_ADMIN", "MANAGER", "SALES", "RECEIVING", "CASHIER")
+                        .requestMatchers("/api/**").hasAnyRole(
+                                "ORG_ADMIN", "MANAGER", "SALES", "RECEIVING", "CASHIER")
                         .anyRequest().denyAll())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(subscriptionFilter, JwtAuthenticationFilter.class)
                 .build();
     }
 
@@ -70,11 +79,14 @@ public class SecurityConfig {
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 
     @Bean
+    Clock clock() { return Clock.systemUTC(); }
+
+    @Bean
     SecretKey jwtSecretKey(JwtProperties properties) {
         byte[] secret = properties.secret() == null ? new byte[0]
                 : properties.secret().getBytes(StandardCharsets.UTF_8);
-        if (secret.length < 32) {
-            throw new IllegalStateException("JWT signing secret must be configured and contain at least 32 bytes");
+        if (secret.length < 32 || "CHANGE_ME_MINIMUM_32_RANDOM_BYTES".equals(properties.secret())) {
+            throw new IllegalStateException("JWT signing secret must be configured with at least 32 non-placeholder bytes");
         }
         if (properties.expirationMinutes() <= 0) {
             throw new IllegalStateException("JWT expiration must be a positive number of minutes");

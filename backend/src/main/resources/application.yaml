@@ -76,6 +76,13 @@ halerp:
       organization-code: ${BOOTSTRAP_ORG_CODE:}
       admin-username: ${BOOTSTRAP_ADMIN_USERNAME:}
       admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    platform-admin:
+      enabled: ${HALERP_PLATFORM_ADMIN_ENABLED:false}
+      username: ${HALERP_PLATFORM_ADMIN_USERNAME:}
+      password: ${HALERP_PLATFORM_ADMIN_PASSWORD:}
+      first-name: ${HALERP_PLATFORM_ADMIN_FIRST_NAME:}
+      last-name: ${HALERP_PLATFORM_ADMIN_LAST_NAME:}
+      email: ${HALERP_PLATFORM_ADMIN_EMAIL:}
   # One-shot operator-only first-customer provisioning. It has no HTTP endpoint.
   provisioning:
     enabled: ${HALERP_PROVISIONING_ENABLED:false}

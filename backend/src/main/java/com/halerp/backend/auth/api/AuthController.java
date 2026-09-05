@@ -2,7 +2,6 @@ package com.halerp.backend.auth.api;
 
 import com.halerp.backend.auth.api.dto.*;
 import com.halerp.backend.auth.application.AuthService;
-import com.halerp.backend.user.api.dto.UserResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,5 +19,5 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
     @GetMapping("/me")
-    public UserResponse me() { return authService.me(); }
+    public SessionUserResponse me() { return authService.me(); }
 }

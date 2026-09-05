@@ -457,6 +457,7 @@ class P41HardeningPostgresTests {
             jdbc.update("delete from producers where organization_id=?", organizationId);
             jdbc.update("delete from branches where company_id in (select id from companies where organization_id=?)", organizationId);
             jdbc.update("delete from companies where organization_id=?", organizationId);
+            jdbc.update("delete from organization_subscriptions where organization_id=?", organizationId);
             jdbc.update("delete from organizations where id=?", organizationId);
             jdbc.execute("alter table treasury_movements enable trigger trg_treasury_movements_append_only");
         });

@@ -16,7 +16,7 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 export function KeyboardShortcutsProvider({ children }: PropsWithChildren): React.JSX.Element {
-  const { currentUser } = useAuth()
+  const { currentUser, sessionUser, subscription } = useAuth()
   const { guardAction } = useUnsavedChanges()
   const navigate = useNavigate()
   const location = useLocation()
@@ -31,7 +31,7 @@ export function KeyboardShortcutsProvider({ children }: PropsWithChildren): Reac
 
   useEffect(() => {
     const handler = (event: KeyboardEvent): void => {
-      if (!currentUser || event.repeat) return
+      if (!sessionUser || event.repeat) return
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
       const primary = event.ctrlKey || event.metaKey
       if (key === 'F1' && !primary && !event.altKey && !event.shiftKey) {
@@ -70,16 +70,18 @@ export function KeyboardShortcutsProvider({ children }: PropsWithChildren): Reac
       if (isEditableTarget(event.target) && !/^F[2-9]$/.test(key)) return
       const definition = shortcutDefinitions.find(item => item.path && item.key.toLowerCase() === key.toLowerCase()
         && !!item.primary === primary && !!item.alt === event.altKey && !!item.shift === event.shiftKey)
-      if (!definition || !roleAllowed(currentUser.roles, definition.roles)) return
+      if (!definition || !roleAllowed(sessionUser.roles, definition.roles)
+        || (currentUser && !subscription?.usable)) return
       event.preventDefault()
       guardAction(() => navigate(definition.path!))
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [currentUser, currentActions, guardAction, helpOpen, location.pathname, navigate])
+  }, [currentUser, sessionUser, subscription, currentActions, guardAction, helpOpen, location.pathname, navigate])
 
   const value = useMemo(() => ({ register, openHelp: () => setHelpOpen(true) }), [register])
-  const available = shortcutDefinitions.filter(item => roleAllowed(currentUser?.roles ?? [], item.roles))
+  const available = shortcutDefinitions.filter(item => roleAllowed(sessionUser?.roles ?? [], item.roles)
+    && (!item.path || !currentUser || subscription?.usable))
   return <Context.Provider value={value}>{children}{helpOpen && <ShortcutHelp definitions={available} onClose={() => setHelpOpen(false)} />}</Context.Provider>
 }
 

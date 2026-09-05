@@ -55,26 +55,25 @@ class DashboardQueryServiceTests {
         assertThat(response.financials().customerPositiveBalanceCount()).isEqualTo(4);
         assertThat(response.financials().producerPositiveBalanceTotal()).isEqualByComparingTo("3100.00").hasScaleOf(2);
         assertThat(response.financials().producerPositiveBalanceCount()).isEqualTo(2);
+        verify(financialRepository).summarizeCustomerDashboard(organizationId);
+        verify(financialRepository).summarizeProducerDashboard(organizationId);
+        verify(financialRepository, times(2)).summarizeMovementType(eq(organizationId), any(), any(), any());
     }
 
     @Test
-    void salesRoleOnlyQueriesSalesInventoryAndCustomerFinancials() {
+    void salesRoleOnlyQueriesSalesAndInventory() {
         UUID organizationId = UUID.randomUUID(); UUID branchId = UUID.randomUUID();
         allow(branchId, organizationId, UserRole.SALES);
         DashboardInventoryProjection inventoryRow = inventory(1, 1, 0);
-        DashboardFinancialProjection customerRow = financial("10.00", 1);
         when(inventoryRepository.summarizeDashboardByBranch(branchId)).thenReturn(inventoryRow);
-        when(financialRepository.summarizeCustomerDashboard(organizationId)).thenReturn(customerRow);
 
         var response = service.getDashboard(branchId);
 
         assertThat(response.operations().draftGoodsReceiptCount()).isNull();
         assertThat(response.operations().draftSaleCount()).isEqualTo(0);
         assertThat(response.inventory()).isNotNull();
-        assertThat(response.financials().customerPositiveBalanceTotal()).isEqualByComparingTo("10.00");
-        assertThat(response.financials().producerPositiveBalanceTotal()).isNull();
-        verifyNoInteractions(receiptRepository);
-        verify(financialRepository, never()).summarizeProducerDashboard(any());
+        assertThat(response.financials()).isNull();
+        verifyNoInteractions(receiptRepository, financialRepository);
     }
 
     @Test
@@ -94,21 +93,35 @@ class DashboardQueryServiceTests {
     }
 
     @Test
-    void cashierRoleOnlyQueriesFinancials() {
+    void cashierRoleDoesNotQueryOrganizationWideFinancials() {
         UUID organizationId = UUID.randomUUID(); UUID branchId = UUID.randomUUID();
         allow(branchId, organizationId, UserRole.CASHIER);
-        DashboardFinancialProjection customerRow = financial("0", 0);
-        DashboardFinancialProjection producerRow = financial("25.40", 1);
-        when(financialRepository.summarizeCustomerDashboard(organizationId)).thenReturn(customerRow);
-        when(financialRepository.summarizeProducerDashboard(organizationId)).thenReturn(producerRow);
 
         var response = service.getDashboard(branchId);
 
         assertThat(response.operations().draftGoodsReceiptCount()).isNull();
         assertThat(response.operations().draftSaleCount()).isNull();
         assertThat(response.inventory()).isNull();
-        assertThat(response.financials().producerPositiveBalanceTotal()).isEqualByComparingTo("25.40");
-        verifyNoInteractions(receiptRepository, saleRepository, inventoryRepository);
+        assertThat(response.financials()).isNull();
+        verifyNoInteractions(receiptRepository, saleRepository, inventoryRepository, financialRepository);
+    }
+
+    @Test
+    void managerGetsOperationalDashboardWithoutOrganizationWideFinancialQueries() {
+        UUID organizationId = UUID.randomUUID(); UUID branchId = UUID.randomUUID();
+        allow(branchId, organizationId, UserRole.MANAGER);
+        DashboardInventoryProjection inventoryRow = inventory(2, 1, 1);
+        when(inventoryRepository.summarizeDashboardByBranch(branchId)).thenReturn(inventoryRow);
+
+        var response = service.getDashboard(branchId);
+
+        assertThat(response.operations().draftGoodsReceiptCount()).isZero();
+        assertThat(response.operations().draftSaleCount()).isZero();
+        assertThat(response.inventory()).isNotNull();
+        assertThat(response.financials()).isNull();
+        assertThat(response.today().customerCollections()).isNull();
+        assertThat(response.today().producerPayments()).isNull();
+        verifyNoInteractions(financialRepository);
     }
 
     @Test

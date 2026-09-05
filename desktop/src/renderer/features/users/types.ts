@@ -1,4 +1,4 @@
-import type { AccessibleBranch, UserRole } from '../../auth/types'
+import type { AccessibleBranch, TenantUserRole } from '../../auth/types'
 
 export interface UserResponse {
   id: string
@@ -8,14 +8,15 @@ export interface UserResponse {
   firstName: string
   lastName: string
   active: boolean
-  roles: UserRole[]
+  roles: TenantUserRole[]
   assignedBranches: AccessibleBranch[]
   accessibleBranches: AccessibleBranch[]
   createdAt: string
   updatedAt: string
 }
 
-export interface UpdateUserAccessRequest { roles: UserRole[]; branchIds: string[] }
+export interface UpdateUserAccessRequest { roles: TenantUserRole[]; branchIds: string[] }
+export interface UpdateUserProfileRequest { email: string | null; firstName: string; lastName: string }
 
 export interface CreateUserRequest {
   username: string
@@ -23,6 +24,6 @@ export interface CreateUserRequest {
   password: string
   firstName: string
   lastName: string
-  roles: UserRole[]
+  roles: TenantUserRole[]
   branchIds: string[]
 }

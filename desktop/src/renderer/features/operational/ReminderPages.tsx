@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
-import type { UserRole } from '../../auth/types'
+import type { TenantUserRole } from '../../auth/types'
 import { definitionsApi } from '../definitions/api'
 import { inventoryApi } from '../inventory/api'
 import { receivingApi } from '../receiving/api'
@@ -17,7 +17,7 @@ import type { Assignee, OperationalEntityType, Reminder, ReminderPriority, Remin
 const priorityLabel = { LOW: 'Düşük', NORMAL: 'Normal', HIGH: 'Yüksek' }
 const statusLabel = { OPEN: 'Açık', COMPLETED: 'Tamamlandı', CANCELLED: 'İptal' }
 const entityLabel: Record<OperationalEntityType, string> = { CUSTOMER:'Müşteri',PRODUCER:'Müstahsil',SALE:'Satış',GOODS_RECEIPT:'Mal Kabul',STOCK_TRANSFER:'Stok Transferi',TREASURY_ACCOUNT:'Kasa / Hesap',PRODUCT:'Ürün' }
-const entityRoles: Record<OperationalEntityType, UserRole[]> = {
+const entityRoles: Record<OperationalEntityType, TenantUserRole[]> = {
   CUSTOMER:['ORG_ADMIN','MANAGER','SALES','CASHIER'], PRODUCER:['ORG_ADMIN','MANAGER','RECEIVING','CASHIER'],
   SALE:['ORG_ADMIN','MANAGER','SALES'], GOODS_RECEIPT:['ORG_ADMIN','MANAGER','RECEIVING'], STOCK_TRANSFER:['ORG_ADMIN','MANAGER','RECEIVING'],
   TREASURY_ACCOUNT:['ORG_ADMIN','MANAGER','CASHIER'], PRODUCT:['ORG_ADMIN','MANAGER','SALES','RECEIVING']

@@ -1,5 +1,6 @@
-import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { Link, Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
+import { tenantApplicationRedirect } from './navigation'
 import { AppShell } from './routes/AppShell'
 import { LoginPage } from './routes/LoginPage'
 import { GoodsReceiptDetailPage } from './features/receiving/GoodsReceiptDetailPage'
@@ -34,6 +35,7 @@ import { UsersListPage } from './features/users/UsersListPage'
 import { NewUserPage } from './features/users/NewUserPage'
 import { UserDetailPage } from './features/users/UserDetailPage'
 import { UserAccessEditPage } from './features/users/UserAccessEditPage'
+import { UserProfileEditPage } from './features/users/UserProfileEditPage'
 import { PasswordChangePage } from './features/users/PasswordChangePage'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { AuditPage } from './features/audit/AuditPage'
@@ -46,6 +48,11 @@ import { ReminderDetailPage, ReminderFormPage, ReminderListPage } from './featur
 import { NotificationsPage } from './features/operational/NotificationsPage'
 import { NotesSection } from './features/operational/NotesSection'
 import { OnboardingPage } from './features/onboarding/OnboardingPage'
+import { SubscriptionPage } from './features/subscription/SubscriptionPage'
+import { PlatformOrganizationsPage } from './features/platform/PlatformOrganizationsPage'
+import { PlatformOrganizationCreatePage } from './features/platform/PlatformOrganizationCreatePage'
+import { PlatformSubscriptionsPage } from './features/platform/PlatformSubscriptionsPage'
+import { PlatformAuditPage } from './features/platform/PlatformAuditPage'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -54,7 +61,8 @@ export default function App(): React.JSX.Element {
     <Routes>
       <Route path="/login" element={authenticated ? <Navigate to="/app" replace /> : <LoginPage />} />
       <Route path="/app" element={authenticated ? <AppShell /> : <Navigate to="/login" replace />}>
-        <Route index element={<DashboardPage />} />
+        <Route element={<TenantApplicationRoute />}>
+          <Route index element={<DashboardPage />} />
         <Route path="receiving" element={<ReceivingListPage />} />
         <Route path="receiving/new" element={<NewGoodsReceiptPage />} />
         <Route path="receiving/:receiptId" element={<GoodsReceiptDetailPage />} />
@@ -117,7 +125,7 @@ export default function App(): React.JSX.Element {
         <Route path="users/new" element={<NewUserPage />} />
         <Route path="users/:userId" element={<UserDetailPage />} />
         <Route path="users/:userId/access" element={<UserAccessEditPage />} />
-        <Route path="profile/security" element={<PasswordChangePage />} />
+        <Route path="users/:userId/profile" element={<UserProfileEditPage />} />
         <Route path="audit" element={<AuditPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="reports/sales" element={<ReportTablePage kind="sales" />} /><Route path="reports/product-sales" element={<ReportTablePage kind="product-sales" />} /><Route path="reports/customer-sales" element={<ReportTablePage kind="customer-sales" />} />
@@ -129,10 +137,24 @@ export default function App(): React.JSX.Element {
         <Route path="reports/profitability/customers" element={<ReportTablePage kind="profitability/customers" />} />
         <Route path="support" element={<DiagnosticsPage />} />
         <Route path="admin/onboarding" element={<OnboardingPage />} />
+        </Route>
+        <Route path="profile/security" element={<PasswordChangePage />} />
+        <Route path="subscription" element={<SubscriptionPage />} />
+        <Route path="platform/organizations" element={<PlatformOrganizationsPage />} />
+        <Route path="platform/organizations/new" element={<PlatformOrganizationCreatePage />} />
+        <Route path="platform/subscriptions" element={<PlatformSubscriptionsPage />} />
+        <Route path="platform/audit" element={<PlatformAuditPage />} />
       </Route>
       <Route path="*" element={<Navigate to={authenticated ? '/app' : '/login'} replace />} />
     </Routes>
   )
+}
+
+function TenantApplicationRoute(): React.JSX.Element {
+  const { sessionUser, subscription } = useAuth()
+  if (!sessionUser) return <Navigate to="/login" replace />
+  const redirect = tenantApplicationRedirect(sessionUser.accountType, subscription?.usable ?? false)
+  return redirect ? <Navigate to={redirect} replace /> : <Outlet />
 }
 
 function PartyDetailWithNotes({kind}:{kind:'customer'|'producer'}):React.JSX.Element {const params=useParams();const id=kind==='customer'?params.customerId:params.producerId,type=kind==='customer'?'CUSTOMER':'PRODUCER';return <><PartyDetailPage kind={kind}/>{id&&<div className="feature-page"><div className="toolbar-actions"><Link className="primary-link" to={`/app/reminders/new?entityType=${type}&entityId=${id}`}>Hatırlatma Oluştur</Link></div><NotesSection entityType={type} entityId={id}/></div>}</>}

@@ -2,6 +2,7 @@ package com.halerp.backend.audit.domain;
 
 import com.halerp.backend.organization.domain.Branch;
 import com.halerp.backend.organization.domain.Organization;
+import com.halerp.backend.platform.domain.PlatformUser;
 import com.halerp.backend.user.domain.AppUser;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -20,6 +21,8 @@ public class AuditEvent {
     @JoinColumn(name = "branch_id", updatable = false) private Branch branch;
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "actor_user_id", updatable = false) private AppUser actorUser;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "actor_platform_user_id", updatable = false) private PlatformUser actorPlatformUser;
     @Enumerated(EnumType.STRING) @Column(name = "entity_type", nullable = false, length = 40, updatable = false)
     private AuditEntityType entityType;
     @Column(name = "entity_id", nullable = false, updatable = false) private UUID entityId;
@@ -32,8 +35,18 @@ public class AuditEvent {
     public AuditEvent(Organization organization, Branch branch, AppUser actorUser,
             AuditEntityType entityType, UUID entityId, AuditAction action,
             Instant occurredAt, Map<String, Object> metadata) {
+        this(organization, branch, actorUser, null, entityType, entityId, action, occurredAt, metadata);
+    }
+    public AuditEvent(Organization organization, Branch branch, PlatformUser actorPlatformUser,
+            AuditEntityType entityType, UUID entityId, AuditAction action,
+            Instant occurredAt, Map<String, Object> metadata) {
+        this(organization, branch, null, actorPlatformUser, entityType, entityId, action, occurredAt, metadata);
+    }
+    private AuditEvent(Organization organization, Branch branch, AppUser actorUser, PlatformUser actorPlatformUser,
+            AuditEntityType entityType, UUID entityId, AuditAction action,
+            Instant occurredAt, Map<String, Object> metadata) {
         this.organization = Objects.requireNonNull(organization);
-        this.branch = branch; this.actorUser = actorUser;
+        this.branch = branch; this.actorUser = actorUser; this.actorPlatformUser = actorPlatformUser;
         this.entityType = Objects.requireNonNull(entityType); this.entityId = Objects.requireNonNull(entityId);
         this.action = Objects.requireNonNull(action); this.occurredAt = Objects.requireNonNull(occurredAt);
         this.metadata = metadata == null || metadata.isEmpty() ? null : Map.copyOf(metadata);
@@ -42,6 +55,7 @@ public class AuditEvent {
     public Organization getOrganization() { return organization; }
     public Branch getBranch() { return branch; }
     public AppUser getActorUser() { return actorUser; }
+    public PlatformUser getActorPlatformUser() { return actorPlatformUser; }
     public AuditEntityType getEntityType() { return entityType; }
     public UUID getEntityId() { return entityId; }
     public AuditAction getAction() { return action; }

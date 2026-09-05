@@ -32,6 +32,10 @@ public class UserController {
     public UserResponse updateAccess(@PathVariable UUID id, @Valid @RequestBody UpdateUserAccessRequest request) {
         return userService.updateAccess(id, request);
     }
+    @PutMapping("/{id}/profile")
+    public UserResponse updateProfile(@PathVariable UUID id, @Valid @RequestBody UpdateUserProfileRequest request) {
+        return userService.updateProfile(id, request);
+    }
     @PostMapping("/{id}/reset-password")
     public ResponseEntity<Void> resetPassword(@PathVariable UUID id,
                                               @Valid @RequestBody ResetPasswordRequest request) {

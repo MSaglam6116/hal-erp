@@ -1,4 +1,4 @@
-import type { ApiError, CurrentUser, LoginRequest, LoginResponse } from '../auth/types'
+import type { ApiError, LoginRequest, LoginResponse, PlatformLoginRequest, SessionUser } from '../auth/types'
 
 let apiBaseUrl = ''
 export function configureApiBaseUrl(value: string): void { apiBaseUrl = value.replace(/\/$/, '') }
@@ -7,6 +7,7 @@ export function apiTarget(): string { return apiBaseUrl || 'Yapılandırılmadı
 
 let accessToken: string | null = null
 let unauthorizedHandler: (() => void) | null = null
+let forbiddenHandler: (() => void) | null = null
 
 export class ApiClientError extends Error {
   constructor(public readonly details: ApiError) {
@@ -21,6 +22,10 @@ export function setAccessToken(token: string | null): void {
 
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler
+}
+
+export function setForbiddenHandler(handler: (() => void) | null): void {
+  forbiddenHandler = handler
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -54,6 +59,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
       // Keep the safe status-based fallback when the response is not JSON.
     }
     if (response.status === 401 && accessToken) unauthorizedHandler?.()
+    if (response.status === 403 && accessToken && path !== '/api/subscription/status') forbiddenHandler?.()
     throw new ApiClientError(details)
   }
 
@@ -65,7 +71,7 @@ export async function apiBlob(path:string):Promise<Blob>{
   if(!apiBaseUrl)throw new ApiClientError({status:0,error:'Configuration Error',message:'Backend adresi yapılandırılmamış.'})
   const headers=new Headers();if(accessToken)headers.set('Authorization',`Bearer ${accessToken}`)
   let response:Response;try{response=await fetch(`${apiBaseUrl}${path}`,{headers})}catch{throw new ApiClientError({status:0,error:'Network Error',message:'Sunucuya ulaşılamıyor.'})}
-  if(!response.ok){const fallback:ApiError={status:response.status,error:response.statusText,message:messageForStatus(response.status)};let details=fallback;try{details={...fallback,...(await response.json() as Partial<ApiError>)}}catch{/* Keep the status fallback for non-JSON responses. */}if(response.status===401&&accessToken)unauthorizedHandler?.();throw new ApiClientError(details)}
+  if(!response.ok){const fallback:ApiError={status:response.status,error:response.statusText,message:messageForStatus(response.status)};let details=fallback;try{details={...fallback,...(await response.json() as Partial<ApiError>)}}catch{/* Keep the status fallback for non-JSON responses. */}if(response.status===401&&accessToken)unauthorizedHandler?.();if(response.status===403&&accessToken)forbiddenHandler?.();throw new ApiClientError(details)}
   return response.blob()
 }
 
@@ -85,7 +91,11 @@ export const authApi = {
     method: 'POST',
     body: JSON.stringify(payload)
   }),
-  me: () => apiRequest<CurrentUser>('/api/auth/me'),
+  platformLogin: (payload: PlatformLoginRequest) => apiRequest<LoginResponse>('/api/platform/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  }),
+  me: () => apiRequest<SessionUser>('/api/auth/me'),
   changePassword: (currentPassword: string, newPassword: string) => apiRequest<void>('/api/auth/change-password', {
     method: 'POST', body: JSON.stringify({ currentPassword, newPassword })
   })
