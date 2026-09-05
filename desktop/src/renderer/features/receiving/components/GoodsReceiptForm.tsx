@@ -7,8 +7,11 @@ import { ReceiptItemsEditor } from './ReceiptItemsEditor'
 import { receivingApi } from '../api'
 import { useShortcutActions } from '../../../shortcuts/KeyboardShortcutsContext'
 import { PartySelector } from '../../parties/PartySelector'
+import { DocumentSummary } from '../../../shared/DocumentSummary'
+import { lineMoney, moneySum, quantitySummary } from '../../../shared/documentMath'
+import { formatMoney } from '../../../shared/format'
 import type { GoodsReceiptFormValues, GoodsReceiptResponse,
-  UnitOfMeasure, UpdateGoodsReceiptRequest,ManualCommercialRuleSummary,CommercialRulePreviewItem,CommercialCalculationType } from '../types'
+  UnitOfMeasure, UpdateGoodsReceiptRequest,ManualCommercialRuleSummary,CommercialRulePreviewItem,CommercialCalculationType,CommercialRulePreviewResponse } from '../types'
 
 interface GoodsReceiptFormProps {
   mode: 'create' | 'edit'
@@ -33,7 +36,7 @@ export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialVal
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [requestError, setRequestError] = useState<string | null>(null)
   const [conflict, setConflict] = useState(false)
-  const [manualRules,setManualRules]=useState<ManualCommercialRuleSummary[]>([]),[automaticRules,setAutomaticRules]=useState<CommercialRulePreviewItem[]>([]),[rulesError,setRulesError]=useState<string|null>(null)
+  const [manualRules,setManualRules]=useState<ManualCommercialRuleSummary[]>([]),[rulePreview,setRulePreview]=useState<CommercialRulePreviewResponse|null>(null),[previewLoading,setPreviewLoading]=useState(false),[rulesError,setRulesError]=useState<string|null>(null),[previewError,setPreviewError]=useState<string|null>(null)
   const dirty = serialize(values) !== baseline.current
   const { setDirty, guardAction } = useUnsavedChanges(dirty)
   useShortcutActions({
@@ -41,8 +44,14 @@ export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialVal
     cancel: () => guardAction(() => navigate(mode === 'edit' ? '..' : '/app/receiving', { relative: mode === 'edit' ? 'path' : undefined }))
   })
   const selectedProductIds = useMemo(() => values.items.map(item => item.productId).filter(Boolean), [values.items])
-  useEffect(()=>{let active=true;setRulesError(null);void Promise.all([receivingApi.selectableManualRules(organizationId,values.receiptDate),receivingApi.automaticRules(organizationId,values.receiptDate)]).then(([manual,automatic])=>{if(active){setManualRules(manual);setAutomaticRules(automatic.matchingRules)}}).catch(()=>{if(active)setRulesError('Ticari kurallar yüklenemedi.')});return()=>{active=false}},[organizationId,values.receiptDate])
+  const lineCosts=useMemo(()=>values.items.map(item=>lineMoney(item.quantity,item.unitCost)),[values.items])
+  const subtotal=useMemo(()=>moneySum(lineCosts),[lineCosts])
+  const enteredItemCount=values.items.filter(item=>item.productId).length
+  const hasIncompleteLine=values.items.some((item,index)=>Boolean(item.productId||item.quantity||item.unitCost)&&lineCosts[index]===null)
+  useEffect(()=>{let active=true;setRulesError(null);void receivingApi.selectableManualRules(organizationId,values.receiptDate).then(manual=>{if(active)setManualRules(manual)}).catch(()=>{if(active)setRulesError('Ticari kurallar yüklenemedi.')});return()=>{active=false}},[organizationId,values.receiptDate])
+  useEffect(()=>{let active=true;setPreviewLoading(true);setPreviewError(null);const timer=window.setTimeout(()=>{void receivingApi.previewRules(organizationId,values.receiptDate,subtotal,values.selectedManualCommercialRuleIds).then(preview=>{if(active)setRulePreview(preview)}).catch(()=>{if(active){setRulePreview(null);setPreviewError('Ticari kural önizlemesi hesaplanamadı.')}}).finally(()=>{if(active)setPreviewLoading(false)})},220);return()=>{active=false;window.clearTimeout(timer)}},[organizationId,values.receiptDate,subtotal,values.selectedManualCommercialRuleIds])
   const visibleManualRules=useMemo(()=>{const byId=new Map(manualRules.map(rule=>[rule.id,rule]));for(const rule of persistedManualRules)if(!byId.has(rule.id))byId.set(rule.id,rule);return [...byId.values()]},[manualRules,persistedManualRules])
+  const automaticRules=rulePreview?.matchingRules.filter(rule=>rule.autoApply)??[]
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
@@ -86,7 +95,15 @@ export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialVal
     </section>
     <ReceiptItemsEditor items={values.items} errors={errors} disabled={submitting || loadingLookups}
       onChange={items => setValues(current => ({ ...current, items }))} />
-    <CommercialRulesSection automaticRules={automaticRules} manualRules={visibleManualRules} selectedIds={values.selectedManualCommercialRuleIds} currentDate={values.receiptDate} error={rulesError} disabled={submitting} onToggle={id=>setValues(current=>({...current,selectedManualCommercialRuleIds:current.selectedManualCommercialRuleIds.includes(id)?current.selectedManualCommercialRuleIds.filter(value=>value!==id):[...current.selectedManualCommercialRuleIds,id]}))}/>
+    <DocumentSummary note={hasIncompleteLine?'Eksik veya geçersiz satırlar tutar önizlemesine dahil değildir.':previewError??(previewLoading?'Ticari düzeltmeler sunucuda hesaplanıyor…':'Ticari düzeltmeler mevcut kurallarla sunucuda hesaplanan önizlemedir.')} rows={[
+      {label:'Kalem',value:String(enteredItemCount)},
+      {label:'Toplam miktar',value:quantitySummary(values.items)},
+      {label:'Alım ara toplamı',value:formatMoney(subtotal)},
+      {label:'Otomatik düzeltmeler',value:rulePreview?formatMoney(rulePreview.automaticCommercialAdjustment):'—'},
+      {label:'Seçili manuel düzeltmeler',value:rulePreview?formatMoney(rulePreview.manualCommercialAdjustment):'—'},
+      {label:'Tahmini müstahsil alacağı',value:rulePreview?formatMoney(rulePreview.calculatedTotal):'—',prominent:true}
+    ]}/>
+    <CommercialRulesSection automaticRules={automaticRules} manualRules={visibleManualRules} selectedIds={values.selectedManualCommercialRuleIds} currentDate={values.receiptDate} error={rulesError??previewError} disabled={submitting} onToggle={id=>setValues(current=>({...current,selectedManualCommercialRuleIds:current.selectedManualCommercialRuleIds.includes(id)?current.selectedManualCommercialRuleIds.filter(value=>value!==id):[...current.selectedManualCommercialRuleIds,id]}))}/>
     <p className="organization-notice">Nihai alım tutarı ve ticari düzeltmeler mal kabul tamamlandığında hesaplanır.</p>
   </form>
 }

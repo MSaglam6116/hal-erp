@@ -1,4 +1,7 @@
-export type DisplayUnit = 'KG' | 'PIECE' | 'CRATE' | 'BOX' | 'BAG'
+import { unitLabel } from './unit'
+import type { DisplayUnit } from './unit'
+export { unitLabel } from './unit'
+export type { DisplayUnit } from './unit'
 
 const moneyFormatter = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const quantityFormatter = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })
@@ -23,8 +26,4 @@ export function formatDate(value: string): string {
 
 export function formatDateTime(value: string): string {
   return dateTimeFormatter.format(new Date(value))
-}
-
-export function unitLabel(unit: DisplayUnit): string {
-  return ({ KG: 'KG', PIECE: 'ADET', CRATE: 'KASA', BOX: 'KUTU', BAG: 'ÇUVAL' } as const)[unit]
 }

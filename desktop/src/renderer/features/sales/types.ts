@@ -5,8 +5,8 @@ export interface CustomerRiskResponse{configuredStatus:CustomerRiskStatus;effect
 export type CommercialCalculationType = 'PERCENTAGE' | 'FIXED'
 export type CommercialEffect = 'ADD' | 'DEDUCT'
 export interface ManualCommercialRuleSummary { id:string; code:string; name:string; chargeType:'COMMISSION'|'MARKET_FEE'|'SERVICE_FEE'|'OTHER'; calculationType:CommercialCalculationType; effect:CommercialEffect; baseType:'SALE_SUBTOTAL'|'PURCHASE_SUBTOTAL'; ratePercent:string|number|null; fixedAmount:string|number|null; effectiveFrom:string; effectiveTo:string|null; active:boolean; currentlyValid?:boolean; invalidReason?:string|null }
-export interface CommercialRulePreviewItem { ruleId:string; code:string; name:string; calculationType:CommercialCalculationType; effect:CommercialEffect; ratePercent:string|number|null; fixedAmount:string|number|null }
-export interface CommercialRulePreviewResponse { matchingRules:CommercialRulePreviewItem[] }
+export interface CommercialRulePreviewItem { ruleId:string; code:string; name:string; calculationType:CommercialCalculationType; effect:CommercialEffect; ratePercent:string|number|null; fixedAmount:string|number|null; autoApply:boolean; baseAmount:string|number; amount:string|number; signedAmount:string|number }
+export interface CommercialRulePreviewResponse { baseAmount:string|number; matchingRules:CommercialRulePreviewItem[]; automaticCommercialAdjustment:string|number; manualCommercialAdjustment:string|number; totalCommercialAdjustment:string|number; calculatedTotal:string|number }
 
 export interface CustomerResponse {
   id: string

@@ -29,5 +29,5 @@ export const receivingApi = {
   listProducts: (organizationId: string) =>
     apiRequest<ProductResponse[]>(`/api/organizations/${organizationId}/products`),
   selectableManualRules: (organizationId:string,date:string) => apiRequest<ManualCommercialRuleSummary[]>(`/api/organizations/${organizationId}/commercial-charge-definitions/selectable?transactionType=GOODS_RECEIPT&transactionDate=${date}`),
-  automaticRules: (organizationId:string,date:string) => apiRequest<CommercialRulePreviewResponse>(`/api/organizations/${organizationId}/commercial-charge-definitions/preview`,{method:'POST',body:JSON.stringify({transactionType:'GOODS_RECEIPT',transactionDate:date,baseAmount:'0.00'})})
+  previewRules: (organizationId:string,date:string,baseAmount:string,selectedManualCommercialRuleIds:string[]) => apiRequest<CommercialRulePreviewResponse>(`/api/organizations/${organizationId}/commercial-charge-definitions/preview`,{method:'POST',body:JSON.stringify({transactionType:'GOODS_RECEIPT',transactionDate:date,baseAmount,selectedManualCommercialRuleIds})})
 }

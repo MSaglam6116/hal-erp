@@ -147,18 +147,24 @@ public class CommercialChargeDefinitionService {
         requireCurrentOrganization(organizationId);
         if (!organizationRepository.existsById(organizationId)) throw new OrganizationNotFoundException(organizationId);
         BigDecimal baseAmount = CommercialChargeCalculationService.money(request.baseAmount());
-        List<CommercialRulePreviewItemResponse> items = ruleResolver.resolveAutomatic(
-                organizationId, request.transactionType(), request.transactionDate()).stream().map(definition -> {
+        List<CommercialRulePreviewItemResponse> items = ruleResolver.resolveForPreview(
+                organizationId, request.transactionType(), request.transactionDate(),
+                request.selectedManualCommercialRuleIds()).stream().map(definition -> {
             CommercialChargeCalculation calculation = calculationService.calculate(definition, baseAmount);
             return new CommercialRulePreviewItemResponse(definition.getId(), definition.getCode(),
                     definition.getName(), definition.getChargeType(), definition.getCalculationType(),
                     definition.getEffect(), definition.getBaseType(), calculation.rate(), calculation.fixedAmount(),
-                    true, calculation.baseAmount(), calculation.amount(), calculation.signedAmount());
+                    Boolean.TRUE.equals(definition.getAutoApply()), calculation.baseAmount(), calculation.amount(), calculation.signedAmount());
         }).toList();
-        BigDecimal total = CommercialChargeCalculationService.signedMoney(items.stream()
+        BigDecimal automatic = CommercialChargeCalculationService.signedMoney(items.stream()
+                .filter(CommercialRulePreviewItemResponse::autoApply)
                 .map(CommercialRulePreviewItemResponse::signedAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
+        BigDecimal manual = CommercialChargeCalculationService.signedMoney(items.stream()
+                .filter(item -> !item.autoApply())
+                .map(CommercialRulePreviewItemResponse::signedAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
+        BigDecimal total = CommercialChargeCalculationService.signedMoney(automatic.add(manual));
         return new CommercialRulePreviewResponse(request.transactionType(), request.transactionDate(),
-                baseAmount, items, total);
+                baseAmount, items, automatic, manual, total, baseAmount.add(total).setScale(2));
     }
 
     private CommercialChargeDefinition getDefinition(UUID id) {

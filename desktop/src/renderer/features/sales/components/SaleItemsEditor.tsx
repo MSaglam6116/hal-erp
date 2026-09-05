@@ -1,5 +1,6 @@
 import { useRef } from 'react'
-import { formatQuantity, unitLabel } from '../../../shared/format'
+import { formatMoney, formatQuantity, unitLabel } from '../../../shared/format'
+import { lineMoney } from '../../../shared/documentMath'
 import { ProductSelector } from '../../products/ProductSelector'
 import type { BranchInventoryResponse, EditableSaleItem } from '../types'
 
@@ -38,6 +39,7 @@ export function SaleItemsEditor({ items, inventory, errors, disabled, refreshing
         {items.map((item, index) => {
           const stock = inventory.get(item.productId)
           const exceedsStock = stock && isGreaterDecimal(item.quantity, String(stock.totalQuantity))
+          const lineAmount = lineMoney(item.quantity, item.unitPrice)
           return (
             <div className="sale-line" key={item.key}>
               <span className="line-number">{index + 1}</span>
@@ -61,6 +63,7 @@ export function SaleItemsEditor({ items, inventory, errors, disabled, refreshing
                   onChange={event => update(item.key, { unitPrice: normalizeDecimalInput(event.target.value) })} placeholder="0,0000" />
                 {errors[`${item.key}.unitPrice`] && <span className="field-error">{errors[`${item.key}.unitPrice`]}</span>}
               </label>
+              <div className="detail-item line-amount"><span>Satır tutarı</span><strong>{lineAmount ? formatMoney(lineAmount) : '—'}</strong></div>
               <label className="field sale-line-notes">Satır notu
                 <input value={item.notes} maxLength={500} disabled={disabled} onChange={event => update(item.key, { notes: event.target.value })} />
               </label>

@@ -5,6 +5,8 @@ import { formatMoney } from '../../../shared/format'
 import type { AccessibleBranch } from '../../../auth/types'
 import { decimalExceeds, paymentMethodLabels } from '../format'
 import type { PaymentMethod, TreasuryAccountResponse, TreasuryAccountType } from '../types'
+import { DocumentSummary } from '../../../shared/DocumentSummary'
+import { subtractMoney } from '../../../shared/documentMath'
 
 interface TransactionValues { amount: string; date: string; paymentMethod: PaymentMethod; treasuryAccountId: string; referenceNumber: string; notes: string }
 interface Props {
@@ -41,6 +43,7 @@ export function TransactionDialog({ kind, branch, balance, busy, error, treasury
   }
   const compatibleAccounts = treasuryAccounts.filter(account => account.accountType === compatibleType(paymentMethod))
   const overpayment = amount && /^[0-9]+(\.[0-9]{1,2})?$/.test(amount) && !String(balance).startsWith('-') && decimalExceeds(amount, balance)
+  const projectedBalance = subtractMoney(balance, amount)
   return <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose() }}>
     <form className="transaction-dialog" role="dialog" aria-modal="true" aria-labelledby="transaction-title" onSubmit={submit}>
       <div><p className="eyebrow">Cari İşlem</p><h2 id="transaction-title">{title}</h2><p className="branch-posting">İşlem şubesi: <strong>{branch.code} · {branch.name}</strong></p></div>
@@ -53,6 +56,11 @@ export function TransactionDialog({ kind, branch, balance, busy, error, treasury
         <label className="field">Referans numarası<input value={referenceNumber} maxLength={100} disabled={busy} onChange={event => setReferenceNumber(event.target.value)} /></label>
         <label className="field notes-field">Notlar<textarea rows={2} value={notes} maxLength={500} disabled={busy} onChange={event => setNotes(event.target.value)} /></label>
       </div>
+      <DocumentSummary title="Cari Bakiye Özeti" note="İşlem sonrası kesin bakiye, kayıt tamamlandıktan sonra cari hareket defterinden yeniden hesaplanır." rows={[
+        {label:kind==='collection'?'Mevcut müşteri alacağı':'Mevcut müstahsil borcu',value:formatMoney(balance)},
+        {label:kind==='collection'?'Tahsilat tutarı':'Ödeme tutarı',value:amount?formatMoney(amount):'—'},
+        {label:'Beklenen işlem sonrası bakiye',value:projectedBalance?formatMoney(projectedBalance):'—',prominent:true}
+      ]}/>
       {!accountsLoading && compatibleAccounts.length === 0 && <div className="readonly-note">Bu ödeme yöntemi için kullanılabilir aktif Kasa/Hesap bulunmuyor. {canCreateAccount ? <Link to="/app/treasury/new">Kasa / Hesap Oluştur</Link> : 'Bir yönetici tarafından hesap tanımlanması gerekiyor.'}</div>}
       {overpayment && <div className="overpayment-warning">{kind === 'collection' ? 'Tahsilat mevcut bakiyeyi aşıyor ve müşteri lehine avans bakiyesi oluşturacak.' : 'Bu ödeme mevcut borcu aşacak ve müstahsil için avans/fazla ödeme bakiyesi oluşturacak.'}</div>}
       <div className="dialog-actions"><button className="secondary-button" type="button" disabled={busy} onClick={onClose}>Vazgeç</button><button className="primary-button compact" type="submit" disabled={busy || accountsLoading || compatibleAccounts.length === 0}>{busy ? 'Kaydediliyor…' : title}</button></div>

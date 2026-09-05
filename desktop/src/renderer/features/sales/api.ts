@@ -18,5 +18,5 @@ export const salesApi = {
   getInventory: (branchId: string) =>
     apiRequest<BranchInventoryResponse[]>(`/api/branches/${branchId}/inventory`),
   selectableManualRules: (organizationId:string,date:string) => apiRequest<ManualCommercialRuleSummary[]>(`/api/organizations/${organizationId}/commercial-charge-definitions/selectable?transactionType=SALE&transactionDate=${date}`),
-  automaticRules: (organizationId:string,date:string) => apiRequest<CommercialRulePreviewResponse>(`/api/organizations/${organizationId}/commercial-charge-definitions/preview`,{method:'POST',body:JSON.stringify({transactionType:'SALE',transactionDate:date,baseAmount:'0.00'})})
+  previewRules: (organizationId:string,date:string,baseAmount:string,selectedManualCommercialRuleIds:string[]) => apiRequest<CommercialRulePreviewResponse>(`/api/organizations/${organizationId}/commercial-charge-definitions/preview`,{method:'POST',body:JSON.stringify({transactionType:'SALE',transactionDate:date,baseAmount,selectedManualCommercialRuleIds})})
 }

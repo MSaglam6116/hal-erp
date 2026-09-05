@@ -2,6 +2,8 @@ import { useRef } from 'react'
 import type { EditableReceiptItem } from '../types'
 import { unitLabel } from '../format'
 import { ProductSelector } from '../../products/ProductSelector'
+import { formatMoney } from '../../../shared/format'
+import { lineMoney } from '../../../shared/documentMath'
 
 interface ReceiptItemsEditorProps {
   items: EditableReceiptItem[]
@@ -44,7 +46,9 @@ export function ReceiptItemsEditor({ items, errors, disabled, onChange }: Receip
       </div>
       {errors.items && <div className="form-error">{errors.items}</div>}
       <div className="receipt-lines">
-        {items.map((item, index) => (
+        {items.map((item, index) => {
+          const lineCost = lineMoney(item.quantity, item.unitCost)
+          return (
           <div className="receipt-line" key={item.key}>
             <div className="line-number">{index + 1}</div>
             <label className="field product-field">Ürün
@@ -66,6 +70,7 @@ export function ReceiptItemsEditor({ items, errors, disabled, onChange }: Receip
                 onChange={event => update(item.key, { unitCost: normalizeDecimalInput(event.target.value) })} placeholder="0,0000" />
               {errors[`${item.key}.unitCost`] && <span className="field-error">{errors[`${item.key}.unitCost`]}</span>}
             </label>
+            <div className="detail-item line-amount"><span>Satır maliyeti</span><strong>{lineCost ? formatMoney(lineCost) : '—'}</strong></div>
             <button className="icon-button danger-text" type="button" aria-label={`${index + 1}. satırı kaldır`}
               disabled={disabled || items.length === 1} onClick={() => removeLine(index)}>×</button>
             <div className="line-details">
@@ -91,7 +96,8 @@ export function ReceiptItemsEditor({ items, errors, disabled, onChange }: Receip
             </div>
             {errors[`${item.key}.weights`] && <div className="line-error">{errors[`${item.key}.weights`]}</div>}
           </div>
-        ))}
+          )
+        })}
       </div>
     </section>
   )

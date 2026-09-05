@@ -7,5 +7,6 @@ import java.util.List;
 
 public record CommercialRulePreviewResponse(
         CommercialTransactionType transactionType, LocalDate transactionDate, BigDecimal baseAmount,
-        List<CommercialRulePreviewItemResponse> matchingRules, BigDecimal totalCommercialAdjustment
+        List<CommercialRulePreviewItemResponse> matchingRules, BigDecimal automaticCommercialAdjustment,
+        BigDecimal manualCommercialAdjustment, BigDecimal totalCommercialAdjustment, BigDecimal calculatedTotal
 ) {}

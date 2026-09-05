@@ -28,4 +28,12 @@ public class CommercialRuleResolver {
                 .forEach(rule->combined.put(rule.getId(),rule));
         return List.copyOf(combined.values());
     }
+    public List<CommercialChargeDefinition> resolveForPreview(UUID organizationId,
+            CommercialTransactionType transactionType,LocalDate transactionDate,Collection<UUID> selectedManualIds){
+        Map<UUID,CommercialChargeDefinition> combined=new LinkedHashMap<>();
+        resolveAutomatic(organizationId,transactionType,transactionDate).forEach(rule->combined.put(rule.getId(),rule));
+        manualRuleService.validateForDraft(organizationId,transactionType,transactionDate,selectedManualIds)
+                .forEach(rule->combined.put(rule.getId(),rule));
+        return List.copyOf(combined.values());
+    }
 }

@@ -8,6 +8,7 @@ import { ReceiptStatusBadge } from './components/ReceiptStatusBadge'
 import { formatDate, formatDateTime, formatMoney, formatQuantity, formatUnitCost } from './format'
 import type { GoodsReceiptResponse, ProducerResponse, ProductResponse } from './types'
 import { NotesSection } from '../operational/NotesSection'
+import { lineMoney } from '../../shared/documentMath'
 
 type PendingAction = 'complete' | 'cancel' | 'reverse' | null
 
@@ -106,10 +107,11 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
         </section>
         <section className="table-card detail-section">
           <div className="section-heading"><div><h2>Ürün satırları</h2><p>{receipt.items.length} satır</p></div></div>
-          <div className="table-scroll"><table className="data-table"><thead><tr><th>Ürün</th><th>Miktar</th><th>Birim maliyet</th><th>Birim ağırlık</th><th>Brüt</th><th>Dara</th><th>Net</th><th>Not</th></tr></thead>
+          <div className="table-scroll"><table className="data-table"><thead><tr><th>Ürün</th><th>Miktar</th><th>Birim maliyet</th><th>Satır maliyeti</th><th>Birim ağırlık</th><th>Brüt</th><th>Dara</th><th>Net</th><th>Not</th></tr></thead>
             <tbody>{receipt.items.map(item => {
               const product = productMap.get(item.productId)
-              return <tr key={item.id}><td><strong>{product ? `${product.code} · ${product.name}` : 'Ürün kaydı'}</strong></td><td>{formatQuantity(item.quantity, item.unit)}</td><td>{formatUnitCost(item.unitCost)}</td><td>{formatQuantity(item.unitWeightKg, 'KG')}</td><td>{formatQuantity(item.grossWeightKg, 'KG')}</td><td>{formatQuantity(item.tareWeightKg, 'KG')}</td><td>{formatQuantity(item.netWeightKg, 'KG')}</td><td>{item.notes || '—'}</td></tr>
+              const lineCost = item.unitCost == null ? null : lineMoney(String(item.quantity),String(item.unitCost))
+              return <tr key={item.id}><td><strong>{product ? `${product.code} · ${product.name}` : 'Ürün kaydı'}</strong></td><td>{formatQuantity(item.quantity, item.unit)}</td><td>{formatUnitCost(item.unitCost)}</td><td>{formatMoney(lineCost)}</td><td>{formatQuantity(item.unitWeightKg, 'KG')}</td><td>{formatQuantity(item.grossWeightKg, 'KG')}</td><td>{formatQuantity(item.tareWeightKg, 'KG')}</td><td>{formatQuantity(item.netWeightKg, 'KG')}</td><td>{item.notes || '—'}</td></tr>
             })}</tbody></table></div>
         </section>
         <CommercialSection receipt={receipt} />
