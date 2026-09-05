@@ -8,6 +8,7 @@ import com.halerp.backend.receiving.persistence.GoodsReceiptRepository;
 import com.halerp.backend.report.api.dto.OperationalReportSummary;
 import com.halerp.backend.report.persistence.TransactionReportProjection;
 import com.halerp.backend.sale.persistence.SaleRepository;
+import com.halerp.backend.shared.application.InvalidDateRangeException;
 import com.halerp.backend.shared.security.CurrentUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,7 +23,7 @@ public class OperationalReportService {
     public OperationalReportService(SaleRepository sales, GoodsReceiptRepository receipts, FinancialMovementRepository movements, BranchRepository branches, CurrentUser current){this.sales=sales;this.receipts=receipts;this.movements=movements;this.branches=branches;this.current=current;}
     @Transactional(readOnly=true)
     public OperationalReportSummary summary(UUID branchId,LocalDate from,LocalDate to){
-        if(from!=null&&to!=null&&from.isAfter(to))throw new IllegalArgumentException("Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+        if(from!=null&&to!=null&&from.isAfter(to))throw new InvalidDateRangeException();
         var branch=branches.findById(branchId).orElseThrow(()->new BranchNotFoundException(branchId));
         UUID org=branch.getCompany().getOrganization().getId(); if(!org.equals(current.organizationId()))throw new org.springframework.security.access.AccessDeniedException("Access denied");
         TransactionReportProjection sale=sales.summarizeCompleted(branchId,from,to), receipt=receipts.summarizeCompleted(branchId,from,to);

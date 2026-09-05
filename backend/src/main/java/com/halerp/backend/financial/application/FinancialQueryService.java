@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.*;
 import com.halerp.backend.shared.api.PageResponse;
+import com.halerp.backend.shared.application.InvalidDateRangeException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -114,7 +115,7 @@ public class FinancialQueryService {
     private FinancialStatementResponse statement(UUID organizationId, FinancialPartyType type, UUID partyId,
             LocalDate from, LocalDate to, FinancialMovementType movementType, int page, int size) {
         if (from != null && to != null && from.isAfter(to)) {
-            throw new IllegalArgumentException("Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+            throw new InvalidDateRangeException();
         }
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);

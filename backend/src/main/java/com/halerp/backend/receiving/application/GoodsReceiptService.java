@@ -33,6 +33,7 @@ import com.halerp.backend.receiving.api.dto.*;
 import com.halerp.backend.receiving.domain.*;
 import com.halerp.backend.receiving.persistence.GoodsReceiptItemRepository;
 import com.halerp.backend.receiving.persistence.GoodsReceiptRepository;
+import com.halerp.backend.shared.application.InvalidDateRangeException;
 import com.halerp.backend.shared.security.CurrentUser;
 import com.halerp.backend.shared.security.AccessControlService;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -232,7 +233,7 @@ public class GoodsReceiptService {
             java.time.LocalDate to, String receiptNumber, UUID producerId, int page, int size) {
         if (!branchRepository.existsById(branchId)) throw new BranchNotFoundException(branchId);
         if (from != null && to != null && from.isAfter(to)) {
-            throw new IllegalArgumentException("Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+            throw new InvalidDateRangeException();
         }
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Order.desc("receiptDate"), Sort.Order.desc("createdAt"), Sort.Order.desc("id")));

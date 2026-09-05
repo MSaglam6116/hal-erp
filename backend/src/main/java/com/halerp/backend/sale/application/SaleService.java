@@ -25,6 +25,7 @@ import com.halerp.backend.product.persistence.ProductRepository;
 import com.halerp.backend.sale.api.dto.*;
 import com.halerp.backend.sale.domain.*;
 import com.halerp.backend.sale.persistence.*;
+import com.halerp.backend.shared.application.InvalidDateRangeException;
 import com.halerp.backend.shared.domain.UnitOfMeasure;
 import com.halerp.backend.shared.security.AccessControlService;
 import com.halerp.backend.shared.security.CurrentUser;
@@ -205,7 +206,7 @@ public class SaleService {
             String saleNumber, UUID customerId, int page, int size) {
         if (!branchRepository.existsById(branchId)) throw new BranchNotFoundException(branchId);
         if (from != null && to != null && from.isAfter(to)) {
-            throw new IllegalArgumentException("Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+            throw new InvalidDateRangeException();
         }
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Order.desc("saleDate"), Sort.Order.desc("createdAt"), Sort.Order.desc("id")));

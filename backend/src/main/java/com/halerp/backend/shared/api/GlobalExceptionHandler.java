@@ -1,6 +1,7 @@
 package com.halerp.backend.shared.api;
 
 import com.halerp.backend.auth.application.InvalidCredentialsException;
+import com.halerp.backend.shared.application.InvalidDateRangeException;
 import com.halerp.backend.audit.application.InvalidAuditFilterException;
 import com.halerp.backend.commercial.application.*;
 import com.halerp.backend.customer.application.CustomerNotFoundException;
@@ -127,6 +128,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidCustomerRiskRequestException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidCustomerRiskRequest(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.BAD_REQUEST,exception.getMessage(),request,Map.of());}
+
+    @ExceptionHandler(InvalidDateRangeException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidDateRange(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.BAD_REQUEST,exception.getMessage(),request,Map.of());}
 
     @ExceptionHandler(InvalidProductImageException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidProductImage(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.BAD_REQUEST,exception.getMessage(),request,Map.of());}
