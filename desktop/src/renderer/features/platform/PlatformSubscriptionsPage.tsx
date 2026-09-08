@@ -1,58 +1,134 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
-import { ConfirmDialog } from '../../shared/ConfirmDialog'
 import { formatDateTime } from '../../shared/format'
-import { SubscriptionStatusBadge } from '../subscription/SubscriptionStatusBadge'
 import { platformApi } from './api'
 import { datetimeLocal, platformError, toIso } from './shared'
-import type { PlatformOrganization } from './types'
+import { PlatformDialog } from './PlatformDialog'
+import { PlatformProductsPanel } from './PlatformProductsPanel'
+import { dateLabel, expirationLabels, lifecycleLabels, money, priceLabel } from './presentation'
+import type { PlatformOrganization, PlatformProduct, SubscriptionEvent } from './types'
+import type { SubscriptionResponse } from '../subscription/types'
 
-type Action = 'create' | 'extend' | 'suspend' | 'reactivate' | 'cancel'
+type Action = 'detail' | 'create' | 'extend' | 'product' | 'suspend' | 'reactivate' | 'cancel'
+const actionLabels: Record<Action, string> = { detail: 'Abonelik Detayı', create: 'Abonelik Oluştur', extend: 'Süre Uzat', product: 'Paket Değiştir', suspend: 'Askıya Al', reactivate: 'Yeniden Aktifleştir', cancel: 'Aboneliği İptal Et' }
 
 export function PlatformSubscriptionsPage(): React.JSX.Element {
   const { platformUser } = useAuth()
-  const [rows, setRows] = useState<PlatformOrganization[]>([])
-  const [loading, setLoading] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
-  const [action, setAction] = useState<{ kind: Action; row: PlatformOrganization } | null>(null)
-  const [planCode, setPlanCode] = useState('STANDARD')
-  const [startsAt, setStartsAt] = useState(() => datetimeLocal(new Date()))
-  const [endsAt, setEndsAt] = useState(() => { const value = new Date(); value.setUTCFullYear(value.getUTCFullYear() + 1); return datetimeLocal(value) })
-  const load = useCallback(async () => { setLoading(true); setError(null); try { setRows(await platformApi.organizations()) } catch (caught) { setError(platformError(caught, 'Abonelikler yüklenemedi.')) } finally { setLoading(false) } }, [])
-  useEffect(() => { if (platformUser) void load() }, [platformUser, load])
+  const [params] = useSearchParams()
   if (!platformUser) return <Navigate to="/app" replace />
-  function open(kind: Action, row: PlatformOrganization): void { setAction({ kind, row }); setActionError(null); setPlanCode('STANDARD'); setStartsAt(datetimeLocal(new Date())); const base = Math.max(Date.now(), row.subscription?.endsAt ? Date.parse(row.subscription.endsAt) : 0); const value = new Date(base); value.setUTCFullYear(value.getUTCFullYear() + 1); setEndsAt(datetimeLocal(value)); setError(null) }
-  async function apply(): Promise<void> {
-    if (!action) return
-    setActionError(null)
-    if (action.kind === 'create' || action.kind === 'extend') {
-      const end = Date.parse(endsAt)
-      const start = Date.parse(startsAt)
-      const currentEnd = action.row.subscription?.endsAt ? Date.parse(action.row.subscription.endsAt) : null
-      if (!Number.isFinite(end) || (action.kind === 'create' && !Number.isFinite(start))) { setActionError('Geçerli başlangıç ve bitiş tarihleri girin.'); return }
-      if (end <= Date.now() || (action.kind === 'create' && (start > Date.now() || end <= start)) || (action.kind === 'extend' && currentEnd !== null && end <= currentEnd)) { setActionError('Başlangıç şu andan sonra; yeni bitiş mevcut dönemden veya şu andan önce olamaz.'); return }
-    }
-    setBusy(true)
-    try {
-      const id = action.row.id
-      if (action.kind === 'create') await platformApi.createSubscription(id, { planCode, startsAt: toIso(startsAt), endsAt: toIso(endsAt) })
-      if (action.kind === 'extend') await platformApi.extendSubscription(id, toIso(endsAt))
-      if (action.kind === 'suspend') await platformApi.suspendSubscription(id)
-      if (action.kind === 'reactivate') await platformApi.reactivateSubscription(id)
-      if (action.kind === 'cancel') await platformApi.cancelSubscription(id)
-      setAction(null); setActionError(null); await load()
-    } catch (caught) { setActionError(platformError(caught, 'Abonelik işlemi tamamlanamadı.')) } finally { setBusy(false) }
-  }
-  return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Platform</p><h1>Abonelikler</h1><p>Plan metadatası ve organizasyon erişim yaşam döngüsü.</p></div><button className="secondary-button" disabled={loading} onClick={() => void load()}>Yenile</button></header>
-    {error && <div className="page-error" role="alert">{error}</div>}
-    <section className="table-card table-scroll">{loading && !rows.length ? <div className="loading-state">Abonelikler yükleniyor…</div> : !rows.length ? <div className="empty-state"><strong>Organizasyon bulunamadı.</strong></div> : <table className="data-table"><thead><tr><th>Organizasyon</th><th>Plan</th><th>Durum</th><th>Başlangıç</th><th>Bitiş</th><th>İşlemler</th></tr></thead><tbody>{rows.map(row => { const subscription = row.subscription; return <tr key={row.id}><td><strong>{row.code}</strong><small className="table-subtitle">{row.name}</small></td><td>{subscription?.planCode ?? '—'}</td><td>{subscription ? <SubscriptionStatusBadge status={subscription.status} /> : <span className="status-badge status-inactive">Yok</span>}</td><td>{subscription ? formatDateTime(subscription.startsAt) : '—'}</td><td>{subscription?.endsAt ? formatDateTime(subscription.endsAt) : subscription ? 'Süresiz' : '—'}</td><td><div className="toolbar-actions">{!subscription && <button className="primary-button compact" onClick={() => open('create', row)}>Abonelik Oluştur</button>}{subscription && subscription.configuredStatus !== 'CANCELLED' && <button className="secondary-button" onClick={() => open('extend', row)}>{subscription.endsAt ? 'Süre Uzat' : 'Bitiş Belirle'}</button>}{subscription?.status === 'ACTIVE' && <button className="secondary-button" onClick={() => open('suspend', row)}>Askıya Al</button>}{subscription?.configuredStatus === 'SUSPENDED' && canReactivate(subscription.endsAt) && <button className="primary-button compact" onClick={() => open('reactivate', row)}>Yeniden Aktifleştir</button>}{subscription && subscription.configuredStatus !== 'CANCELLED' && <button className="danger-button" onClick={() => open('cancel', row)}>İptal Et</button>}</div></td></tr> })}</tbody></table>}</section>
-    {action && <ConfirmDialog title={title(action.kind)} confirmLabel={label(action.kind)} danger={action.kind === 'suspend' || action.kind === 'cancel'} busy={busy} onClose={() => { setAction(null); setActionError(null) }} onConfirm={() => void apply()}><p><strong>{action.row.code} · {action.row.name}</strong></p>{actionError && <div className="form-error" role="alert">{actionError}</div>}{action.kind === 'create' && <><label className="field">Plan<select value={planCode} onChange={event => setPlanCode(event.target.value)}><option>STANDARD</option><option>PRO</option><option>ENTERPRISE</option></select></label><label className="field">Başlangıç<input type="datetime-local" value={startsAt} onChange={event => setStartsAt(event.target.value)} /></label><label className="field">Bitiş<input type="datetime-local" value={endsAt} onChange={event => setEndsAt(event.target.value)} /></label></>}{action.kind === 'extend' && <label className="field">Yeni Bitiş<input type="datetime-local" value={endsAt} onChange={event => setEndsAt(event.target.value)} /></label>}{action.kind === 'suspend' && <p>Organizasyonun normal iş API’lerine erişimi hemen engellenir. Bu işlem geri alınabilir.</p>}{action.kind === 'reactivate' && <p>Abonelik süresi geçerliyse normal organizasyon erişimi yeniden açılır.</p>}{action.kind === 'cancel' && <p>İptal terminal durumdur ve normal iş API’lerine erişimi engeller.</p>}</ConfirmDialog>}
+  const subscriptions = params.get('tab') === 'subscriptions'
+  return <div className="feature-page platform-page">
+    <header className="page-header"><div><p className="eyebrow">Platform</p><h1>Paketler ve Abonelikler</h1><p>Ticari paketlerinizi, fiyatlarınızı ve organizasyon aboneliklerini yönetin.</p></div></header>
+    <nav className="platform-tabs" aria-label="Paket ve abonelik bölümleri">
+      <Link to="/app/platform/subscriptions" aria-current={!subscriptions ? 'page' : undefined}>Paketler</Link>
+      <Link to="/app/platform/subscriptions?tab=subscriptions" aria-current={subscriptions ? 'page' : undefined}>Abonelikler</Link>
+    </nav>
+    {subscriptions ? <OrganizationSubscriptionsPanel organizationId={params.get('organizationId')} /> : <PlatformProductsPanel />}
   </div>
 }
 
-function canReactivate(endsAt: string | null): boolean { return endsAt === null || Date.parse(endsAt) > Date.now() }
-function title(action: Action): string { return ({ create: 'Abonelik Oluştur', extend: 'Abonelik Süresini Uzat', suspend: 'Abonelik Askıya Alınsın mı?', reactivate: 'Abonelik Yeniden Aktifleştirilsin mi?', cancel: 'Abonelik İptal Edilsin mi?' })[action] }
-function label(action: Action): string { return ({ create: 'Oluştur', extend: 'Süreyi Uzat', suspend: 'Askıya Al', reactivate: 'Yeniden Aktifleştir', cancel: 'İptal Et' })[action] }
+export function ExpirationBadge({ subscription }: { subscription: SubscriptionResponse }): React.JSX.Element {
+  const state = subscription.expirationState
+  return <span className={`status-badge expiration-${state.toLowerCase()}`}>{expirationLabels[state]}</span>
+}
+
+function OrganizationSubscriptionsPanel({ organizationId }: { organizationId: string | null }): React.JSX.Element {
+  const [rows, setRows] = useState<PlatformOrganization[]>([])
+  const [products, setProducts] = useState<PlatformProduct[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [expiration, setExpiration] = useState('')
+  const [action, setAction] = useState<{ kind: Action; row: PlatformOrganization } | null>(null)
+  const load = useCallback(async () => {
+    setLoading(true); setError(null)
+    try { const [organizations, catalog] = await Promise.all([platformApi.organizations(), platformApi.products(true)]); setRows(organizations); setProducts(catalog) }
+    catch (caught) { setError(platformError(caught, 'Abonelikler yüklenemedi.')) } finally { setLoading(false) }
+  }, [])
+  useEffect(() => { void load() }, [load])
+  const filtered = rows.filter(row => (!organizationId || row.id === organizationId)
+    && `${row.name} ${row.code}`.toLocaleLowerCase('tr-TR').includes(search.toLocaleLowerCase('tr-TR'))
+    && (!expiration || row.subscription?.expirationState === expiration))
+  return <>
+    <div className="platform-toolbar">
+      <div className="platform-filters"><label>Organizasyon ara<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Kod veya ad" /></label>
+        <label>Abonelik Durumu<select value={expiration} onChange={e => setExpiration(e.target.value)}><option value="">Tümü</option>{Object.entries(expirationLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        {organizationId && <Link className="secondary-link" to="/app/platform/subscriptions?tab=subscriptions">Tüm Organizasyonlar</Link>}
+      </div><button className="secondary-button" disabled={loading} onClick={() => void load()}>Yenile</button>
+    </div>
+    {error && <div className="page-error" role="alert">{error}</div>}
+    <section className="table-card table-scroll">
+      {loading && !rows.length ? <div className="loading-state">Abonelikler yükleniyor…</div> : !filtered.length ? <div className="empty-state"><strong>Bu filtrelerle abonelik bulunamadı.</strong><p>Filtreleri temizleyin veya yeni bir organizasyon oluşturun.</p></div> :
+        <table className="data-table"><thead><tr><th>Organizasyon</th><th>Paket</th><th>Başlangıç</th><th>Bitiş</th><th>Kalan Süre</th><th>Abonelik Durumu</th><th>İşlemler</th></tr></thead><tbody>
+          {filtered.map(row => { const s = row.subscription; return <tr key={row.id}>
+            <td><Link to={`/app/platform/organizations/${row.id}`}>{row.name}</Link><small className="table-subtitle">{row.code} · Organizasyon {row.active ? 'aktif' : 'pasif'}</small></td>
+            <td>{s?.productName ?? 'Atanmadı'}<small className="table-subtitle">{s?.productSku}</small></td><td>{dateLabel(s?.startsAt ?? null)}</td>
+            <td>{s && !s.endsAt ? 'Süresiz' : dateLabel(s?.endsAt ?? null)}</td><td>{s ? s.remainingDays === null ? 'Süresiz' : `${s.remainingDays} gün` : '—'}</td>
+            <td>{s ? <ExpirationBadge subscription={s} /> : 'Abonelik yok'}</td>
+            <td><div className="platform-row-actions">
+              {s && <button className="secondary-button" onClick={() => setAction({ kind: 'detail', row })}>Detay</button>}
+              {!s && <button className="primary-button compact" onClick={() => setAction({ kind: 'create', row })}>Abonelik Oluştur</button>}
+              {s && s.configuredStatus !== 'CANCELLED' && <><button className="secondary-button" onClick={() => setAction({ kind: 'extend', row })}>Süre Uzat</button><button className="secondary-button" onClick={() => setAction({ kind: 'product', row })}>Paket Değiştir</button></>}
+              {s?.status === 'ACTIVE' && <button className="secondary-button" onClick={() => setAction({ kind: 'suspend', row })}>Askıya Al</button>}
+              {s?.configuredStatus === 'SUSPENDED' && (s.endsAt === null || Date.parse(s.endsAt) > Date.now()) && <button className="secondary-button" onClick={() => setAction({ kind: 'reactivate', row })}>Yeniden Aktifleştir</button>}
+              {s && s.configuredStatus !== 'CANCELLED' && <button className="danger-button" onClick={() => setAction({ kind: 'cancel', row })}>İptal</button>}
+            </div></td>
+          </tr> })}
+        </tbody></table>}
+    </section>
+    {action && <SubscriptionDialog action={action.kind} row={action.row} products={products} onClose={() => setAction(null)} onSaved={() => { setAction(null); void load() }} />}
+  </>
+}
+
+function SubscriptionDialog({ action, row, products, onClose, onSaved }: {
+  action: Action; row: PlatformOrganization; products: PlatformProduct[]; onClose: () => void; onSaved: () => void
+}): React.JSX.Element {
+  const [productId, setProductId] = useState('')
+  const [startsAt, setStartsAt] = useState(() => datetimeLocal(new Date()))
+  const [endsAt, setEndsAt] = useState(() => { const date = new Date(Math.max(Date.now(), row.subscription?.endsAt ? Date.parse(row.subscription.endsAt) : 0)); date.setMonth(date.getMonth() + 12); return datetimeLocal(date) })
+  const [events, setEvents] = useState<SubscriptionEvent[]>([])
+  const [busy, setBusy] = useState(false)
+  const [loadingHistory, setLoadingHistory] = useState(action === 'detail')
+  const [error, setError] = useState<string | null>(null)
+  const subscription = row.subscription
+  useEffect(() => {
+    if (action !== 'detail') return
+    let live = true
+    platformApi.subscriptionHistory(row.id).then(data => { if (live) setEvents(data) }).catch(caught => { if (live) setError(platformError(caught, 'Abonelik geçmişi yüklenemedi.')) }).finally(() => { if (live) setLoadingHistory(false) })
+    return () => { live = false }
+  }, [action, row.id])
+  async function save(): Promise<void> {
+    setBusy(true); setError(null)
+    try {
+      if (action === 'create') await platformApi.createSubscription(row.id, { productId, startsAt: toIso(startsAt) })
+      if (action === 'product') await platformApi.changeProduct(row.id, productId)
+      if (action === 'extend') await platformApi.extendSubscription(row.id, toIso(endsAt))
+      if (action === 'suspend') await platformApi.suspendSubscription(row.id)
+      if (action === 'reactivate') await platformApi.reactivateSubscription(row.id)
+      if (action === 'cancel') await platformApi.cancelSubscription(row.id)
+      onSaved()
+    } catch (caught) { setError(platformError(caught, 'Abonelik işlemi tamamlanamadı.')) } finally { setBusy(false) }
+  }
+  return <PlatformDialog title={actionLabels[action]} busy={busy} onClose={onClose} onSubmit={action === 'detail' ? undefined : () => void save()} submitLabel={actionLabels[action]}>
+    <p><strong>{row.name}</strong> · {row.code}</p>
+    {error && <div className="form-error" role="alert">{error}</div>}
+    {(action === 'create' || action === 'product') && <div className="form-grid">
+      <label className="platform-span">Abonelik Paketi<select required value={productId} onChange={e => setProductId(e.target.value)}><option value="">Paket seçin</option>{products.filter(p => action !== 'product' || p.id !== subscription?.productId).map(p => <option key={p.id} value={p.id} disabled={!p.currentPrice}>{p.name} · {p.durationMonths} ay — {priceLabel(p.currentPrice)}</option>)}</select></label>
+      {action === 'create' && <label>Başlangıç<input type="datetime-local" required max={datetimeLocal(new Date())} value={startsAt} onChange={e => setStartsAt(e.target.value)} /></label>}
+      <p className="muted platform-span">{action === 'product' ? 'Yeni paketin bugünkü ticari koşulları kaydedilir. Mevcut bitiş tarihi korunur; süreyi ayrıca uzatabilirsiniz.' : 'Bitiş tarihi, seçilen paketin süresinden hesaplanır.'}</p>
+    </div>}
+    {action === 'extend' && <div className="form-grid"><label>Yeni Bitiş<input type="datetime-local" required value={endsAt} onChange={e => setEndsAt(e.target.value)} /></label><p className="muted">Yönetici süre düzenlemesi: mevcut ticari tutar korunur. Askıdaki abonelik süre uzatılınca ayrıca aktifleştirilmelidir.</p></div>}
+    {action === 'suspend' && <p>Organizasyonun çalışma ekranlarına erişimi askıya alınır. Abonelik daha sonra yeniden aktifleştirilebilir.</p>}
+    {action === 'reactivate' && <p>Geçerli aboneliğin çalışma ekranlarına erişimi yeniden açılır. Organizasyonun ayrıca aktif olması gerekir.</p>}
+    {action === 'cancel' && <p>Abonelik sonlandırılır ve çalışma ekranlarına erişim kapanır. Bu işlem geri alınamaz; kayıt geçmişi korunur.</p>}
+    {action === 'detail' && subscription && <>
+      <dl className="platform-details"><div><dt>Paket</dt><dd>{subscription.productName} · {subscription.productSku}</dd></div>
+        <div><dt>Kararlaştırılan Tutar</dt><dd>{subscription.agreedNetAmount === null ? 'Geçmiş tutar bilinmiyor' : `${money(subscription.agreedNetAmount)} + %${subscription.agreedVatRate} KDV`}</dd></div>
+        <div><dt>Dönem</dt><dd>{dateLabel(subscription.startsAt)} → {subscription.endsAt ? dateLabel(subscription.endsAt) : 'Süresiz'}</dd></div>
+        <div><dt>Durum</dt><dd><ExpirationBadge subscription={subscription} /></dd></div></dl>
+      <h3>Abonelik Geçmişi</h3>
+      {loadingHistory ? <p>Geçmiş yükleniyor…</p> : !events.length ? <p className="muted">Henüz kayıt yok.</p> : <ol className="platform-history">{events.map(event => <li key={event.id}><strong>{lifecycleLabels[event.eventType] ?? event.eventType}</strong><small>{formatDateTime(event.occurredAt)}</small><p>{String(event.currentState.productName ?? '—')} · {event.currentState.endsAt ? dateLabel(String(event.currentState.endsAt)) : 'Süresiz'}</p>{event.previousState && <small>Önceki paket: {String(event.previousState.productName ?? '—')} · Bitiş: {event.previousState.endsAt ? dateLabel(String(event.previousState.endsAt)) : 'Süresiz'}</small>}</li>)}</ol>}
+    </>}
+  </PlatformDialog>
+}

@@ -6,8 +6,10 @@ import com.halerp.backend.audit.domain.AuditEntityType;
 import com.halerp.backend.organization.application.OrganizationNotFoundException;
 import com.halerp.backend.organization.domain.Organization;
 import com.halerp.backend.organization.persistence.BranchRepository;
+import com.halerp.backend.organization.persistence.CompanyRepository;
 import com.halerp.backend.organization.persistence.OrganizationRepository;
 import com.halerp.backend.platform.api.dto.PlatformOrganizationResponse;
+import com.halerp.backend.platform.api.dto.PlatformOrganizationDetailResponse;
 import com.halerp.backend.shared.security.CurrentUser;
 import com.halerp.backend.subscription.api.dto.SubscriptionResponse;
 import com.halerp.backend.subscription.application.SubscriptionService;
@@ -28,16 +30,19 @@ public class PlatformOrganizationService {
     private final SubscriptionService subscriptions;
     private final CurrentUser currentUser;
     private final AuditService auditService;
+    private final CompanyRepository companies;
 
     public PlatformOrganizationService(OrganizationRepository organizations, BranchRepository branches,
                                        AppUserRepository users, SubscriptionService subscriptions,
-                                       CurrentUser currentUser, AuditService auditService) {
+                                       CurrentUser currentUser, AuditService auditService,
+                                       CompanyRepository companies) {
         this.organizations = organizations;
         this.branches = branches;
         this.users = users;
         this.subscriptions = subscriptions;
         this.currentUser = currentUser;
         this.auditService = auditService;
+        this.companies = companies;
     }
 
     @Transactional(readOnly = true)
@@ -79,6 +84,18 @@ public class PlatformOrganizationService {
                 Map.of("fromActive", previous, "toActive", active, "code", organization.getCode()));
         return response(organization, branches.countActiveByOrganizationId(id), users.countByOrganizationId(id),
                 subscriptions.findOptionalPlatform(id).orElse(null));
+    }
+
+    @Transactional(readOnly = true)
+    public PlatformOrganizationDetailResponse detail(UUID id) {
+        requirePlatform();
+        var organization = find(id);
+        var companyRows = companies.findAllByOrganizationIdOrderByNameAsc(id).stream().map(c ->
+                new PlatformOrganizationDetailResponse.CompanySummary(c.getId(), c.getName(), c.getLegalName(), c.isActive())).toList();
+        var branchRows = branches.findAllByCompanyOrganizationIdOrderByCompanyNameAscNameAsc(id).stream().map(b ->
+                new PlatformOrganizationDetailResponse.BranchSummary(b.getId(), b.getCompany().getId(), b.getCode(), b.getName(), b.getCity(), b.isActive())).toList();
+        return new PlatformOrganizationDetailResponse(organization, companyRows, branchRows,
+                users.countActiveOrganizationAdmins(id));
     }
 
     private void requirePlatform() {

@@ -63,6 +63,12 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(com.halerp.backend.platform.application.PlatformCatalogException.class)
+    public ResponseEntity<ApiErrorResponse> handlePlatformCatalog(
+            com.halerp.backend.platform.application.PlatformCatalogException exception, HttpServletRequest request) {
+        return response(exception.getStatus(), exception.getMessage(), request, Map.of());
+    }
+
     @ExceptionHandler({
             OrganizationNotFoundException.class, TreasuryNotFoundException.class,
             CompanyNotFoundException.class,

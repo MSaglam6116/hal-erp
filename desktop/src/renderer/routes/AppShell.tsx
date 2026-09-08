@@ -22,10 +22,13 @@ export function AppShell(): React.JSX.Element {
         <div className="sidebar-brand"><span>HAL</span> ERP</div>
         <nav aria-label="Ana menü">
           {visibleNavigation.map(item => (
-            <Link key={item.label} to={item.path}
+            <div className="nav-row" key={item.path}>
+            {platformUser && item.path === '/app/platform/organizations' && <p className="nav-section-label">PLATFORM</p>}
+            <Link to={item.path} aria-current={item.path === selectedNavigationPath ? 'page' : undefined}
               className={item.path === selectedNavigationPath ? 'nav-item active' : 'nav-item'}>
               <span>{item.label}</span>{item.shortcut && <kbd>{item.shortcut}</kbd>}
             </Link>
+            </div>
           ))}
         </nav>
         <button type="button" className="shortcut-help-link" onClick={openShortcutHelp}>Klavye Kısayolları <kbd>F1</kbd></button>

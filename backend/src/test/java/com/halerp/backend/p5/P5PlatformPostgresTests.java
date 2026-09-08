@@ -47,6 +47,7 @@ class P5PlatformPostgresTests {
     @Autowired UserService userService;
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManager entityManager;
+    @Autowired com.halerp.backend.platform.application.PlatformCatalogService catalog;
 
     @AfterEach
     void clearSecurity() { SecurityContextHolder.clearContext(); }
@@ -66,12 +67,12 @@ class P5PlatformPostgresTests {
                 Long.class, result.adminUserId(), result.branchId())).isEqualTo(1L);
 
         OrganizationSubscription persisted = subscriptionRepository.findByOrganizationId(result.organizationId()).orElseThrow();
-        assertThat(persisted.getPlanCode()).isEqualTo("STANDARD");
+        assertThat(persisted.getProductNameSnapshot()).isEqualTo("Test ERP");
         assertThat(persisted.accessStatusAt(persisted.getEndsAt())).isEqualTo(SubscriptionAccessStatus.EXPIRED);
 
         subscriptions.suspend(result.organizationId());
         subscriptions.reactivate(result.organizationId());
-        subscriptions.extend(result.organizationId(), new ExtendSubscriptionRequest(now.plusSeconds(172800)));
+        subscriptions.extend(result.organizationId(), new ExtendSubscriptionRequest(persisted.getEndsAt().plusSeconds(172800)));
         subscriptions.cancel(result.organizationId());
 
         assertThat(subscriptions.findPlatform(result.organizationId()).status())
@@ -101,13 +102,15 @@ class P5PlatformPostgresTests {
 
     @Test
     void databasePreventsSecondCurrentSubscriptionForOrganization() {
+        authenticatePlatform(platformUser());
+        var assignment = catalog.assign(P51CatalogFixtures.create(catalog).id());
         Organization organization = organizations.saveAndFlush(new Organization("P5 Unique " + suffix(), "P5-U-" + suffix()));
         Instant now = Instant.now();
         subscriptionRepository.saveAndFlush(new OrganizationSubscription(
-                organization, "STANDARD", now.minusSeconds(1), now.plusSeconds(3600), now));
+                organization, assignment.product(), assignment.price(), now.minusSeconds(1), now));
 
         assertThatThrownBy(() -> subscriptionRepository.saveAndFlush(new OrganizationSubscription(
-                organization, "PRO", now.minusSeconds(1), now.plusSeconds(7200), now)))
+                organization, assignment.product(), assignment.price(), now.minusSeconds(1), now)))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -127,11 +130,11 @@ class P5PlatformPostgresTests {
         return user;
     }
 
-    private static PlatformProvisioningRequest request(String code, String username, Instant now) {
+    private PlatformProvisioningRequest request(String code, String username, Instant now) {
         return new PlatformProvisioningRequest(code, "P5 Organization " + code, "P5 Company", null,
                 null, null, null, null, "MAIN", "Main Branch", "Trabzon", null, null, null,
-                username, null, "StrongPass1", "First", "Admin", "STANDARD",
-                now.minusSeconds(60), now.plusSeconds(86400));
+                username, null, "StrongPass1", "First", "Admin", P51CatalogFixtures.create(catalog).id(),
+                now.minusSeconds(60));
     }
 
     private static void authenticatePlatform(PlatformUser user) {

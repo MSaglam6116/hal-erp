@@ -32,6 +32,9 @@ public class PlatformOrganizationController {
     @GetMapping("/{id}")
     public PlatformOrganizationResponse find(@PathVariable UUID id) { return organizations.find(id); }
 
+    @GetMapping("/{id}/detail")
+    public PlatformOrganizationDetailResponse detail(@PathVariable UUID id) { return organizations.detail(id); }
+
     @PostMapping
     public ResponseEntity<PlatformProvisioningResponse> provision(
             @Valid @RequestBody PlatformProvisioningRequest request) {

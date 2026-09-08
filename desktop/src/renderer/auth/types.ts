@@ -10,6 +10,7 @@ export interface PlatformLoginRequest {
 }
 
 export interface LoginResponse {
+  accountType: 'PLATFORM' | 'ORGANIZATION'
   accessToken: string
   tokenType: string
   expiresAt: string

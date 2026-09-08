@@ -41,6 +41,17 @@ public class PlatformSubscriptionController {
         return service.extend(organizationId, request);
     }
 
+    @PostMapping("/organizations/{organizationId}/subscription/product")
+    public SubscriptionResponse changeProduct(@PathVariable UUID organizationId,
+                                               @Valid @RequestBody ChangeSubscriptionProductRequest request) {
+        return service.changeProduct(organizationId, request);
+    }
+
+    @GetMapping("/organizations/{organizationId}/subscription/events")
+    public List<com.halerp.backend.subscription.domain.SubscriptionEvent> history(@PathVariable UUID organizationId) {
+        return service.history(organizationId);
+    }
+
     @PostMapping("/organizations/{organizationId}/subscription/suspend")
     public SubscriptionResponse suspend(@PathVariable UUID organizationId) { return service.suspend(organizationId); }
 

@@ -54,9 +54,20 @@ public class AuditQueryService {
         return repository.searchPlatform(organizationId, pageable).map(AuditQueryService::toResponse);
     }
 
+    @Transactional(readOnly = true)
+    public Page<AuditEventResponse> searchPlatform(UUID organizationId, Instant from, Instant to,
+                                                  AuditAction action, String username, int page, int size) {
+        if (!currentUser.isPlatformAdmin()) throw new org.springframework.security.access.AccessDeniedException("Access denied");
+        if (from != null && to != null && from.isAfter(to)) throw new InvalidAuditFilterException("Başlangıç tarihi bitişten sonra olamaz.");
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Order.desc("occurredAt"), Sort.Order.desc("id")));
+        return repository.searchPlatformFiltered(organizationId, from, to, action,
+                username == null ? "" : username.trim(), pageable).map(AuditQueryService::toResponse);
+    }
+
     private static AuditEventResponse toResponse(AuditEvent event) {
         var branch = event.getBranch(); var actor = event.getActorUser(); var platformActor = event.getActorPlatformUser();
-        return new AuditEventResponse(event.getId(), event.getOrganization().getId(),
+        return new AuditEventResponse(event.getId(), event.getOrganization() == null ? null : event.getOrganization().getId(),
                 branch == null ? null : branch.getId(), branch == null ? null : branch.getCode(),
                 branch == null ? null : branch.getName(), actor != null ? actor.getId() : platformActor == null ? null : platformActor.getId(),
                 actor != null ? actor.getUsername() : platformActor == null ? null : platformActor.getUsername(),

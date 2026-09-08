@@ -49,6 +49,10 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
+        // Choose one realm; authentication failure never falls back to another realm.
+        if (request.organizationCode() == null || request.organizationCode().isBlank()) {
+            return platformLogin(new PlatformLoginRequest(request.username(), request.password()));
+        }
         String organizationCode = normalize(request.organizationCode());
         String username = UserService.normalize(request.username());
         Organization organization = organizationRepository.findByCode(organizationCode).orElse(null);
@@ -60,7 +64,7 @@ public class AuthService {
             throw new InvalidCredentialsException();
         }
         JwtTokenService.IssuedToken token = tokenService.issue(user);
-        return new LoginResponse(token.value(), "Bearer", token.expiresAt());
+        return new LoginResponse(token.value(), "Bearer", token.expiresAt(), AccountType.ORGANIZATION);
     }
 
     @Transactional(readOnly = true)
@@ -73,7 +77,7 @@ public class AuthService {
             throw new InvalidCredentialsException();
         }
         JwtTokenService.IssuedToken token = tokenService.issue(user);
-        return new LoginResponse(token.value(), "Bearer", token.expiresAt());
+        return new LoginResponse(token.value(), "Bearer", token.expiresAt(), AccountType.PLATFORM);
     }
 
     @Transactional

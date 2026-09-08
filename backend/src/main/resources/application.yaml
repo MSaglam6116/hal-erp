@@ -73,6 +73,7 @@ halerp:
       expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
     # Opt-in first-admin bootstrap. It is ignored once the organization has any user.
     bootstrap:
+      enabled: ${HALERP_TENANT_BOOTSTRAP_ENABLED:false}
       organization-code: ${BOOTSTRAP_ORG_CODE:}
       admin-username: ${BOOTSTRAP_ADMIN_USERNAME:}
       admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
@@ -86,6 +87,7 @@ halerp:
   # One-shot operator-only first-customer provisioning. It has no HTTP endpoint.
   provisioning:
     enabled: ${HALERP_PROVISIONING_ENABLED:false}
+    subscription-product-id: ${HALERP_PROVISIONING_SUBSCRIPTION_PRODUCT_ID:}
     organization-name: ${HALERP_PROVISIONING_ORGANIZATION_NAME:}
     organization-code: ${HALERP_PROVISIONING_ORGANIZATION_CODE:}
     company-name: ${HALERP_PROVISIONING_COMPANY_NAME:}

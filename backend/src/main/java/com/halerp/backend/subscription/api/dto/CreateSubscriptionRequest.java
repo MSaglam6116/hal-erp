@@ -5,9 +5,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
+import java.util.UUID;
 
 public record CreateSubscriptionRequest(
-        @NotBlank @Size(max = 50) String planCode,
-        @NotNull Instant startsAt,
-        @NotNull Instant endsAt
+        @NotNull UUID productId,
+        @NotNull Instant startsAt
 ) {}

@@ -32,9 +32,8 @@ export interface PlatformProvisioningRequest {
   adminPassword: string
   adminFirstName: string
   adminLastName: string
-  subscriptionPlanCode: string
+  subscriptionProductId: string
   subscriptionStartsAt: string
-  subscriptionEndsAt: string
 }
 
 export interface PlatformProvisioningResponse {
@@ -45,11 +44,11 @@ export interface PlatformProvisioningResponse {
   subscription: SubscriptionResponse
 }
 
-export interface CreateSubscriptionRequest { planCode: string; startsAt: string; endsAt: string }
+export interface CreateSubscriptionRequest { productId: string; startsAt: string }
 
 export interface PlatformAuditEvent {
   id: string
-  organizationId: string
+  organizationId: string | null
   actorUsername: string | null
   entityType: string
   entityId: string
@@ -66,3 +65,38 @@ export interface PlatformAuditPage {
   first: boolean
   last: boolean
 }
+
+export type ProductStatus = 'DRAFT' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED'
+export interface ProductPrice {
+  id: string; productId: string; netAmount: number; vatRate: number; grossAmount: number
+  currency: string; validFrom: string; validUntil: string | null; createdAt: string
+}
+export interface PlatformProduct {
+  id: string; sku: string; productFamily: 'HAL_ERP_SUBSCRIPTION'; name: string
+  shortDescription: string | null; longDescription: string | null; status: ProductStatus
+  visible: boolean; sortOrder: number; durationMonths: number | null; firstSoldAt: string | null
+  createdAt: string; updatedAt: string; version: number; deletable: boolean; currentPrice: ProductPrice | null
+}
+export interface ProductRequest {
+  sku: string; name: string; shortDescription: string | null; longDescription: string | null
+  durationMonths: number; sortOrder: number; visible: boolean; version?: number
+}
+export interface PriceRequest { netAmount: string; vatRate: string; currency: string; validFrom: string; validUntil: string | null }
+export interface AssignmentPreview { product: PlatformProduct; startsAt: string; endsAt: string }
+export interface SubscriptionEvent {
+  id: string; eventType: string; occurredAt: string; actorPlatformUserId: string | null
+  previousState: Record<string, unknown> | null; currentState: Record<string, unknown>
+}
+export interface PlatformDashboard {
+  activeOrganizations: number; activeSubscriptions: number; expiringSoon: number; suspended: number
+  upcomingExpirations: SubscriptionResponse[]
+  recentOrganizations: { id: string; code: string; name: string; active: boolean; createdAt: string }[]
+  recentActions: PlatformAuditEvent[]; asOf: string
+}
+export interface OrganizationDetail {
+  organization: PlatformOrganization
+  companies: { id: string; name: string; legalName: string | null; active: boolean }[]
+  branches: { id: string; companyId: string; code: string; name: string; city: string; active: boolean }[]
+  activeAdministrators: number
+}
+export interface AuditFilters { organizationId?: string; from?: string; to?: string; action?: string; username?: string }

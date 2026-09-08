@@ -15,8 +15,8 @@ import java.util.*;
 @Table(name = "audit_events")
 public class AuditEvent {
     @Id @GeneratedValue(strategy = GenerationType.UUID) private UUID id;
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "organization_id", nullable = false, updatable = false) private Organization organization;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "organization_id", updatable = false) private Organization organization;
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "branch_id", updatable = false) private Branch branch;
     @ManyToOne(fetch = FetchType.LAZY)
@@ -45,7 +45,11 @@ public class AuditEvent {
     private AuditEvent(Organization organization, Branch branch, AppUser actorUser, PlatformUser actorPlatformUser,
             AuditEntityType entityType, UUID entityId, AuditAction action,
             Instant occurredAt, Map<String, Object> metadata) {
-        this.organization = Objects.requireNonNull(organization);
+        boolean catalog = entityType == AuditEntityType.PLATFORM_PRODUCT || entityType == AuditEntityType.PLATFORM_PRODUCT_PRICE;
+        if (catalog && (organization != null || actorPlatformUser == null || branch != null || actorUser != null)) {
+            throw new IllegalArgumentException("Catalog audit requires a platform actor and no tenant scope");
+        }
+        this.organization = catalog ? null : Objects.requireNonNull(organization);
         this.branch = branch; this.actorUser = actorUser; this.actorPlatformUser = actorPlatformUser;
         this.entityType = Objects.requireNonNull(entityType); this.entityId = Objects.requireNonNull(entityId);
         this.action = Objects.requireNonNull(action); this.occurredAt = Objects.requireNonNull(occurredAt);

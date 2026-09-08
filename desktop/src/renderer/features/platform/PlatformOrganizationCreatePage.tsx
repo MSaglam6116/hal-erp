@@ -1,58 +1,120 @@
-import { useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { useUnsavedChanges } from '../../shared/UnsavedChangesContext'
 import { platformApi } from './api'
 import { datetimeLocal, platformError, toIso } from './shared'
-import type { PlatformProvisioningResponse } from './types'
+import { dateLabel, money, priceLabel } from './presentation'
+import type { AssignmentPreview, PlatformProduct, PlatformProvisioningResponse } from './types'
 
 function createEmptyForm() {
-  const now = new Date()
-  const nextYear = new Date(now); nextYear.setUTCFullYear(nextYear.getUTCFullYear() + 1)
   return {
     organizationCode: '', organizationName: '', companyName: '', companyLegalName: '', companyTaxNumber: '', companyTaxOffice: '', companyPhone: '', companyEmail: '',
     branchCode: '', branchName: '', branchCity: '', branchDistrict: '', branchAddress: '', branchPhone: '',
     adminUsername: '', adminEmail: '', adminPassword: '', adminFirstName: '', adminLastName: '',
-    subscriptionPlanCode: 'STANDARD', subscriptionStartsAt: datetimeLocal(now), subscriptionEndsAt: datetimeLocal(nextYear)
+    subscriptionProductId: '', subscriptionStartsAt: datetimeLocal(new Date())
   }
 }
+const steps = ['Organizasyon', 'İlk Şube', 'İlk Yönetici', 'Abonelik', 'Özet']
 
 export function PlatformOrganizationCreatePage(): React.JSX.Element {
   const { platformUser } = useAuth()
   const [initial] = useState(createEmptyForm)
   const [form, setForm] = useState(initial)
+  const [step, setStep] = useState(0)
+  const [products, setProducts] = useState<PlatformProduct[]>([])
+  const [catalogLoading, setCatalogLoading] = useState(true)
+  const [preview, setPreview] = useState<AssignmentPreview | null>(null)
+  const [previewLoading, setPreviewLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<PlatformProvisioningResponse | null>(null)
+  const stepTitle = useRef<HTMLHeadingElement>(null)
   const dirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(initial), [form, initial])
   const { setDirty } = useUnsavedChanges(dirty && !result)
+  useEffect(() => {
+    if (!platformUser) return
+    let live = true
+    platformApi.products(true).then(data => { if (live) setProducts(data) }).catch(caught => { if (live) setError(platformError(caught, 'Paketler yüklenemedi.')) }).finally(() => { if (live) setCatalogLoading(false) })
+    return () => { live = false }
+  }, [platformUser])
+  useEffect(() => { stepTitle.current?.focus() }, [step])
+  useEffect(() => {
+    setPreview(null)
+    if (!form.subscriptionProductId || !Number.isFinite(Date.parse(form.subscriptionStartsAt))) return
+    let live = true
+    setPreviewLoading(true)
+    platformApi.preview(form.subscriptionProductId, toIso(form.subscriptionStartsAt)).then(data => { if (live) { setPreview(data); setError(null) } })
+      .catch(caught => { if (live) setError(platformError(caught, 'Paket koşulları yüklenemedi.')) }).finally(() => { if (live) setPreviewLoading(false) })
+    return () => { live = false }
+  }, [form.subscriptionProductId, form.subscriptionStartsAt])
   if (!platformUser) return <Navigate to="/app" replace />
   const field = (name: keyof typeof form) => ({ value: form[name], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm(old => ({ ...old, [name]: event.target.value })) })
-  async function submit(event: FormEvent): Promise<void> {
-    event.preventDefault(); setError(null)
-    const startsAt = Date.parse(form.subscriptionStartsAt), endsAt = Date.parse(form.subscriptionEndsAt)
-    if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt) || startsAt > Date.now() || endsAt <= Date.now() || endsAt <= startsAt) { setError('Abonelik başlangıcı şu andan sonra; bitişi başlangıçtan veya şu andan önce olamaz.'); return }
-    setBusy(true)
+  async function submit(): Promise<void> {
+    if (step < 4) {
+      if (step === 3 && (!preview || previewLoading)) return
+      setStep(old => old + 1); setError(null); return
+    }
+    if (!preview || busy) return
+    setBusy(true); setError(null)
     try {
       const created = await platformApi.provision({
-        organizationCode: form.organizationCode.trim(), organizationName: form.organizationName.trim(), companyName: form.companyName.trim(),
+        ...form, subscriptionStartsAt: toIso(form.subscriptionStartsAt),
         companyLegalName: text(form.companyLegalName), companyTaxNumber: text(form.companyTaxNumber), companyTaxOffice: text(form.companyTaxOffice), companyPhone: text(form.companyPhone), companyEmail: text(form.companyEmail),
-        branchCode: form.branchCode.trim(), branchName: form.branchName.trim(), branchCity: form.branchCity.trim(), branchDistrict: text(form.branchDistrict), branchAddress: text(form.branchAddress), branchPhone: text(form.branchPhone),
-        adminUsername: form.adminUsername.trim(), adminEmail: text(form.adminEmail), adminPassword: form.adminPassword, adminFirstName: form.adminFirstName.trim(), adminLastName: form.adminLastName.trim(),
-        subscriptionPlanCode: form.subscriptionPlanCode.trim(), subscriptionStartsAt: toIso(form.subscriptionStartsAt), subscriptionEndsAt: toIso(form.subscriptionEndsAt)
+        branchDistrict: text(form.branchDistrict), branchAddress: text(form.branchAddress), branchPhone: text(form.branchPhone), adminEmail: text(form.adminEmail)
       })
       setForm(old => ({ ...old, adminPassword: '' })); setResult(created); setDirty(false)
-    } catch (caught) { setForm(old => ({ ...old, adminPassword: '' })); setError(platformError(caught, 'Organizasyon oluşturulamadı.')) } finally { setBusy(false) }
+    } catch (caught) { setForm(old => ({ ...old, adminPassword: '' })); setStep(2); setError(platformError(caught, 'Organizasyon oluşturulamadı. Parolayı yeniden girip bilgileri kontrol edin.')) }
+    finally { setBusy(false) }
   }
-  if (result) return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Platform</p><h1>Organizasyon Oluşturuldu</h1><p>Organizasyon, şirket, ilk şube, ilk ORG_ADMIN ve abonelik tek transaction içinde oluşturuldu.</p></div><Link className="primary-link" to="/app/platform/organizations">Organizasyonlara Dön</Link></header><div className="success-message">Provisioning başarıyla tamamlandı.</div><section className="form-card detail-grid"><div className="detail-item"><span>Organizasyon ID</span><strong>{result.organizationId}</strong></div><div className="detail-item"><span>Şirket ID</span><strong>{result.companyId}</strong></div><div className="detail-item"><span>Şube ID</span><strong>{result.branchId}</strong></div><div className="detail-item"><span>İlk Yönetici ID</span><strong>{result.adminUserId}</strong></div></section></div>
-  return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Platform Provisioning</p><h1>Organizasyon Oluştur</h1><p>İlk işletme yapısı, ilk ORG_ADMIN ve abonelik atomik olarak oluşturulur.</p></div><Link className="secondary-link" to="/app/platform/organizations">Listeye Dön</Link></header>{error && <div className="page-error" role="alert">{error}</div>}<form className="user-create-form" onSubmit={event => void submit(event)}>
-    <section className="form-card"><div className="section-heading"><div><h2>Organizasyon ve Şirket</h2></div></div><div className="form-grid"><label>Organizasyon Kodu<input maxLength={50} {...field('organizationCode')} required /></label><label>Organizasyon Adı<input maxLength={150} {...field('organizationName')} required /></label><label>Şirket Adı<input maxLength={150} {...field('companyName')} required /></label><label>Ticari Unvan<input maxLength={200} {...field('companyLegalName')} /></label><label>Vergi Numarası<input maxLength={20} {...field('companyTaxNumber')} /></label><label>Vergi Dairesi<input maxLength={100} {...field('companyTaxOffice')} /></label><label>Telefon<input maxLength={30} {...field('companyPhone')} /></label><label>E-posta<input type="email" maxLength={150} {...field('companyEmail')} /></label></div></section>
-    <section className="form-card"><div className="section-heading"><div><h2>İlk Şube</h2></div></div><div className="form-grid"><label>Şube Kodu<input maxLength={50} {...field('branchCode')} required /></label><label>Şube Adı<input maxLength={150} {...field('branchName')} required /></label><label>Şehir<input maxLength={100} {...field('branchCity')} required /></label><label>İlçe<input maxLength={100} {...field('branchDistrict')} /></label><label>Telefon<input maxLength={30} {...field('branchPhone')} /></label><label>Adres<textarea rows={3} maxLength={500} {...field('branchAddress')} /></label></div></section>
-    <section className="form-card"><div className="section-heading"><div><h2>İlk ORG_ADMIN</h2></div></div><div className="form-grid"><label>Kullanıcı Adı<input maxLength={100} {...field('adminUsername')} required /></label><label>E-posta<input type="email" maxLength={150} {...field('adminEmail')} /></label><label>Ad<input maxLength={100} {...field('adminFirstName')} required /></label><label>Soyad<input maxLength={100} {...field('adminLastName')} required /></label><label>Geçici Parola<input type="password" minLength={8} maxLength={64} autoComplete="new-password" {...field('adminPassword')} required /></label></div></section>
-    <section className="form-card"><div className="section-heading"><div><h2>Abonelik</h2></div></div><div className="form-grid"><label>Plan<select {...field('subscriptionPlanCode')}><option>STANDARD</option><option>PRO</option><option>ENTERPRISE</option></select></label><label>Başlangıç<input type="datetime-local" {...field('subscriptionStartsAt')} required /></label><label>Bitiş<input type="datetime-local" {...field('subscriptionEndsAt')} required /></label></div></section>
-    <div className="form-actions"><Link className="secondary-link" to="/app/platform/organizations">Vazgeç</Link><button className="primary-button compact" disabled={busy}>{busy ? 'Oluşturuluyor…' : 'Organizasyonu Oluştur'}</button></div>
-  </form></div>
+  if (result) return <div className="feature-page platform-page">
+    <header className="page-header"><div><p className="eyebrow">Platform</p><h1>Organizasyon Oluşturuldu</h1><p>{form.organizationName} kullanıma hazır.</p></div><Link className="primary-link" to={`/app/platform/organizations/${result.organizationId}`}>Organizasyonu Görüntüle</Link></header>
+    <section className="form-card platform-summary"><h2>İlk Giriş Bilgileri</h2><dl className="platform-details"><div><dt>Organizasyon Kodu</dt><dd>{form.organizationCode.toUpperCase()}</dd></div><div><dt>Yönetici</dt><dd>{form.adminUsername}</dd></div><div><dt>Paket</dt><dd>{result.subscription.productName}</dd></div><div><dt>Abonelik Dönemi</dt><dd>{dateLabel(result.subscription.startsAt)} → {dateLabel(result.subscription.endsAt)}</dd></div></dl><p>Yönetici, belirlediğiniz parola ve organizasyon koduyla HAL ERP giriş ekranını kullanabilir.</p></section>
+  </div>
+  return <div className="feature-page platform-page">
+    <header className="page-header"><div><p className="eyebrow">Platform</p><h1>Organizasyon Oluştur</h1><p>İşletme, ilk şube, yönetici ve abonelik bilgilerini tamamlayın.</p></div><Link className="secondary-link" to="/app/platform/organizations">Listeye Dön</Link></header>
+    <ol className="platform-stepper" aria-label="Organizasyon oluşturma adımları">{steps.map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined}><span>{index + 1}</span>{label}</li>)}</ol>
+    {error && <div className="page-error" role="alert">{error}</div>}
+    <form className="platform-wizard" onSubmit={event => { event.preventDefault(); void submit() }}>
+      <section className="form-card"><div className="section-heading"><h2 ref={stepTitle} tabIndex={-1}>{steps[step]}</h2></div>
+        {step === 0 && <div className="form-grid">
+          <label>Organizasyon Kodu<input maxLength={50} {...field('organizationCode')} required /></label><label>Organizasyon Adı<input maxLength={150} {...field('organizationName')} required /></label>
+          <label>Şirket Adı<input maxLength={150} {...field('companyName')} required /></label><label>Ticari Unvan<input maxLength={200} {...field('companyLegalName')} /></label>
+          <label>Vergi Numarası<input maxLength={20} {...field('companyTaxNumber')} /></label><label>Vergi Dairesi<input maxLength={100} {...field('companyTaxOffice')} /></label>
+          <label>Telefon<input maxLength={30} {...field('companyPhone')} /></label><label>E-posta<input type="email" maxLength={150} {...field('companyEmail')} /></label>
+        </div>}
+        {step === 1 && <div className="form-grid">
+          <label>Şube Kodu<input maxLength={50} {...field('branchCode')} required /></label><label>Şube Adı<input maxLength={150} {...field('branchName')} required /></label>
+          <label>Şehir<input maxLength={100} {...field('branchCity')} required /></label><label>İlçe<input maxLength={100} {...field('branchDistrict')} /></label>
+          <label>Telefon<input maxLength={30} {...field('branchPhone')} /></label><label>Adres<textarea rows={2} maxLength={500} {...field('branchAddress')} /></label>
+        </div>}
+        {step === 2 && <div className="form-grid">
+          <label>Kullanıcı Adı<input maxLength={100} {...field('adminUsername')} required /></label><label>E-posta<input type="email" maxLength={150} {...field('adminEmail')} /></label>
+          <label>Ad<input maxLength={100} {...field('adminFirstName')} required /></label><label>Soyad<input maxLength={100} {...field('adminLastName')} required /></label>
+          <label>İlk Giriş Parolası<input type="password" minLength={8} maxLength={64} autoComplete="new-password" {...field('adminPassword')} required /></label>
+        </div>}
+        {step === 3 && <div className="platform-summary">
+          {catalogLoading ? <p>Paketler yükleniyor…</p> : !products.length ? <div className="empty-state"><strong>Atanabilecek aktif paket bulunamadı.</strong><p>Önce Paketler ekranından bir paket ve geçerli fiyat oluşturup aktifleştirin.</p><Link className="secondary-link" to="/app/platform/subscriptions">Paketlere Git</Link></div> : <>
+            <div className="form-grid"><label className="platform-span">Abonelik Paketi<select required {...field('subscriptionProductId')}><option value="">Paket seçin</option>{products.map(p => <option key={p.id} value={p.id} disabled={!p.currentPrice}>{p.name} — {priceLabel(p.currentPrice)}</option>)}</select></label>
+              <label>Başlangıç<input type="datetime-local" required max={datetimeLocal(new Date())} {...field('subscriptionStartsAt')} /></label></div>
+            {previewLoading ? <p>Paket koşulları hesaplanıyor…</p> : preview && <CommercialSummary preview={preview} />}
+          </>}
+        </div>}
+        {step === 4 && preview && <div className="platform-summary"><dl className="platform-details">
+          <div><dt>Organizasyon</dt><dd>{form.organizationName} · {form.organizationCode}</dd></div><div><dt>Şirket</dt><dd>{form.companyName}</dd></div>
+          <div><dt>İlk Şube</dt><dd>{form.branchCode} · {form.branchName} · {form.branchCity}</dd></div><div><dt>İlk Yönetici</dt><dd>{form.adminFirstName} {form.adminLastName} · {form.adminUsername}</dd></div>
+        </dl><CommercialSummary preview={preview} /><p className="muted">Oluşturduğunuzda tüm bilgiler birlikte kaydedilir. Paket ve fiyat koşulları kayıt sırasında yeniden doğrulanır.</p></div>}
+      </section>
+      <footer className="platform-wizard-actions"><button type="button" className="secondary-button" disabled={busy || step === 0} onClick={() => setStep(old => old - 1)}>Geri</button><span>{step + 1} / {steps.length}</span>
+        <button className="primary-button compact" type="submit" disabled={busy || (step >= 3 && (!preview || previewLoading))}>{busy ? 'Oluşturuluyor…' : step === 4 ? 'Organizasyonu Oluştur' : step === 3 ? 'Özeti Gör' : 'Devam'}</button>
+      </footer>
+    </form>
+  </div>
 }
 
+function CommercialSummary({ preview }: { preview: AssignmentPreview }): React.JSX.Element {
+  return <div className="platform-commercial-summary"><strong>{preview.product.name} · {preview.product.durationMonths} ay</strong><p>{priceLabel(preview.product.currentPrice)}</p>
+    {preview.product.currentPrice && <small>KDV dahil: {money(preview.product.currentPrice.grossAmount)}</small>}
+    <p>{dateLabel(preview.startsAt)} → {dateLabel(preview.endsAt)}</p></div>
+}
 function text(value: string): string | null { return value.trim() || null }

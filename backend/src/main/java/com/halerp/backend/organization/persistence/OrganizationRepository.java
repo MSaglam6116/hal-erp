@@ -13,6 +13,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface OrganizationRepository extends JpaRepository<Organization, UUID> {
+    long countByActiveTrue();
+    List<Organization> findTop8ByOrderByCreatedAtDescIdDesc();
     boolean existsByCode(String code);
     Optional<Organization> findByCode(String code);
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -97,9 +97,8 @@ class PlatformProvisioningServiceTests {
         assertThat(admin.getValue().getRoles()).containsExactly(UserRole.ORG_ADMIN);
         assertThat(access.getValue().getUser()).isSameAs(admin.getValue());
         assertThat(access.getValue().getBranch()).isSameAs(branch.getValue());
-        assertThat(subscriptionRequest.getValue().planCode()).isEqualTo("STANDARD");
+        assertThat(subscriptionRequest.getValue().productId()).isEqualTo(request.subscriptionProductId());
         assertThat(subscriptionRequest.getValue().startsAt()).isEqualTo(request.subscriptionStartsAt());
-        assertThat(subscriptionRequest.getValue().endsAt()).isEqualTo(request.subscriptionEndsAt());
         assertThat(response.organizationId()).isEqualTo(organizationId);
         assertThat(response.companyId()).isEqualTo(companyId);
         assertThat(response.branchId()).isEqualTo(branchId);
@@ -147,9 +146,8 @@ class PlatformProvisioningServiceTests {
                 "StrongPass1",
                 " First ",
                 " Admin ",
-                "STANDARD",
-                Instant.parse("2026-01-01T00:00:00Z"),
-                Instant.parse("2027-01-01T00:00:00Z"));
+                UUID.randomUUID(),
+                Instant.parse("2026-01-01T00:00:00Z"));
     }
 
     private static <T> T id(T entity, UUID id) {

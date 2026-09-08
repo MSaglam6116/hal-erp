@@ -5,8 +5,9 @@ export interface NavigationItem { label: string; path: string; roles: UserRole[]
 export const tenantRoles: UserRole[] = ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING', 'CASHIER']
 
 export const navigationItems: NavigationItem[] = [
+  { label: 'Ana Sayfa', path: '/app/platform', roles: ['SUPER_ADMIN'], subscriptionRequired: false },
   { label: 'Organizasyonlar', path: '/app/platform/organizations', roles: ['SUPER_ADMIN'], subscriptionRequired: false },
-  { label: 'Abonelikler', path: '/app/platform/subscriptions', roles: ['SUPER_ADMIN'], subscriptionRequired: false },
+  { label: 'Paketler ve Abonelikler', path: '/app/platform/subscriptions', roles: ['SUPER_ADMIN'], subscriptionRequired: false },
   { label: 'Platform Denetimi', path: '/app/platform/audit', roles: ['SUPER_ADMIN'], subscriptionRequired: false },
   { label: 'Dashboard', path: '/app', roles: tenantRoles, shortcut: 'F8' },
   { label: 'Mal Kabul', path: '/app/receiving', roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING'], shortcut: 'F4' },
@@ -31,11 +32,11 @@ export function roleAllowed(roles: UserRole[], allowed?: UserRole[]): boolean {
 }
 
 export function homePathForRoles(roles: UserRole[]): string {
-  return roles.includes('SUPER_ADMIN') ? '/app/platform/organizations' : '/app'
+  return roles.includes('SUPER_ADMIN') ? '/app/platform' : '/app'
 }
 
 export function tenantApplicationRedirect(accountType: 'ORGANIZATION' | 'PLATFORM', subscriptionUsable: boolean): string | null {
-  if (accountType === 'PLATFORM') return '/app/platform/organizations'
+  if (accountType === 'PLATFORM') return '/app/platform'
   return subscriptionUsable ? null : '/app/subscription'
 }
 

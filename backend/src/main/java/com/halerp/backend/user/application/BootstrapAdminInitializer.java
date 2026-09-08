@@ -7,6 +7,7 @@ import com.halerp.backend.user.persistence.AppUserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 
 @Component
+@ConditionalOnProperty(name = "halerp.security.bootstrap.enabled", havingValue = "true")
 public class BootstrapAdminInitializer implements ApplicationRunner {
     private final String organizationCode;
     private final String username;

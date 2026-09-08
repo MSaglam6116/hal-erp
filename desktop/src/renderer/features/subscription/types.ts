@@ -7,6 +7,17 @@ export interface SubscriptionResponse {
   organizationCode: string
   organizationName: string
   planCode: string
+  productId: string
+  productSku: string
+  productName: string
+  durationMonths: number | null
+  priceId: string | null
+  agreedNetAmount: number | null
+  agreedVatRate: number | null
+  currency: string | null
+  organizationActive: boolean
+  remainingDays: number | null
+  expirationState: 'ACTIVE' | 'EXPIRING_SOON' | 'CRITICAL' | 'EXPIRED' | 'SUSPENDED' | 'CANCELLED'
   configuredStatus: SubscriptionConfiguredStatus
   status: SubscriptionStatus
   startsAt: string

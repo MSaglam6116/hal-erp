@@ -41,13 +41,17 @@ public class PlatformAdminInitializer implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (username.isBlank() || password.isBlank() || firstName.isBlank() || lastName.isBlank()) {
+        if (username.isBlank()) {
             throw new IllegalStateException("Platform administrator configuration is incomplete");
         }
         String normalizedUsername = UserService.normalize(username);
+        // Never overwrite an existing account or require its initial-create fields again.
+        if (users.existsByUsername(normalizedUsername)) return;
         if (users.count() > 0) {
-            if (users.existsByUsername(normalizedUsername)) return;
             throw new IllegalStateException("Platform administrator already exists");
+        }
+        if (password.isBlank() || firstName.isBlank() || lastName.isBlank()) {
+            throw new IllegalStateException("Platform administrator configuration is incomplete");
         }
         UserService.validatePassword(password);
         users.saveAndFlush(new PlatformUser(normalizedUsername, text(email), passwordEncoder.encode(password),

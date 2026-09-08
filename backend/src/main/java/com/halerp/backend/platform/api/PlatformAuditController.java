@@ -18,8 +18,12 @@ public class PlatformAuditController {
 
     @GetMapping
     public PageResponse<AuditEventResponse> findAll(@RequestParam(required = false) UUID organizationId,
+                                                    @RequestParam(required = false) java.time.Instant from,
+                                                    @RequestParam(required = false) java.time.Instant to,
+                                                    @RequestParam(required = false) com.halerp.backend.audit.domain.AuditAction action,
+                                                    @RequestParam(required = false) String username,
                                                     @RequestParam(defaultValue = "0") int page,
                                                     @RequestParam(defaultValue = "25") int size) {
-        return PageResponse.from(service.searchPlatform(organizationId, page, size));
+        return PageResponse.from(service.searchPlatform(organizationId, from, to, action, username, page, size));
     }
 }

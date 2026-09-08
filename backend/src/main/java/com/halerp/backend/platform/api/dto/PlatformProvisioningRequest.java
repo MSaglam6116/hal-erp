@@ -3,6 +3,7 @@ package com.halerp.backend.platform.api.dto;
 import jakarta.validation.constraints.*;
 
 import java.time.Instant;
+import java.util.UUID;
 
 public record PlatformProvisioningRequest(
         @NotBlank @Size(max = 50) String organizationCode,
@@ -24,7 +25,6 @@ public record PlatformProvisioningRequest(
         @NotBlank @Size(min = 8, max = 64) String adminPassword,
         @NotBlank @Size(max = 100) String adminFirstName,
         @NotBlank @Size(max = 100) String adminLastName,
-        @NotBlank @Size(max = 50) String subscriptionPlanCode,
-        @NotNull Instant subscriptionStartsAt,
-        @NotNull Instant subscriptionEndsAt
+        @NotNull UUID subscriptionProductId,
+        @NotNull Instant subscriptionStartsAt
 ) {}

@@ -71,8 +71,7 @@ public class PlatformProvisioningService {
                     request.adminLastName().trim(), Set.of(UserRole.ORG_ADMIN)));
             branchAccesses.saveAndFlush(new UserBranchAccess(admin, branch));
             SubscriptionResponse subscription = subscriptions.createForOrganization(organization,
-                    new CreateSubscriptionRequest(request.subscriptionPlanCode(), request.subscriptionStartsAt(),
-                            request.subscriptionEndsAt()));
+                    new CreateSubscriptionRequest(request.subscriptionProductId(), request.subscriptionStartsAt()));
             auditService.recordPlatform(organization.getId(), AuditEntityType.ORGANIZATION, organization.getId(),
                     AuditAction.PROVISION, Map.of("code", organizationCode, "type", "PLATFORM_PROVISIONING"));
             auditService.recordPlatform(organization.getId(), AuditEntityType.USER, admin.getId(),

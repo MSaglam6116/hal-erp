@@ -4,8 +4,7 @@ import { ApiClientError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 
 export function LoginPage(): React.JSX.Element {
-  const { login, platformLogin, loading } = useAuth()
-  const [mode, setMode] = useState<'organization' | 'platform'>('organization')
+  const { login, loading } = useAuth()
   const [organizationCode, setOrganizationCode] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -21,13 +20,12 @@ export function LoginPage(): React.JSX.Element {
     if (loading) return
     setError(null)
     try {
-      if (mode === 'platform') await platformLogin({ username, password })
-      else await login({ organizationCode, username, password })
+      await login({ organizationCode: organizationCode.trim(), username, password })
       setPassword('')
     } catch (caught) {
       setPassword('')
       if (caught instanceof ApiClientError && caught.details.status === 401) {
-        setError(mode === 'platform' ? 'Platform kullanıcı adı veya parola hatalı.' : 'Organizasyon kodu, kullanıcı adı veya parola hatalı.')
+        setError('Giriş bilgileri doğrulanamadı. Lütfen bilgilerinizi kontrol edin.')
       } else if (caught instanceof ApiClientError) {
         setError(caught.details.message)
       } else {
@@ -49,26 +47,24 @@ export function LoginPage(): React.JSX.Element {
           <div>
             <p className="eyebrow">HAL ERP</p>
             <h2>Oturum açın</h2>
-            <p className="muted">{mode === 'platform' ? 'Platform yönetimi hesabınızla devam edin.' : 'Çalışma alanınıza devam etmek için bilgilerinizi girin.'}</p>
-          </div>
-          <div className="login-mode" role="group" aria-label="Giriş türü">
-            <button type="button" className={mode === 'organization' ? 'active' : ''} onClick={() => { setMode('organization'); setError(null) }}>Organizasyon</button>
-            <button type="button" className={mode === 'platform' ? 'active' : ''} onClick={() => { setMode('platform'); setError(null) }}>Platform</button>
+            <p className="muted">Çalışma alanınıza devam etmek için bilgilerinizi girin.</p>
           </div>
           {sessionExpired && <div className="form-error" role="status">Oturumunuz sona erdi. Lütfen tekrar giriş yapın.</div>}
-          {mode === 'organization' && <label>
+          <label>
             Organizasyon kodu
             <input autoFocus autoComplete="organization" value={organizationCode}
-              onChange={event => setOrganizationCode(event.target.value)} disabled={loading} required />
-          </label>}
+              maxLength={50} onChange={event => setOrganizationCode(event.target.value)} disabled={loading}
+              aria-describedby="organization-code-help" />
+            <small id="organization-code-help" className="muted">Hesabınıza organizasyon kodu verilmediyse boş bırakın.</small>
+          </label>
           <label>
             Kullanıcı adı
-            <input autoFocus={mode === 'platform'} autoComplete="username" value={username}
+            <input autoComplete="username" maxLength={100} value={username}
               onChange={event => setUsername(event.target.value)} disabled={loading} required />
           </label>
           <label>
             Parola
-            <input type="password" autoComplete="current-password" value={password}
+            <input type="password" autoComplete="current-password" maxLength={64} value={password}
               onChange={event => setPassword(event.target.value)} disabled={loading} required />
           </label>
           {error && <div className="form-error" role="alert">{error}</div>}

@@ -46,6 +46,7 @@ class P5SecurityHttpPostgresTests {
     @Autowired SubscriptionService subscriptions;
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManager entityManager;
+    @Autowired com.halerp.backend.platform.application.PlatformCatalogService catalog;
     private MockMvc mvc;
 
     @BeforeEach
@@ -69,8 +70,8 @@ class P5SecurityHttpPostgresTests {
         PlatformProvisioningRequest request = new PlatformProvisioningRequest(
                 "HTTP-ORG-" + suffix, "HTTP Organization " + suffix, "HTTP Company", null, null, null,
                 null, null, "MAIN", "Main Branch", "Trabzon", null, null, null,
-                "http-admin-" + suffix, null, "TenantPass1", "Tenant", "Admin", "STANDARD",
-                now.minusSeconds(60), now.plusSeconds(86400));
+                "http-admin-" + suffix, null, "TenantPass1", "Tenant", "Admin", P51CatalogFixtures.create(catalog).id(),
+                now.minusSeconds(60));
         var tenant = provisioning.provision(request);
         String tenantToken = authService.login(new LoginRequest(request.organizationCode(), request.adminUsername(),
                 "TenantPass1")).accessToken();

@@ -89,7 +89,9 @@ class OrganizationSubscriptionTests {
 
     @Test
     void perpetualSubscriptionCanReceiveAnAuditableFiniteExpiration() {
-        OrganizationSubscription subscription = OrganizationSubscription.perpetual(organization, "STANDARD", STARTS_AT);
+        OrganizationSubscription subscription = subscription();
+        // Model the existing perpetual state retained by the V28 migration.
+        org.springframework.test.util.ReflectionTestUtils.setField(subscription, "endsAt", null);
         Instant expiration = ENDS_AT.plusSeconds(3600);
 
         subscription.extend(expiration, actor, ENDS_AT);
@@ -122,6 +124,11 @@ class OrganizationSubscriptionTests {
     }
 
     private OrganizationSubscription subscription() {
-        return new OrganizationSubscription(organization, "STANDARD", STARTS_AT, ENDS_AT, STARTS_AT);
+        var product = new com.halerp.backend.platform.domain.PlatformProduct("TEST", "Test ERP", null, null, 1, 1, true, null, STARTS_AT);
+        org.springframework.test.util.ReflectionTestUtils.setField(product, "id", java.util.UUID.randomUUID());
+        var price = new com.halerp.backend.platform.domain.PlatformProductPrice(product.getId(), java.math.BigDecimal.ZERO,
+                java.math.BigDecimal.ZERO, "TRY", java.time.LocalDate.of(2026, 1, 1), null, null, STARTS_AT);
+        org.springframework.test.util.ReflectionTestUtils.setField(price, "id", java.util.UUID.randomUUID());
+        return new OrganizationSubscription(organization, product, price, STARTS_AT, STARTS_AT);
     }
 }

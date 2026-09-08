@@ -6,6 +6,8 @@ import com.halerp.backend.audit.domain.AuditEntityType;
 import com.halerp.backend.organization.domain.Organization;
 import com.halerp.backend.organization.persistence.OrganizationRepository;
 import com.halerp.backend.platform.domain.PlatformUser;
+import com.halerp.backend.platform.application.PlatformCatalogService;
+import com.halerp.backend.subscription.persistence.SubscriptionEventRepository;
 import com.halerp.backend.platform.persistence.PlatformUserRepository;
 import com.halerp.backend.shared.security.CurrentUser;
 import com.halerp.backend.subscription.api.dto.*;
@@ -28,16 +30,21 @@ public class SubscriptionService {
     private final CurrentUser currentUser;
     private final AuditService auditService;
     private final Clock clock;
+    private final PlatformCatalogService catalog;
+    private final SubscriptionEventRepository events;
 
     public SubscriptionService(OrganizationSubscriptionRepository subscriptions,
                                OrganizationRepository organizations, PlatformUserRepository platformUsers,
-                               CurrentUser currentUser, AuditService auditService, Clock clock) {
+                               CurrentUser currentUser, AuditService auditService, Clock clock,
+                               PlatformCatalogService catalog, SubscriptionEventRepository events) {
         this.subscriptions = subscriptions;
         this.organizations = organizations;
         this.platformUsers = platformUsers;
         this.currentUser = currentUser;
         this.auditService = auditService;
         this.clock = clock;
+        this.catalog = catalog;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -75,25 +82,27 @@ public class SubscriptionService {
 
     @Transactional
     public SubscriptionResponse createForOrganization(Organization organization, CreateSubscriptionRequest request) {
-        requirePlatformActor();
+        PlatformUser actor = requirePlatformActor();
         if (subscriptions.existsByOrganizationId(organization.getId())) {
             throw new SubscriptionConflictException("Organization already has a subscription");
         }
         Instant now = clock.instant();
-        validatePeriod(request.startsAt(), request.endsAt(), now);
-        String planCode = normalizePlan(request.planCode());
+        var assignment = catalog.assign(request.productId());
+        Instant endsAt = PlatformCatalogService.endAt(request.startsAt(), assignment.product().getDurationMonths());
+        validatePeriod(request.startsAt(), endsAt, now);
         OrganizationSubscription subscription;
         try {
             subscription = subscriptions.saveAndFlush(new OrganizationSubscription(
-                    organization, planCode, request.startsAt(), request.endsAt(), now));
+                    organization, assignment.product(), assignment.price(), request.startsAt(), now));
         } catch (DataIntegrityViolationException exception) {
             throw new SubscriptionConflictException("Organization already has a subscription");
         }
+        events.save(new SubscriptionEvent(subscription, "CREATED", actor.getId(), now, null));
         auditService.recordPlatform(organization.getId(), AuditEntityType.ORGANIZATION_SUBSCRIPTION,
                 subscription.getId(), AuditAction.CREATE, Map.of(
-                        "planCode", planCode,
+                        "planCode", assignment.product().getSku(),
                         "toStatus", SubscriptionAccessStatus.ACTIVE,
-                        "toExpiresAt", request.endsAt().toString()));
+                        "toExpiresAt", endsAt.toString()));
         return response(subscription, now);
     }
 
@@ -102,6 +111,7 @@ public class SubscriptionService {
         PlatformUser actor = requirePlatformActor();
         Instant now = clock.instant();
         OrganizationSubscription subscription = requireForUpdate(organizationId);
+        var previous = subscription.historyState();
         SubscriptionAccessStatus previousStatus = subscription.accessStatusAt(now);
         Instant previousEndsAt = subscription.getEndsAt();
         try {
@@ -112,6 +122,7 @@ public class SubscriptionService {
             throw new SubscriptionConflictException(exception.getMessage());
         }
         subscriptions.saveAndFlush(subscription);
+        events.save(new SubscriptionEvent(subscription, "EXTENDED", actor.getId(), now, previous));
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("fromStatus", previousStatus);
         metadata.put("toStatus", subscription.accessStatusAt(now));
@@ -128,9 +139,11 @@ public class SubscriptionService {
         PlatformUser actor = requirePlatformActor();
         Instant now = clock.instant();
         OrganizationSubscription subscription = requireForUpdate(organizationId);
+        var previous = subscription.historyState();
         SubscriptionAccessStatus previousStatus = subscription.accessStatusAt(now);
         transition(() -> subscription.suspend(actor, now));
         subscriptions.saveAndFlush(subscription);
+        events.save(new SubscriptionEvent(subscription, "SUSPENDED", actor.getId(), now, previous));
         auditTransition(subscription, organizationId, AuditAction.DEACTIVATE, previousStatus,
                 subscription.accessStatusAt(now));
         return response(subscription, now);
@@ -141,9 +154,11 @@ public class SubscriptionService {
         PlatformUser actor = requirePlatformActor();
         Instant now = clock.instant();
         OrganizationSubscription subscription = requireForUpdate(organizationId);
+        var previous = subscription.historyState();
         SubscriptionAccessStatus previousStatus = subscription.accessStatusAt(now);
         transition(() -> subscription.reactivate(actor, now));
         subscriptions.saveAndFlush(subscription);
+        events.save(new SubscriptionEvent(subscription, "REACTIVATED", actor.getId(), now, previous));
         auditTransition(subscription, organizationId, AuditAction.ACTIVATE, previousStatus,
                 subscription.accessStatusAt(now));
         return response(subscription, now);
@@ -154,12 +169,35 @@ public class SubscriptionService {
         PlatformUser actor = requirePlatformActor();
         Instant now = clock.instant();
         OrganizationSubscription subscription = requireForUpdate(organizationId);
+        var previous = subscription.historyState();
         SubscriptionAccessStatus previousStatus = subscription.accessStatusAt(now);
         transition(() -> subscription.cancel(actor, now));
         subscriptions.saveAndFlush(subscription);
+        events.save(new SubscriptionEvent(subscription, "CANCELLED", actor.getId(), now, previous));
         auditTransition(subscription, organizationId, AuditAction.CANCEL, previousStatus,
                 subscription.accessStatusAt(now));
         return response(subscription, now);
+    }
+
+    @Transactional
+    public SubscriptionResponse changeProduct(UUID organizationId, ChangeSubscriptionProductRequest request) {
+        PlatformUser actor = requirePlatformActor();
+        var subscription = requireForUpdate(organizationId);
+        var previous = subscription.historyState();
+        Instant now = clock.instant();
+        var assignment = catalog.assign(request.productId());
+        transition(() -> subscription.changeProduct(assignment.product(), assignment.price(), now));
+        subscriptions.saveAndFlush(subscription);
+        events.save(new SubscriptionEvent(subscription, "PRODUCT_CHANGED", actor.getId(), now, previous));
+        auditService.recordPlatform(organizationId, AuditEntityType.ORGANIZATION_SUBSCRIPTION, subscription.getId(),
+                AuditAction.UPDATE, Map.of("type", "PRODUCT_CHANGED", "planCode", subscription.getProductSkuSnapshot()));
+        return response(subscription, now);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SubscriptionEvent> history(UUID organizationId) {
+        requirePlatformActor(); require(organizationId);
+        return events.findAllByOrganizationIdOrderByOccurredAtDescIdDesc(organizationId);
     }
 
     private void auditTransition(OrganizationSubscription subscription, UUID organizationId,
@@ -203,15 +241,7 @@ public class SubscriptionService {
         }
     }
 
-    private static String normalizePlan(String planCode) {
-        String normalized = planCode.trim().toUpperCase(Locale.ROOT);
-        if (normalized.isEmpty() || normalized.length() > 50) {
-            throw new InvalidSubscriptionRequestException("Invalid subscription plan code");
-        }
-        return normalized;
-    }
-
-    private static SubscriptionResponse response(OrganizationSubscription subscription, Instant now) {
+    public static SubscriptionResponse response(OrganizationSubscription subscription, Instant now) {
         SubscriptionAccessStatus status = subscription.accessStatusAt(now);
         Organization organization = subscription.getOrganization();
         return new SubscriptionResponse(subscription.getId(), organization.getId(), organization.getCode(),
@@ -219,7 +249,23 @@ public class SubscriptionService {
                 subscription.getStartsAt(), subscription.getEndsAt(), subscription.getLastExtendedAt(),
                 subscription.getSuspendedAt(), subscription.getCancelledAt(),
                 status == SubscriptionAccessStatus.ACTIVE, blockedReason(status),
-                subscription.getCreatedAt(), subscription.getUpdatedAt());
+                subscription.getCreatedAt(), subscription.getUpdatedAt(),
+                subscription.getProductId(), subscription.getProductSkuSnapshot(), subscription.getProductNameSnapshot(),
+                subscription.getProductDurationMonthsSnapshot(), subscription.getPriceId(), subscription.getAgreedNetAmount(),
+                subscription.getAgreedVatRate(), subscription.getCurrency(), organization.isActive(), remainingDays(subscription, now),
+                expirationState(subscription, now));
+    }
+
+    public static Long remainingDays(OrganizationSubscription subscription, Instant now) {
+        if (subscription.getEndsAt() == null) return null;
+        long seconds = java.time.Duration.between(now, subscription.getEndsAt()).getSeconds();
+        return seconds <= 0 ? 0 : (seconds + 86399) / 86400;
+    }
+    public static String expirationState(OrganizationSubscription subscription, Instant now) {
+        var status = subscription.accessStatusAt(now);
+        if (status != SubscriptionAccessStatus.ACTIVE) return status.name();
+        Long days = remainingDays(subscription, now);
+        return days == null || days > 30 ? "ACTIVE" : days <= 7 ? "CRITICAL" : "EXPIRING_SOON";
     }
 
     private static String blockedReason(SubscriptionAccessStatus status) {

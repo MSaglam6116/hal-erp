@@ -53,6 +53,8 @@ import { PlatformOrganizationsPage } from './features/platform/PlatformOrganizat
 import { PlatformOrganizationCreatePage } from './features/platform/PlatformOrganizationCreatePage'
 import { PlatformSubscriptionsPage } from './features/platform/PlatformSubscriptionsPage'
 import { PlatformAuditPage } from './features/platform/PlatformAuditPage'
+import { PlatformDashboardPage } from './features/platform/PlatformDashboardPage'
+import { PlatformOrganizationDetailPage } from './features/platform/PlatformOrganizationDetailPage'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -141,6 +143,8 @@ export default function App(): React.JSX.Element {
         <Route path="profile/security" element={<PasswordChangePage />} />
         <Route path="subscription" element={<SubscriptionPage />} />
         <Route path="platform/organizations" element={<PlatformOrganizationsPage />} />
+        <Route path="platform" element={<PlatformDashboardPage />} />
+        <Route path="platform/organizations/:id" element={<PlatformOrganizationDetailPage />} />
         <Route path="platform/organizations/new" element={<PlatformOrganizationCreatePage />} />
         <Route path="platform/subscriptions" element={<PlatformSubscriptionsPage />} />
         <Route path="platform/audit" element={<PlatformAuditPage />} />

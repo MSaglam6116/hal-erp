@@ -3,7 +3,7 @@ import type { PropsWithChildren } from 'react'
 import { authApi, setAccessToken, setForbiddenHandler, setUnauthorizedHandler } from '../api/client'
 import { subscriptionApi } from '../features/subscription/api'
 import type { SubscriptionResponse } from '../features/subscription/types'
-import type { AccessibleBranch, CurrentUser, LoginRequest, PlatformCurrentUser, PlatformLoginRequest, SessionUser } from './types'
+import type { AccessibleBranch, CurrentUser, LoginRequest, PlatformCurrentUser, SessionUser } from './types'
 
 interface AuthState {
   accessToken: string | null
@@ -15,7 +15,6 @@ interface AuthState {
   loading: boolean
   authenticated: boolean
   login: (request: LoginRequest) => Promise<void>
-  platformLogin: (request: PlatformLoginRequest) => Promise<void>
   logout: () => void
   selectBranch: (branchId: string) => void
   refreshCurrentUser: () => Promise<void>
@@ -47,9 +46,10 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
     return () => setUnauthorizedHandler(null)
   }, [logout])
 
-  const establishSession = useCallback(async (accessToken: string) => {
+  const establishSession = useCallback(async (accessToken: string, accountType: SessionUser['accountType']) => {
     setAccessToken(accessToken)
     const user = await authApi.me()
+    if (user.accountType !== accountType) throw new Error('Oturum türü doğrulanamadı.')
     if (user.accountType === 'PLATFORM') {
       setPlatformUser(user)
       setCurrentUser(null)
@@ -65,13 +65,11 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
     setToken(accessToken)
   }, [])
 
-  const authenticate = useCallback(async (request: LoginRequest | PlatformLoginRequest, platform: boolean) => {
+  const login = useCallback(async (request: LoginRequest) => {
     setLoading(true)
     try {
-      const response = platform
-        ? await authApi.platformLogin(request as PlatformLoginRequest)
-        : await authApi.login(request as LoginRequest)
-      await establishSession(response.accessToken)
+      const response = await authApi.login(request)
+      await establishSession(response.accessToken, response.accountType)
     } catch (error) {
       setAccessToken(null)
       setToken(null)
@@ -84,9 +82,6 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
       setLoading(false)
     }
   }, [establishSession])
-
-  const login = useCallback((request: LoginRequest) => authenticate(request, false), [authenticate])
-  const platformLogin = useCallback((request: PlatformLoginRequest) => authenticate(request, true), [authenticate])
 
   const selectBranch = useCallback((branchId: string) => {
     setSelectedBranch(currentUser?.accessibleBranches.find(branch => branch.id === branchId) ?? null)
@@ -134,13 +129,12 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
     loading,
     authenticated: token !== null && sessionUser !== null,
     login,
-    platformLogin,
     logout,
     selectBranch,
     refreshCurrentUser,
     refreshSubscription
   }), [token, currentUser, platformUser, sessionUser, subscription, selectedBranch, loading, login,
-    platformLogin, logout, selectBranch, refreshCurrentUser, refreshSubscription])
+    logout, selectBranch, refreshCurrentUser, refreshSubscription])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -15,6 +15,8 @@ class PlatformControllerAuthorizationTests {
         assertSuperAdminOnly(PlatformAuditController.class);
         assertSuperAdminOnly(PlatformOrganizationController.class);
         assertSuperAdminOnly(PlatformSubscriptionController.class);
+        assertSuperAdminOnly(com.halerp.backend.platform.api.PlatformProductController.class);
+        assertSuperAdminOnly(com.halerp.backend.platform.api.PlatformDashboardController.class);
     }
 
     @Test

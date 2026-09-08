@@ -56,7 +56,7 @@ public class AuditService {
                                AuditAction action, Map<String, ?> metadata) {
         if (!currentUser.isPlatformAdmin()) throw new IllegalArgumentException("Platform administrator required");
         Map<String, Object> safeMetadata = safeMetadata(metadata);
-        Organization organization = entityManager.getReference(Organization.class, organizationId);
+        Organization organization = organizationId == null ? null : entityManager.getReference(Organization.class, organizationId);
         PlatformUser actor = entityManager.getReference(PlatformUser.class, currentUser.userId());
         repository.save(new AuditEvent(organization, null, actor, entityType, entityId,
                 action, Instant.now(), safeMetadata));

@@ -46,4 +46,17 @@ public interface AuditEventRepository extends JpaRepository<AuditEvent, UUID> {
               and (:organizationId is null or event.organization.id = :organizationId)
             """)
     Page<AuditEvent> searchPlatform(@Param("organizationId") UUID organizationId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"actorPlatformUser", "organization"})
+    @Query("""
+            select event from AuditEvent event
+            where event.actorPlatformUser is not null
+              and (:organizationId is null or event.organization.id = :organizationId)
+              and event.occurredAt >= coalesce(:fromTime, event.occurredAt)
+              and event.occurredAt <= coalesce(:toTime, event.occurredAt)
+              and (:action is null or event.action = :action)
+              and (:username = '' or lower(event.actorPlatformUser.username) like lower(concat('%', :username, '%')))
+            """)
+    Page<AuditEvent> searchPlatformFiltered(UUID organizationId, Instant fromTime, Instant toTime,
+            AuditAction action, String username, Pageable pageable);
 }
