@@ -163,12 +163,17 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
 
     @EntityGraph(attributePaths = {"branch", "product", "lot", "lot.goodsReceipt", "lot.openingInventory"})
     @Query("""
-            select movement from InventoryMovement movement
+            select movement from InventoryMovement movement left join movement.lot searchedLot
             where movement.branch.id = :branchId
               and (:productId is null or movement.product.id = :productId)
               and (:lotId is null or movement.lot.id = :lotId)
               and (:movementType is null or movement.movementType = :movementType)
               and (:referenceType is null or movement.referenceType = :referenceType)
+              and (:search = '' or lower(searchedLot.lotNumber) like lower(concat('%', :search, '%'))
+                   or exists (select allocation.id from StockAdjustmentAllocation allocation
+                              where movement.referenceType = 'STOCK_ADJUSTMENT_ALLOCATION'
+                                and allocation.id = movement.referenceId
+                                and lower(allocation.adjustment.businessNumber) like lower(concat('%', :search, '%'))))
               and movement.occurredAt >= coalesce(:fromTime, movement.occurredAt)
               and movement.occurredAt <= coalesce(:toTime, movement.occurredAt)
             """)
@@ -176,7 +181,7 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
             @Param("branchId") UUID branchId, @Param("productId") UUID productId,
             @Param("lotId") UUID lotId, @Param("movementType") InventoryMovementType movementType,
             @Param("referenceType") String referenceType, @Param("fromTime") Instant fromTime,
-            @Param("toTime") Instant toTime, Pageable pageable);
+            @Param("toTime") Instant toTime, @Param("search") String search, Pageable pageable);
 
     @EntityGraph(attributePaths = {"lot"})
     List<InventoryMovement> findAllByIdIn(Collection<UUID> ids);

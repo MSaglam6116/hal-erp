@@ -8,8 +8,8 @@ import { movementTypeLabels, movementTypes } from './components/InventoryMovemen
 import type { BranchInventoryResponse, InventoryMovementFilters, InventoryMovementResponse,
   InventoryMovementType, PagedResponse } from './types'
 
-interface FilterValues { from: string; to: string; productId: string; movementType: InventoryMovementType | '' }
-const emptyFilters: FilterValues = { from: '', to: '', productId: '', movementType: '' }
+interface FilterValues { from: string; to: string; productId: string; movementType: InventoryMovementType | ''; search: string }
+const emptyFilters: FilterValues = { from: '', to: '', productId: '', movementType: '', search: '' }
 
 export function InventoryMovementsPage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
@@ -17,7 +17,7 @@ export function InventoryMovementsPage(): React.JSX.Element {
   const linkedBranchId = searchParams.get('branchId') ?? ''
   const branchId = currentUser?.accessibleBranches.some(branch => branch.id === linkedBranchId) ? linkedBranchId : selectedBranch?.id ?? ''
   const linkedFilters: FilterValues = { from: searchParams.get('from') ?? '', to: searchParams.get('to') ?? '',
-    productId: searchParams.get('productId') ?? '', movementType: '' }
+    productId: searchParams.get('productId') ?? '', movementType: '', search: searchParams.get('search') ?? '' }
   const [products, setProducts] = useState<BranchInventoryResponse[]>([])
   const [draft, setDraft] = useState<FilterValues>(linkedFilters)
   const [applied, setApplied] = useState<FilterValues>(linkedFilters)
@@ -30,7 +30,7 @@ export function InventoryMovementsPage(): React.JSX.Element {
     if (!branchId) return
     setLoading(true); setError(null)
     try {
-      const filters: InventoryMovementFilters = { page, size: 25,
+      const filters: InventoryMovementFilters = { page, size: 25, search: applied.search || undefined,
         from: applied.from ? startOfDay(applied.from) : undefined,
         to: applied.to ? endOfDay(applied.to) : undefined,
         productId: applied.productId || undefined, movementType: applied.movementType || undefined }
@@ -51,6 +51,7 @@ export function InventoryMovementsPage(): React.JSX.Element {
     <p>{effectiveBranch?.code} · {effectiveBranch?.name}</p></div><div className="toolbar-actions"><Link className="secondary-link" to="/app/inventory">Stok Listesine Dön</Link>
       <button className="secondary-button" disabled={loading} onClick={() => void load()}>Yenile</button></div></header>
     <form className="audit-filters form-card" onSubmit={event => { event.preventDefault(); setPage(0); setApplied(draft) }}>
+      <label className="field">Lot / Stok Düzeltme No<input type="search" maxLength={100} value={draft.search} onChange={event => setDraft(value => ({ ...value, search: event.target.value }))} placeholder="LOT-000001 veya SDZ-000001" /></label>
       <label className="field">Başlangıç tarihi<input type="date" value={draft.from} onChange={event => setDraft(value => ({ ...value, from: event.target.value }))} /></label>
       <label className="field">Bitiş tarihi<input type="date" value={draft.to} onChange={event => setDraft(value => ({ ...value, to: event.target.value }))} /></label>
       <label className="field">Ürün<select value={draft.productId} onChange={event => setDraft(value => ({ ...value, productId: event.target.value }))}><option value="">Tümü</option>

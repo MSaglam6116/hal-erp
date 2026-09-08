@@ -1,3 +1,4 @@
+import { BusinessNumberField } from '../../shared/BusinessNumberField'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
@@ -74,6 +75,7 @@ export function NewStockAdjustmentPage(): React.JSX.Element {
     <div className="info-panel"><p>Stok düzeltmeleri mevcut hareketleri değiştirmez; yeni, değiştirilemez stok ve denetim kayıtları oluşturur.</p></div>
     {error && <div className="page-error" role="alert">{error}</div>}
     <form className="form-card definition-form" onSubmit={event => { event.preventDefault(); if (validation) setError(validation); else setConfirming(true) }}>
+      <BusinessNumberField label="Stok Düzeltme No" />
       <label className="field">İşlem Türü<select value={type} disabled={busy} onChange={event => setType(event.target.value as StockAdjustmentType)}>{Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label className="field">Ürün<ProductSelector value={productId} disabled={busy||loading} onChange={row=>{setProduct(row);setProductId(row?.id??'');if(row)requestAnimationFrame(()=>quantityRef.current?.focus())}}/></label>
       <label className="field">Birim<input value={product ? unitLabel(product.defaultUnit) : ''} readOnly placeholder="Üründen belirlenir" /></label>

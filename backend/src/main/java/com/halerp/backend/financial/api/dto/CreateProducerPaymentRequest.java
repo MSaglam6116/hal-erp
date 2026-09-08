@@ -14,4 +14,4 @@ public record CreateProducerPaymentRequest(
         @NotNull PaymentMethod paymentMethod,
         @Size(max = 100) String referenceNumber,
         @Size(max = 500) String notes
-) {}
+) implements com.halerp.backend.businessnumber.api.ServerNumberedRequest {}

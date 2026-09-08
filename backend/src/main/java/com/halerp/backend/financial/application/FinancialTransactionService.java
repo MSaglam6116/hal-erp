@@ -68,7 +68,7 @@ public class FinancialTransactionService {
                 TreasuryReferenceType.CUSTOMER_COLLECTION, collection.getId(), "Müşteri tahsilatı");
         auditService.record(organization.getId(), branch.getId(), AuditEntityType.CUSTOMER_COLLECTION,
                 collection.getId(), AuditAction.CREATE,
-                financialMetadata(collection.getReferenceNumber(), amount, treasuryAccount.getCode()));
+                financialMetadata(collection.getBusinessNumber(), collection.getReferenceNumber(), amount, treasuryAccount.getCode()));
         return toResponse(collection);
     }
 
@@ -118,7 +118,7 @@ public class FinancialTransactionService {
                 TreasuryMovementType.PRODUCER_PAYMENT, amount.negate(), request.paymentDate(),
                 TreasuryReferenceType.PRODUCER_PAYMENT, payment.getId(), "Müstahsil ödemesi");
         auditService.record(organization.getId(), branch.getId(), AuditEntityType.PRODUCER_PAYMENT,
-                payment.getId(), AuditAction.CREATE, financialMetadata(payment.getReferenceNumber(), amount, treasuryAccount.getCode()));
+                payment.getId(), AuditAction.CREATE, financialMetadata(payment.getBusinessNumber(), payment.getReferenceNumber(), amount, treasuryAccount.getCode()));
         return toResponse(payment);
     }
 
@@ -165,20 +165,21 @@ public class FinancialTransactionService {
         return value;
     }
     private static String trimToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
-    private static Map<String, Object> financialMetadata(String referenceNumber, BigDecimal amount, String treasuryAccountCode) {
+    private static Map<String, Object> financialMetadata(String businessNumber, String referenceNumber, BigDecimal amount, String treasuryAccountCode) {
         Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("businessNumber", businessNumber);
         if (referenceNumber != null) metadata.put("referenceNumber", referenceNumber);
         metadata.put("amount", amount);
         metadata.put("treasuryAccountCode", treasuryAccountCode);
         return metadata;
     }
     private static CustomerCollectionResponse toResponse(CustomerCollection c) {
-        return new CustomerCollectionResponse(c.getId(), c.getOrganization().getId(), c.getCompany().getId(),
+        return new CustomerCollectionResponse(c.getId(), c.getBusinessNumber(), c.getOrganization().getId(), c.getCompany().getId(),
                 c.getBranch().getId(), c.getCustomer().getId(), treasuryId(c.getTreasuryAccount()), treasuryCode(c.getTreasuryAccount()), treasuryName(c.getTreasuryAccount()), c.getAmount(), c.getCollectionDate(),
                 c.getPaymentMethod(), c.getReferenceNumber(), c.getNotes(), c.getStatus(), c.getCreatedAt(), c.getUpdatedAt());
     }
     private static ProducerPaymentResponse toResponse(ProducerPayment p) {
-        return new ProducerPaymentResponse(p.getId(), p.getOrganization().getId(), p.getCompany().getId(),
+        return new ProducerPaymentResponse(p.getId(), p.getBusinessNumber(), p.getOrganization().getId(), p.getCompany().getId(),
                 p.getBranch().getId(), p.getProducer().getId(), treasuryId(p.getTreasuryAccount()), treasuryCode(p.getTreasuryAccount()), treasuryName(p.getTreasuryAccount()), p.getAmount(), p.getPaymentDate(),
                 p.getPaymentMethod(), p.getReferenceNumber(), p.getNotes(), p.getStatus(), p.getCreatedAt(), p.getUpdatedAt());
     }

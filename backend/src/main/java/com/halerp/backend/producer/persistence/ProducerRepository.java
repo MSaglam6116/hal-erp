@@ -27,6 +27,7 @@ public interface ProducerRepository extends JpaRepository<Producer, UUID> {
             where producer.organization.id=:organizationId
               and (:active is null or producer.active=:active)
               and (:query='' or lower(producer.name) like lower(concat('%',:query,'%'))
+                   or lower(producer.businessNumber) like lower(concat('%',:query,'%'))
                    or coalesce(producer.nationalId,'') like concat('%',:query,'%')
                    or coalesce(producer.taxNumber,'') like concat('%',:query,'%')
                    or coalesce(producer.phone,'') like concat('%',:query,'%'))

@@ -40,7 +40,7 @@ public class CustomerService {
                 trimToNull(request.nationalId()), trimToNull(request.taxNumber()), trimToNull(request.taxOffice()),
                 trimToNull(request.phone()), trimToNull(request.email()), trimToNull(request.city()),
                 trimToNull(request.district()), trimToNull(request.address()));
-        return toResponse(customerRepository.save(customer));
+        return toResponse(customerRepository.saveAndFlush(customer));
     }
     @Transactional(readOnly = true)
     public List<CustomerResponse> findByOrganization(UUID organizationId) {
@@ -99,7 +99,7 @@ public class CustomerService {
     private Map<UUID,CustomerRiskResponse> riskMap(Collection<UUID> ids){Map<UUID,CustomerRiskResponse> result=riskService.responses(ids);return result==null?Map.of():result;}
     private CustomerResponse toResponse(Customer customer) {return toResponse(customer,riskMap(List.of(customer.getId())).getOrDefault(customer.getId(),CustomerRiskService.normal()));}
     private static CustomerResponse toResponse(Customer customer,CustomerRiskResponse risk) {
-        return new CustomerResponse(customer.getId(), customer.getOrganization().getId(), customer.getCustomerType(),
+        return new CustomerResponse(customer.getId(), customer.getBusinessNumber(), customer.getOrganization().getId(), customer.getCustomerType(),
                 customer.getName(), customer.getNationalId(), customer.getTaxNumber(), customer.getTaxOffice(),
                 customer.getPhone(), customer.getEmail(), customer.getCity(), customer.getDistrict(),
                 customer.getAddress(), customer.isActive(), customer.getCreatedAt(), customer.getUpdatedAt(),risk);

@@ -8,5 +8,5 @@ import java.util.UUID;
 
 public record FinancialMovementResponse(
         UUID id, FinancialMovementType movementType, BigDecimal amount, LocalDate movementDate,
-        String referenceType, UUID referenceId, String description, UUID reversalOfMovementId, Instant createdAt
+        String referenceType, UUID referenceId, String businessReference, String description, UUID reversalOfMovementId, Instant createdAt
 ) {}

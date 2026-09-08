@@ -41,6 +41,11 @@ public class Customer {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @org.hibernate.annotations.Generated(event = org.hibernate.generator.EventType.INSERT)
+    @Column(name = "business_number", nullable = false, length = 100, updatable = false)
+    private String businessNumber;
+    public String getBusinessNumber() { return businessNumber; }
+
     protected Customer() {}
     public Customer(Organization organization, CustomerType customerType, String name, String nationalId,
                     String taxNumber, String taxOffice, String phone, String email, String city,

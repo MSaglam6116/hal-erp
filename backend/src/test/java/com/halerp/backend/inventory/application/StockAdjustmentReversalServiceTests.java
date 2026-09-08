@@ -30,7 +30,6 @@ class StockAdjustmentReversalServiceTests {
     private final BranchRepository branchRepository = mock(BranchRepository.class);
     private final ProductRepository productRepository = mock(ProductRepository.class);
     private final LotRepository lotRepository = mock(LotRepository.class);
-    private final LotNumberRepository lotNumberRepository = mock(LotNumberRepository.class);
     private final InventoryMovementRepository movementRepository = mock(InventoryMovementRepository.class);
     private final StockAdjustmentRepository adjustmentRepository = mock(StockAdjustmentRepository.class);
     private final StockAdjustmentAllocationRepository allocationRepository = mock(StockAdjustmentAllocationRepository.class);
@@ -39,7 +38,7 @@ class StockAdjustmentReversalServiceTests {
     private final AuditService auditService = mock(AuditService.class);
     private final EntityManager entityManager = mock(EntityManager.class);
     private final StockAdjustmentService service = new StockAdjustmentService(branchRepository, productRepository,
-            lotRepository, lotNumberRepository, movementRepository, adjustmentRepository, allocationRepository,
+            lotRepository, movementRepository, adjustmentRepository, allocationRepository,
             currentUser, accessControl, auditService, entityManager);
     private Organization organization; private Company company; private Branch branch;
     private Product product; private AppUser actor; private UUID organizationId; private UUID branchId;

@@ -5,7 +5,7 @@ import com.halerp.backend.shared.domain.UnitOfMeasure;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;
-public record StockAdjustmentResponse(UUID id, UUID branchId, String branchCode, String branchName,
+public record StockAdjustmentResponse(UUID id, String businessNumber, UUID branchId, String branchCode, String branchName,
         UUID productId, String productCode, String productName, StockAdjustmentType type,
         StockAdjustmentStatus status,
         BigDecimal quantity, UnitOfMeasure unit, String reason, String notes,

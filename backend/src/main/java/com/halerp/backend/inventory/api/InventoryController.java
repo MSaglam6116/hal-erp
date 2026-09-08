@@ -74,10 +74,11 @@ public class InventoryController {
             @RequestParam(required = false) UUID lotId,
             @RequestParam(required = false) InventoryMovementType movementType,
             @RequestParam(required = false) String referenceType,
+            @RequestParam(defaultValue = "") String search,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size) {
         return PageResponse.from(movementQueryService.branchHistory(branchId, from, to, productId, lotId,
-                movementType, referenceType, page, size));
+                movementType, referenceType, search, page, size));
     }
 
     @GetMapping("/products/{productId}/inventory-movements")

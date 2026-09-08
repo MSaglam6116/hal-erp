@@ -25,7 +25,7 @@ class FinancialStatementServiceTests {
     private final FinancialAccountRepository accounts = mock(FinancialAccountRepository.class);
     private final FinancialMovementRepository movements = mock(FinancialMovementRepository.class);
     private final FinancialQueryService service = new FinancialQueryService(customers, producers, accounts,
-            movements, mock(OrganizationRepository.class));
+            movements, mock(OrganizationRepository.class),mock(com.halerp.backend.businessnumber.persistence.BusinessReferenceRepository.class));
 
     @Test
     void customerStatementUsesDatabaseAggregatesAndInclusivePeriodFilter() {

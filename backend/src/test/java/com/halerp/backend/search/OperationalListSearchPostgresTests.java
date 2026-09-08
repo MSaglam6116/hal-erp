@@ -76,7 +76,7 @@ class OperationalListSearchPostgresTests {
                 LocalDate.of(2026, 2, 10), null, new BigDecimal("50.00"), new BigDecimal("50.00"));
         olderSale.cancel();
         sales.save(olderSale);
-        sales.save(new Sale(organization, company, otherBranch, targetCustomer, "SaT-QA-Alpha",
+        sales.save(new Sale(organization, company, otherBranch, targetCustomer, "SaT-QA-Alpha-Other",
                 LocalDate.of(2026, 2, 20), null, new BigDecimal("80.00"), new BigDecimal("80.00")));
 
         receipts.save(new GoodsReceipt(organization, company, branch, targetProducer, "Mk-QA-Alpha",
@@ -85,7 +85,7 @@ class OperationalListSearchPostgresTests {
                 LocalDate.of(2026, 2, 10), null);
         olderReceipt.cancel();
         receipts.save(olderReceipt);
-        receipts.save(new GoodsReceipt(organization, company, otherBranch, targetProducer, "Mk-QA-Alpha",
+        receipts.save(new GoodsReceipt(organization, company, otherBranch, targetProducer, "Mk-QA-Alpha-Other",
                 LocalDate.of(2026, 2, 20), null));
         receipts.flush();
     }

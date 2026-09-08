@@ -8,6 +8,7 @@ export interface CommercialRulePreviewItem { ruleId:string; code:string; name:st
 export interface CommercialRulePreviewResponse { baseAmount:string|number; matchingRules:CommercialRulePreviewItem[]; automaticCommercialAdjustment:string|number; manualCommercialAdjustment:string|number; totalCommercialAdjustment:string|number; calculatedTotal:string|number }
 
 export interface ProducerResponse {
+  businessNumber: string;
   id: string
   organizationId: string
   producerType: ProducerType
@@ -102,7 +103,6 @@ export interface CreateGoodsReceiptItemRequest {
 
 export interface CreateGoodsReceiptRequest {
   producerId: string
-  receiptNumber: string
   receiptDate: string
   notes: string | null
   items: CreateGoodsReceiptItemRequest[]

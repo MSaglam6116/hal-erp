@@ -22,7 +22,7 @@ class FinancialQueryServiceBulkBalanceTests {
     private final FinancialMovementRepository movementRepository = mock(FinancialMovementRepository.class);
     private final OrganizationRepository organizationRepository = mock(OrganizationRepository.class);
     private final FinancialQueryService service = new FinancialQueryService(customerRepository, producerRepository,
-            accountRepository, movementRepository, organizationRepository);
+            accountRepository, movementRepository, organizationRepository,mock(com.halerp.backend.businessnumber.persistence.BusinessReferenceRepository.class));
 
     @Test
     void mapsCustomerAggregateWithMoneyScale() {

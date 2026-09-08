@@ -53,11 +53,11 @@ public class InventoryMovementQueryService {
     @Transactional(readOnly = true)
     public Page<InventoryMovementResponse> branchHistory(UUID branchId, Instant from, Instant to,
             UUID productId, UUID lotId, InventoryMovementType movementType, String referenceType,
-            int page, int size) {
+            String search, int page, int size) {
         var branch = branchRepository.findById(branchId).orElseThrow(() -> new BranchNotFoundException(branchId));
         if (productId != null) validateProduct(productId, branch.getCompany().getOrganization().getId());
         if (lotId != null) validateLot(lotId, branchId);
-        return search(branchId, productId, lotId, movementType, referenceType, from, to, page, size);
+        return search(branchId, productId, lotId, movementType, referenceType, from, to, search, page, size);
     }
 
     @Transactional(readOnly = true)
@@ -66,7 +66,7 @@ public class InventoryMovementQueryService {
         var branch = branchRepository.findById(branchId).orElseThrow(() -> new BranchNotFoundException(branchId));
         validateProduct(productId, branch.getCompany().getOrganization().getId());
         if (lotId != null) validateLotProduct(lotId, branchId, productId);
-        return search(branchId, productId, lotId, movementType, null, from, to, page, size);
+        return search(branchId, productId, lotId, movementType, null, from, to, "", page, size);
     }
 
     @Transactional(readOnly = true)
@@ -74,12 +74,12 @@ public class InventoryMovementQueryService {
             InventoryMovementType movementType, int page, int size) {
         Lot lot = lotRepository.findById(lotId).orElseThrow(() -> new LotNotFoundException(lotId));
         return search(lot.getBranch().getId(), lot.getProduct().getId(), lotId,
-                movementType, null, from, to, page, size);
+                movementType, null, from, to, "", page, size);
     }
 
     private Page<InventoryMovementResponse> search(UUID branchId, UUID productId, UUID lotId,
             InventoryMovementType movementType, String referenceType, Instant from, Instant to,
-            int page, int size) {
+            String search, int page, int size) {
         if (from != null && to != null && from.isAfter(to)) {
             throw new InvalidInventoryMovementFilterException("Movement start time must not be after end time");
         }
@@ -88,7 +88,7 @@ public class InventoryMovementQueryService {
         String normalizedReference = referenceType == null || referenceType.isBlank()
                 ? null : referenceType.trim().toUpperCase(Locale.ROOT);
         Page<InventoryMovement> movements = movementRepository.searchHistory(branchId, productId, lotId,
-                movementType, normalizedReference, from, to, pageable);
+                movementType, normalizedReference, from, to, search == null ? "" : search.trim(), pageable);
         Map<UUID, Source> sources = new HashMap<>(resolveSaleSources(movements.getContent()));
         sources.putAll(resolveAdjustmentSources(movements.getContent()));
         sources.putAll(resolveTransferSources(movements.getContent()));
@@ -122,7 +122,7 @@ public class InventoryMovementQueryService {
             if (allocation != null) {
                 StockAdjustment adjustment = allocation.getAdjustment();
                 result.put(movementId, new Source("STOCK_ADJUSTMENT", adjustment.getId(),
-                        adjustment.getType().name()));
+                        adjustment.getBusinessNumber()));
             }
         });
         return result;

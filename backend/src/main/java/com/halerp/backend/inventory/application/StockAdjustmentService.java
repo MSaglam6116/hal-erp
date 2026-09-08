@@ -30,7 +30,7 @@ public class StockAdjustmentService {
     private static final BigDecimal ZERO = new BigDecimal("0.000");
     private static final String REFERENCE = "STOCK_ADJUSTMENT_ALLOCATION";
     private final BranchRepository branchRepository; private final ProductRepository productRepository;
-    private final LotRepository lotRepository; private final LotNumberRepository lotNumberRepository;
+    private final LotRepository lotRepository;
     private final InventoryMovementRepository movementRepository;
     private final StockAdjustmentRepository adjustmentRepository;
     private final StockAdjustmentAllocationRepository allocationRepository;
@@ -38,12 +38,12 @@ public class StockAdjustmentService {
     private final AuditService auditService; private final EntityManager entityManager;
 
     public StockAdjustmentService(BranchRepository branchRepository, ProductRepository productRepository,
-            LotRepository lotRepository, LotNumberRepository lotNumberRepository,
+            LotRepository lotRepository,
             InventoryMovementRepository movementRepository, StockAdjustmentRepository adjustmentRepository,
             StockAdjustmentAllocationRepository allocationRepository, CurrentUser currentUser,
             AccessControlService accessControl, AuditService auditService, EntityManager entityManager) {
         this.branchRepository = branchRepository; this.productRepository = productRepository;
-        this.lotRepository = lotRepository; this.lotNumberRepository = lotNumberRepository;
+        this.lotRepository = lotRepository;
         this.movementRepository = movementRepository; this.adjustmentRepository = adjustmentRepository;
         this.allocationRepository = allocationRepository; this.currentUser = currentUser;
         this.accessControl = accessControl; this.auditService = auditService; this.entityManager = entityManager;
@@ -66,7 +66,7 @@ public class StockAdjustmentService {
                 branch, product, request.type(), request.quantity(), request.unit(), reason, notes, actor));
         Instant occurredAt = Instant.now(); List<StockAdjustmentAllocation> allocations;
         if (request.type() == StockAdjustmentType.ADJUSTMENT_IN) {
-            Lot lot = lotRepository.saveAndFlush(new Lot(adjustment, adjustmentLotNumber(branch), occurredAt));
+            Lot lot = lotRepository.saveAndFlush(new Lot(adjustment, null, occurredAt));
             allocations = List.of(allocationRepository.saveAndFlush(
                     new StockAdjustmentAllocation(adjustment, lot, request.quantity())));
         } else {
@@ -266,15 +266,11 @@ public class StockAdjustmentService {
     private static void requireActive(String type, boolean active) {
         if (!active) throw new StockAdjustmentConflictException(type + " is inactive");
     }
-    private String adjustmentLotNumber(Branch branch) {
-        return String.format(Locale.ROOT, "ADJ-%04d-%s-%06d", java.time.Year.now().getValue(),
-                branch.getCode().trim().toUpperCase(Locale.ROOT), lotNumberRepository.nextValue());
-    }
     private static BigDecimal positive(BigDecimal value) { return value.signum() > 0 ? value : ZERO; }
     private static String trimToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
     private static StockAdjustmentResponse toResponse(StockAdjustment adjustment,
                                                        List<StockAdjustmentAllocation> allocations) {
-        return new StockAdjustmentResponse(adjustment.getId(), adjustment.getBranch().getId(),
+        return new StockAdjustmentResponse(adjustment.getId(), adjustment.getBusinessNumber(), adjustment.getBranch().getId(),
                 adjustment.getBranch().getCode(), adjustment.getBranch().getName(), adjustment.getProduct().getId(),
                 adjustment.getProduct().getCode(), adjustment.getProduct().getName(), adjustment.getType(),
                 adjustment.getStatus(),

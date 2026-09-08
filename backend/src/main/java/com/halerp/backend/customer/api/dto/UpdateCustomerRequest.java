@@ -12,4 +12,4 @@ public record UpdateCustomerRequest(
         @Size(max = 100) String city,
         @Size(max = 100) String district,
         @Size(max = 500) String address
-) {}
+) implements com.halerp.backend.businessnumber.api.ServerNumberedRequest {}

@@ -28,6 +28,11 @@ public class StockAdjustment {
     @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "created_by_user_id", nullable = false) private AppUser createdBy;
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
 
+    @org.hibernate.annotations.Generated(event = org.hibernate.generator.EventType.INSERT)
+    @Column(name = "business_number", nullable = false, length = 100, updatable = false)
+    private String businessNumber;
+    public String getBusinessNumber() { return businessNumber; }
+
     protected StockAdjustment() {}
     public StockAdjustment(Organization organization, Company company, Branch branch, Product product,
                            StockAdjustmentType type, BigDecimal quantity, UnitOfMeasure unit,

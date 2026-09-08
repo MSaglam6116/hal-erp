@@ -30,7 +30,6 @@ class StockAdjustmentServiceTests {
     private final BranchRepository branchRepository = mock(BranchRepository.class);
     private final ProductRepository productRepository = mock(ProductRepository.class);
     private final LotRepository lotRepository = mock(LotRepository.class);
-    private final LotNumberRepository lotNumberRepository = mock(LotNumberRepository.class);
     private final InventoryMovementRepository movementRepository = mock(InventoryMovementRepository.class);
     private final StockAdjustmentRepository adjustmentRepository = mock(StockAdjustmentRepository.class);
     private final StockAdjustmentAllocationRepository allocationRepository = mock(StockAdjustmentAllocationRepository.class);
@@ -39,7 +38,7 @@ class StockAdjustmentServiceTests {
     private final AuditService auditService = mock(AuditService.class);
     private final EntityManager entityManager = mock(EntityManager.class);
     private final StockAdjustmentService service = new StockAdjustmentService(branchRepository, productRepository,
-            lotRepository, lotNumberRepository, movementRepository, adjustmentRepository, allocationRepository,
+            lotRepository, movementRepository, adjustmentRepository, allocationRepository,
             currentUser, accessControl, auditService, entityManager);
     private Fixture fixture;
 
@@ -52,7 +51,6 @@ class StockAdjustmentServiceTests {
         when(currentUser.userId()).thenReturn(fixture.userId);
         when(accessControl.branch(fixture.branchId)).thenReturn(true);
         when(entityManager.getReference(AppUser.class, fixture.userId)).thenReturn(fixture.actor);
-        when(lotNumberRepository.nextValue()).thenReturn(12L);
         when(adjustmentRepository.saveAndFlush(any())).thenAnswer(invocation -> withId(invocation.getArgument(0)));
         when(lotRepository.saveAndFlush(any())).thenAnswer(invocation -> withId(invocation.getArgument(0)));
         when(allocationRepository.saveAndFlush(any())).thenAnswer(invocation -> withId(invocation.getArgument(0)));

@@ -15,7 +15,6 @@ import com.halerp.backend.inventory.domain.InventoryMovement;
 import com.halerp.backend.inventory.domain.InventoryMovementType;
 import com.halerp.backend.inventory.domain.Lot;
 import com.halerp.backend.inventory.persistence.InventoryMovementRepository;
-import com.halerp.backend.inventory.persistence.LotNumberRepository;
 import com.halerp.backend.inventory.persistence.LotRepository;
 import com.halerp.backend.inventory.persistence.LotRemainingProjection;
 import com.halerp.backend.organization.application.BranchNotFoundException;
@@ -63,7 +62,6 @@ public class GoodsReceiptService {
     private final ProducerRepository producerRepository;
     private final ProductRepository productRepository;
     private final LotRepository lotRepository;
-    private final LotNumberRepository lotNumberRepository;
     private final InventoryMovementRepository movementRepository;
     private final GoodsReceiptChargeRepository chargeRepository;
     private final CommercialRuleResolver commercialRuleResolver;
@@ -80,7 +78,7 @@ public class GoodsReceiptService {
                                ProducerRepository producerRepository,
                                ProductRepository productRepository,
                                LotRepository lotRepository,
-                               LotNumberRepository lotNumberRepository,
+
                                InventoryMovementRepository movementRepository,
                                GoodsReceiptChargeRepository chargeRepository,
                                CommercialRuleResolver commercialRuleResolver,
@@ -96,7 +94,6 @@ public class GoodsReceiptService {
         this.producerRepository = producerRepository;
         this.productRepository = productRepository;
         this.lotRepository = lotRepository;
-        this.lotNumberRepository = lotNumberRepository;
         this.movementRepository = movementRepository;
         this.chargeRepository = chargeRepository;
         this.commercialRuleResolver = commercialRuleResolver;
@@ -127,18 +124,9 @@ public class GoodsReceiptService {
         validateDistinctItems(request.items());
         Map<UUID, Product> products = loadAndValidateProducts(request.items(), organizationId);
         validateItems(request.items(), products);
-        String receiptNumber = normalizeReceiptNumber(request.receiptNumber());
-        if (receiptRepository.existsByBranchIdAndReceiptNumber(branchId, receiptNumber)) {
-            throw new DuplicateReceiptNumberException(branchId, receiptNumber);
-        }
-
         GoodsReceipt receipt = new GoodsReceipt(organization, company, branch, producer,
-                receiptNumber, request.receiptDate(), trimToNull(request.notes()));
-        try {
-            receiptRepository.saveAndFlush(receipt);
-        } catch (DataIntegrityViolationException exception) {
-            throw new DuplicateReceiptNumberException(branchId, receiptNumber);
-        }
+                null, request.receiptDate(), trimToNull(request.notes()));
+        receiptRepository.saveAndFlush(receipt);
 
         List<GoodsReceiptItem> items = request.items().stream()
                 .map(item -> new GoodsReceiptItem(receipt, products.get(item.productId()), item.quantity(), item.unit(),
@@ -181,21 +169,13 @@ public class GoodsReceiptService {
         Map<UUID, Product> products = loadAndValidateProducts(request.items(), organization.getId());
         validateItems(request.items(), products);
 
-        String receiptNumber = normalizeReceiptNumber(request.receiptNumber());
-        if (receiptRepository.existsByBranchIdAndReceiptNumberAndIdNot(branch.getId(), receiptNumber, id)) {
-            throw new DuplicateReceiptNumberException(branch.getId(), receiptNumber);
-        }
-        receipt.updateDraft(producer, receiptNumber, request.receiptDate(), trimToNull(request.notes()));
+        receipt.updateDraft(producer, request.receiptDate(), trimToNull(request.notes()));
         List<GoodsReceiptItem> replacementItems = request.items().stream()
                 .map(item -> new GoodsReceiptItem(receipt, products.get(item.productId()), item.quantity(), item.unit(),
                         item.unitWeightKg(), item.grossWeightKg(), item.tareWeightKg(), item.netWeightKg(),
                         item.unitCost(), trimToNull(item.notes())))
                 .toList();
-        try {
-            receiptRepository.saveAndFlush(receipt);
-        } catch (DataIntegrityViolationException exception) {
-            throw new DuplicateReceiptNumberException(branch.getId(), receiptNumber);
-        }
+        receiptRepository.saveAndFlush(receipt);
         itemRepository.deleteDraftItemsByReceiptId(id);
         itemRepository.saveAll(replacementItems);
         manualRuleService.replaceReceiptSelections(receipt,request.selectedManualCommercialRuleIds());
@@ -294,7 +274,7 @@ public class GoodsReceiptService {
             chargeRepository.saveAllAndFlush(commercialCharges);
             Instant occurredAt = Instant.now();
             List<Lot> lots = items.stream()
-                    .map(item -> new Lot(receipt, item, generateLotNumber(receipt), occurredAt))
+                    .map(item -> new Lot(receipt, item, null, occurredAt))
                     .toList();
             lots = lotRepository.saveAllAndFlush(lots);
 
@@ -482,15 +462,6 @@ public class GoodsReceiptService {
 
     private static void requireActive(String resourceType, UUID id, boolean active) {
         if (!active) throw new InactiveMasterDataException(resourceType, id);
-    }
-
-    private String generateLotNumber(GoodsReceipt receipt) {
-        return String.format(Locale.ROOT, "%04d-%s-%06d", receipt.getReceiptDate().getYear(),
-                receipt.getBranch().getCode().trim().toUpperCase(Locale.ROOT), lotNumberRepository.nextValue());
-    }
-
-    private static String normalizeReceiptNumber(String receiptNumber) {
-        return receiptNumber.trim().toUpperCase(Locale.ROOT);
     }
 
     private Map<UUID, List<GoodsReceiptCharge>> loadChargesByReceipt(Collection<UUID> receiptIds) {

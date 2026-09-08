@@ -56,7 +56,7 @@ function metadataSummary(event: AuditEvent): React.JSX.Element {
   if (typeof metadata.fromActive === 'boolean' && typeof metadata.toActive === 'boolean') {
     return <span>{metadata.fromActive ? 'Aktif' : 'Pasif'} → {metadata.toActive ? 'Aktif' : 'Pasif'}</span>
   }
-  const parts = [metadata.saleNumber, metadata.receiptNumber, metadata.transferNumber, metadata.referenceNumber, metadata.username, metadata.code]
+  const parts = [metadata.businessNumber, metadata.saleNumber, metadata.receiptNumber, metadata.transferNumber, metadata.referenceNumber, metadata.username, metadata.code]
     .filter(value => value != null).map(String)
   if (metadata.itemCount != null) parts.push(`${metadata.itemCount} kalem`)
   if (metadata.amount != null) parts.push(`${metadata.amount} TL`)

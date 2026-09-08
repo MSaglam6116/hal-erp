@@ -10,7 +10,7 @@ export type FinancialMovementType = 'CUSTOMER_SALE' | 'CUSTOMER_COLLECTION' | 'C
 export interface PartyBalanceResponse { partyId: string; partyType: PartyType; balance: string | number; currency: 'TRY' }
 export interface FinancialMovementResponse {
   id: string; movementType: FinancialMovementType; amount: string | number; movementDate: string
-  referenceType: string; referenceId: string; description: string | null
+  referenceType: string; referenceId: string; businessReference: string | null; description: string | null
   reversalOfMovementId: string | null; createdAt: string
 }
 export interface PageResponse<T> {
@@ -24,12 +24,14 @@ export interface FinancialStatementResponse {
   movements: PageResponse<FinancialMovementResponse>
 }
 export interface CustomerResponse {
+  businessNumber: string;
   id: string; organizationId: string; customerType: 'INDIVIDUAL' | 'COMPANY'; name: string
   nationalId: string | null; taxNumber: string | null; taxOffice: string | null
   phone: string | null; email: string | null; city: string | null; district: string | null
   address: string | null; active: boolean; createdAt: string; updatedAt: string;risk:CustomerRiskResponse
 }
 export interface ProducerResponse {
+  businessNumber: string;
   id: string; organizationId: string; producerType: 'INDIVIDUAL' | 'COMPANY'; name: string
   nationalId: string | null; taxNumber: string | null; taxOffice: string | null
   phone: string | null; email: string | null; city: string | null; district: string | null
@@ -44,6 +46,7 @@ export interface CreateProducerPaymentRequest {
   referenceNumber: string | null; notes: string | null
 }
 export interface FinancialTransactionResponse {
+  businessNumber: string;
   id: string; organizationId: string; companyId: string; branchId: string; amount: string | number
   treasuryAccountId: string | null; treasuryAccountCode: string | null; treasuryAccountName: string | null
   paymentMethod: PaymentMethod; referenceNumber: string | null; notes: string | null

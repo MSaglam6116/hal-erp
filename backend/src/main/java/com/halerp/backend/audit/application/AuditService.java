@@ -19,7 +19,7 @@ import java.util.*;
 public class AuditService {
     private static final Set<String> ALLOWED_METADATA_KEYS = Set.of(
             "fromStatus", "toStatus", "fromActive", "toActive", "itemCount",
-            "receiptNumber", "saleNumber", "referenceNumber", "username", "code", "amount",
+            "receiptNumber", "saleNumber", "businessNumber", "referenceNumber", "username", "code", "amount",
             "type", "quantity", "unit", "transferNumber", "sourceBranchCode", "destinationBranchCode",
             "oldRoles", "newRoles", "addedBranchIds", "removedBranchIds", "changedFields", "sourceCode",
             "manualRuleCount", "treasuryAccountCode", "sourceAccountCode", "destinationAccountCode",

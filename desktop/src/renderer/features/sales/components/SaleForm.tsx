@@ -1,3 +1,4 @@
+import { BusinessNumberField } from '../../../shared/BusinessNumberField'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -69,7 +70,7 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
     setErrors(validationErrors); setRequestError(null); setConflict(false)
     if (Object.keys(validationErrors).length > 0) return
     const payload: UpdateSaleRequest = {
-      customerId: values.customerId, saleNumber: values.saleNumber.trim(), saleDate: values.saleDate,
+      customerId: values.customerId, saleDate: values.saleDate,
       notes: nullable(values.notes), selectedManualCommercialRuleIds:values.selectedManualCommercialRuleIds, items: values.items.map(item => ({
         productId: item.productId, quantity: item.quantity, unit: item.unit as UnitOfMeasure,
         unitPrice: item.unitPrice, notes: nullable(item.notes)
@@ -106,9 +107,7 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
       <label className="field">Müşteri<PartySelector kind="customer" value={values.customerId} autoFocus disabled={submitting}
         onResolved={setSelectedCustomer} onChange={customer => { setSelectedCustomer(customer); setValues(current => ({ ...current, customerId: customer?.id ?? '' })) }}/>
         {errors.customerId && <span className="field-error">{errors.customerId}</span>}</label>
-      <label className="field">Satış numarası<input value={values.saleNumber} maxLength={100} disabled={submitting}
-        onChange={event => setValues(current => ({ ...current, saleNumber: event.target.value }))} />
-        {errors.saleNumber && <span className="field-error">{errors.saleNumber}</span>}</label>
+      <BusinessNumberField label="Satış No" value={values.saleNumber} />
       <label className="field">Satış tarihi<input type="date" value={values.saleDate} disabled={submitting}
         onChange={event => setValues(current => ({ ...current, saleDate: event.target.value }))} />
         {errors.saleDate && <span className="field-error">{errors.saleDate}</span>}</label>
@@ -138,7 +137,6 @@ function ruleValue(rule:{calculationType:CommercialCalculationType;ratePercent:s
 function validate(values: SaleFormValues): Record<string, string> {
   const errors: Record<string, string> = {}
   if (!values.customerId) errors.customerId = 'Müşteri seçin.'
-  if (!values.saleNumber.trim()) errors.saleNumber = 'Satış numarası zorunludur.'
   if (!values.saleDate) errors.saleDate = 'Satış tarihi zorunludur.'
   if (values.items.length === 0) errors.items = 'En az bir satış kalemi gereklidir.'
   const seen = new Set<string>()

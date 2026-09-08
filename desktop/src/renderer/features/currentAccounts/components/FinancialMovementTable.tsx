@@ -11,7 +11,7 @@ export function FinancialMovementTable({ movements, type, canMutate, cancellingI
     <table className="data-table"><thead><tr><th>Tarih</th><th>İşlem</th><th>Açıklama</th><th>Kaynak</th><th>Tutar</th><th>Oluşturma</th><th></th></tr></thead><tbody>{movements.map(row => {
       const cancellable = canMutate && row.movementType === cancellableType && !reversed.has(row.id)
       return <tr key={row.id}><td>{formatDate(row.movementDate)}</td><td><span className={`movement-badge movement-${row.amount.toString().startsWith('-') ? 'negative' : 'positive'}`}>{movementLabels[row.movementType]}</span></td>
-        <td>{row.description || '—'}</td><td>{sourcePath(row) ? <Link className="reference-summary" to={sourcePath(row)!}>{referenceLabel(row.referenceType)}</Link> : <span className="reference-summary">{referenceLabel(row.referenceType)}</span>}</td>
+        <td>{row.description || '—'}</td><td>{sourcePath(row) ? <Link className="reference-summary" to={sourcePath(row)!}>{row.businessReference || referenceLabel(row.referenceType)}</Link> : <span className="reference-summary">{row.businessReference || referenceLabel(row.referenceType)}</span>}</td>
         <td className={row.amount.toString().startsWith('-') ? 'negative-value' : 'positive-value'}>{formatSignedMoney(row.amount)}</td><td>{formatDateTime(row.createdAt)}</td>
         <td>{cancellable && <button className="table-action danger-text" type="button" disabled={cancellingId === row.id} onClick={() => onCancel(row)}>{type === 'CUSTOMER' ? 'Tahsilatı İptal Et' : 'Ödemeyi İptal Et'}</button>}</td></tr>
     })}</tbody></table>}

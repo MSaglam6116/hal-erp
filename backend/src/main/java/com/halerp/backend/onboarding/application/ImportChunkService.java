@@ -40,19 +40,19 @@ public class ImportChunkService {
     private final CustomerRepository customers; private final ProducerRepository producers; private final ProductRepository products;
     private final BranchRepository branches; private final FinancialLedgerService ledger;
     private final OpeningInventoryRecordRepository openings; private final LotRepository lots;
-    private final InventoryMovementRepository movements; private final LotNumberRepository lotNumbers;
+    private final InventoryMovementRepository movements;
     private final CurrentUser current; private final EntityManager entityManager; private final AuditService audit;
 
     public ImportChunkService(ImportBatchRepository batches,ImportRowRepository rows,ImportRowValidator validator,
             CustomerService customerService,ProducerService producerService,ProductService productService,
             CustomerRepository customers,ProducerRepository producers,ProductRepository products,BranchRepository branches,
             FinancialLedgerService ledger,OpeningInventoryRecordRepository openings,LotRepository lots,
-            InventoryMovementRepository movements,LotNumberRepository lotNumbers,CurrentUser current,
+            InventoryMovementRepository movements,CurrentUser current,
             EntityManager entityManager,AuditService audit){
         this.batches=batches;this.rows=rows;this.validator=validator;this.customerService=customerService;
         this.producerService=producerService;this.productService=productService;this.customers=customers;this.producers=producers;
         this.products=products;this.branches=branches;this.ledger=ledger;this.openings=openings;this.lots=lots;
-        this.movements=movements;this.lotNumbers=lotNumbers;this.current=current;this.entityManager=entityManager;this.audit=audit;
+        this.movements=movements;this.current=current;this.entityManager=entityManager;this.audit=audit;
     }
 
     @Transactional(propagation=Propagation.REQUIRES_NEW)
@@ -103,8 +103,8 @@ public class ImportChunkService {
         var product=products.findByOrganizationIdAndCode(current.organizationId(),required(d,"product_code")).orElseThrow(()->new OnboardingImportException("Ürün bulunamadı."));
         BigDecimal quantity=ImportRowValidator.number(d.get("quantity"),3);String rawCost=value(d,"unit_cost");BigDecimal cost=rawCost==null?null:ImportRowValidator.money(rawCost,true).setScale(4);
         AppUser actor=entityManager.getReference(AppUser.class,current.userId());OpeningInventoryRecord opening=openings.saveAndFlush(new OpeningInventoryRecord(row,current.organization(),branch,product,quantity,UnitOfMeasure.valueOf(d.get("unit")),cost,batch.getAdoptionDate(),required(d,"reason"),actor));
-        Instant occurred=batch.getAdoptionDate().atStartOfDay(ZoneId.of("Europe/Istanbul")).toInstant();String lotNumber=String.format(Locale.ROOT,"OPN-%04d-%s-%06d",batch.getAdoptionDate().getYear(),branch.getCode().toUpperCase(Locale.ROOT),lotNumbers.nextValue());
-        Lot lot=lots.saveAndFlush(new Lot(opening,lotNumber,occurred));movements.saveAndFlush(new InventoryMovement(lot,InventoryMovementType.OPENING_INVENTORY,quantity,"OPENING_INVENTORY",opening.getId(),occurred));
+        Instant occurred=batch.getAdoptionDate().atStartOfDay(ZoneId.of("Europe/Istanbul")).toInstant();
+        Lot lot=lots.saveAndFlush(new Lot(opening,null,occurred));movements.saveAndFlush(new InventoryMovement(lot,InventoryMovementType.OPENING_INVENTORY,quantity,"OPENING_INVENTORY",opening.getId(),occurred));
         audit.record(current.organizationId(),branch.getId(),AuditEntityType.OPENING_INVENTORY,opening.getId(),AuditAction.IMPORT,
                 Map.of("batchId",batch.getId(),"importType",batch.getImportType(),"quantity",quantity,"unit",opening.getUnit(),"knownCost",cost!=null,"adoptionDate",batch.getAdoptionDate().toString(),"code",product.getCode()));
         return opening.getId();

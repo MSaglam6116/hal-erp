@@ -10,9 +10,8 @@ import java.util.Set;
 
 public record CreateSaleRequest(
         @NotNull UUID customerId,
-        @NotBlank @Size(max = 100) String saleNumber,
         @NotNull LocalDate saleDate,
         @Size(max = 1000) String notes,
         @NotEmpty List<@Valid CreateSaleItemRequest> items,
         Set<UUID> selectedManualCommercialRuleIds
-) {}
+) implements com.halerp.backend.businessnumber.api.ServerNumberedRequest {}

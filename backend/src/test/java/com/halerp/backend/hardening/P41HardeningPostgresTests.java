@@ -175,6 +175,7 @@ class P41HardeningPostgresTests {
         authenticate(fixture);
         UUID original = importOpening(fixture, ImportType.OPENING_INVENTORY,
                 inventoryCsv(fixture, "10", "2.5000", "İlk stok"));
+        assertThat(jdbc.queryForObject("select lot_number from lots where opening_inventory_id=?",String.class,original)).isEqualTo("LOT-000001");
         var before = reconciliation.get().openingInventory().getFirst();
         assertThat(before.totalQuantity()).isEqualByComparingTo("10.000");
         assertThat(before.knownCostQuantity()).isEqualByComparingTo("10.000");
@@ -185,6 +186,8 @@ class P41HardeningPostgresTests {
         importOpening(fixture, ImportType.OPENING_INVENTORY,
                 inventoryCsv(fixture, "6", "", "Düzeltilmiş stok"));
         var corrected = reconciliation.get().openingInventory().getFirst();
+        assertThat(jdbc.queryForList("select lot_number from lots where organization_id=? order by lot_number",String.class,fixture.organizationId()))
+                .containsExactly("LOT-000001","LOT-000002");
         assertThat(corrected.totalQuantity()).isEqualByComparingTo("6.000");
         assertThat(corrected.knownCostQuantity()).isEqualByComparingTo("0.000");
         assertThat(corrected.unknownCostQuantity()).isEqualByComparingTo("6.000");
@@ -203,6 +206,27 @@ class P41HardeningPostgresTests {
                 null, 0, 25)).isInstanceOf(InvalidDateRangeException.class);
         assertThatThrownBy(() -> operationalReports.summary(fixture.sourceBranchId(), from, DATE))
                 .isInstanceOf(InvalidDateRangeException.class);
+    }
+
+    @Test
+    void importedPartiesReceiveAutomaticNumbersAndMatchingPreservesThemWithoutDuplicates() {
+        Fixture fixture=fixture("numbered-import","10000000146","12345678950");
+        authenticate(fixture);
+        for (ImportType type:List.of(ImportType.CUSTOMER,ImportType.PRODUCER)) {
+            String table=type==ImportType.CUSTOMER?"customers":"producers";
+            String prefix=type==ImportType.CUSTOMER?"MUS":"URE";
+            String csv="type;name\r\nCOMPANY;Imported numbering fixture\r\n";
+            UUID created=importOpening(fixture,type,csv);
+            assertThat(jdbc.queryForObject("select business_number from "+table+" where id=?",String.class,created)).isEqualTo(prefix+"-000002");
+            var duplicate=importBatches.upload(type,null,new MockMultipartFile("file","same.csv","text/csv",csv.getBytes(StandardCharsets.UTF_8)));
+            var row=importBatches.rows(duplicate.id(),0,10).content().getFirst();
+            assertThat(row.matchedEntityId()).isEqualTo(created);
+            importBatches.decide(duplicate.id(),row.id(),com.halerp.backend.onboarding.domain.ImportDecision.MATCH_EXISTING);
+            assertThat(importCoordinator.confirm(duplicate.id()).status()).isEqualTo(ImportBatchStatus.COMPLETED);
+            assertThat(importBatches.rows(duplicate.id(),0,10).content().getFirst().importedEntityId()).isEqualTo(created);
+            assertThat(count("select count(*) from "+table+" where organization_id=?",fixture.organizationId())).isEqualTo(2);
+            assertThat(jdbc.queryForObject("select business_number from "+table+" where id=?",String.class,created)).isEqualTo(prefix+"-000002");
+        }
     }
 
     @Test
@@ -236,9 +260,9 @@ class P41HardeningPostgresTests {
         UUID destination = treasuryAccount("DST", fixture.destinationBranchId());
         treasuryAccounts.opening(source, new TreasuryOpeningBalanceRequest(new BigDecimal("100"), DATE, "Test açılışı"));
 
-        CreateTreasuryTransferRequest first = new CreateTreasuryTransferRequest("TR-A", source, destination,
+        CreateTreasuryTransferRequest first = new CreateTreasuryTransferRequest( source, destination,
                 new BigDecimal("80"), DATE, null);
-        CreateTreasuryTransferRequest second = new CreateTreasuryTransferRequest("TR-B", source, destination,
+        CreateTreasuryTransferRequest second = new CreateTreasuryTransferRequest( source, destination,
                 new BigDecimal("80"), DATE, null);
         List<Outcome> outcomes = concurrent(fixture, () -> treasuryTransfers.create(first), () -> treasuryTransfers.create(second));
 
@@ -319,7 +343,7 @@ class P41HardeningPostgresTests {
     }
 
     private UUID importOpening(Fixture fixture, ImportType type, String csv) {
-        var uploaded = importBatches.upload(type, DATE, new MockMultipartFile("file", type.name() + ".csv",
+        var uploaded = importBatches.upload(type, type.requiresAdoptionDate() ? DATE : null, new MockMultipartFile("file", type.name() + ".csv",
                 "text/csv", csv.getBytes(StandardCharsets.UTF_8)));
         assertThat(uploaded.status()).isEqualTo(ImportBatchStatus.READY);
         assertThat(importCoordinator.confirm(uploaded.id()).status()).isEqualTo(ImportBatchStatus.COMPLETED);
@@ -332,8 +356,7 @@ class P41HardeningPostgresTests {
     }
 
     private UUID receiveStock(Fixture fixture, String number, String quantity) {
-        var created = receipts.create(fixture.sourceBranchId(), new CreateGoodsReceiptRequest(fixture.producerId(),
-                number + "-" + UUID.randomUUID().toString().substring(0, 6), DATE, null,
+        var created = receipts.create(fixture.sourceBranchId(), new CreateGoodsReceiptRequest(fixture.producerId(), DATE, null,
                 List.of(new CreateGoodsReceiptItemRequest(fixture.productId(), new BigDecimal(quantity), UnitOfMeasure.KG,
                         null, null, null, null, BigDecimal.ONE, null)), Set.of()));
         receipts.complete(created.id());
@@ -341,15 +364,13 @@ class P41HardeningPostgresTests {
     }
 
     private UUID draftSale(Fixture fixture, String number, String quantity) {
-        return sales.create(fixture.sourceBranchId(), new CreateSaleRequest(fixture.customerId(),
-                number + "-" + UUID.randomUUID().toString().substring(0, 6), DATE, null,
+        return sales.create(fixture.sourceBranchId(), new CreateSaleRequest(fixture.customerId(), DATE, null,
                 List.of(new CreateSaleItemRequest(fixture.productId(), new BigDecimal(quantity), UnitOfMeasure.KG,
                         BigDecimal.TEN, null)), Set.of())).id();
     }
 
     private UUID draftTransfer(Fixture fixture, String number, String quantity) {
-        return stockTransfers.create(new StockTransferRequest(fixture.sourceBranchId(), fixture.destinationBranchId(),
-                number + "-" + UUID.randomUUID().toString().substring(0, 6), DATE, null,
+        return stockTransfers.create(new StockTransferRequest(fixture.sourceBranchId(), fixture.destinationBranchId(), DATE, null,
                 List.of(new StockTransferItemRequest(fixture.productId(), new BigDecimal(quantity), UnitOfMeasure.KG, null)))).id();
     }
 
@@ -422,6 +443,8 @@ class P41HardeningPostgresTests {
     private void deleteFixture(UUID organizationId) {
         transactions.executeWithoutResult(status -> {
             jdbc.execute("set local search_path to public");
+            if (count("select count(*) from organizations where id=? and code like 'P41-%'",organizationId) != 1)
+                throw new IllegalStateException("Cleanup target is not a P41 test fixture");
             jdbc.execute("alter table treasury_movements disable trigger trg_treasury_movements_append_only");
             jdbc.update("delete from sale_item_lot_allocations where sale_item_id in (select i.id from sale_items i join sales s on s.id=i.sale_id where s.organization_id=?)", organizationId);
             jdbc.update("delete from stock_transfer_allocations where transfer_item_id in (select i.id from stock_transfer_items i join stock_transfers t on t.id=i.transfer_id where t.organization_id=?)", organizationId);
@@ -458,6 +481,11 @@ class P41HardeningPostgresTests {
             jdbc.update("delete from branches where company_id in (select id from companies where organization_id=?)", organizationId);
             jdbc.update("delete from companies where organization_id=?", organizationId);
             jdbc.update("delete from organization_subscriptions where organization_id=?", organizationId);
+            // Test-only teardown of committed race fixtures, in the same locked transaction.
+            // Production cancellation/deletion never deletes these counters. PostgreSQL rolls back DDL on failure.
+            jdbc.execute("alter table business_number_sequences disable trigger business_number_counter_guard");
+            jdbc.update("delete from business_number_sequences where organization_id=?", organizationId);
+            jdbc.execute("alter table business_number_sequences enable trigger business_number_counter_guard");
             jdbc.update("delete from organizations where id=?", organizationId);
             jdbc.execute("alter table treasury_movements enable trigger trg_treasury_movements_append_only");
         });

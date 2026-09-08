@@ -27,6 +27,7 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
             where customer.organization.id=:organizationId
               and (:active is null or customer.active=:active)
               and (:query='' or lower(customer.name) like lower(concat('%',:query,'%'))
+                   or lower(customer.businessNumber) like lower(concat('%',:query,'%'))
                    or coalesce(customer.nationalId,'') like concat('%',:query,'%')
                    or coalesce(customer.taxNumber,'') like concat('%',:query,'%')
                    or coalesce(customer.phone,'') like concat('%',:query,'%'))

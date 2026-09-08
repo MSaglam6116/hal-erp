@@ -61,9 +61,9 @@ class BackendApplicationTests {
         UUID missingBranch = UUID.randomUUID();
 
         assertThat(inventoryMovements.searchHistory(missingBranch, null, null, null, null,
-                null, null, PageRequest.of(0, 1))).isEmpty();
+                null, null,"", PageRequest.of(0, 1))).isEmpty();
         assertThat(inventoryMovements.searchHistory(missingBranch, null, null, null, null,
-                Instant.parse("2026-08-29T00:00:00Z"), Instant.parse("2026-08-29T23:59:59Z"),
+                Instant.parse("2026-08-29T00:00:00Z"), Instant.parse("2026-08-29T23:59:59Z"),"",
                 PageRequest.of(0, 1))).isEmpty();
     }
 

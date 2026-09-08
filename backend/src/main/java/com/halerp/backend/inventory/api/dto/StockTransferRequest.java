@@ -1,2 +1,2 @@
 package com.halerp.backend.inventory.api.dto; import jakarta.validation.Valid; import jakarta.validation.constraints.*; import java.time.LocalDate; import java.util.*;
-public record StockTransferRequest(@NotNull UUID sourceBranchId,@NotNull UUID destinationBranchId,@NotBlank @Size(max=100) String transferNumber,@NotNull LocalDate transferDate,@Size(max=1000) String notes,@NotEmpty List<@Valid StockTransferItemRequest> items){}
+public record StockTransferRequest(@NotNull UUID sourceBranchId,@NotNull UUID destinationBranchId,@NotNull LocalDate transferDate,@Size(max=1000) String notes,@NotEmpty List<@Valid StockTransferItemRequest> items) implements com.halerp.backend.businessnumber.api.ServerNumberedRequest {}

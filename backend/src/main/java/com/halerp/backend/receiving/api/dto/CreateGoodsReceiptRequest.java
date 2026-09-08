@@ -13,9 +13,8 @@ import java.util.Set;
 
 public record CreateGoodsReceiptRequest(
         @NotNull UUID producerId,
-        @NotBlank @Size(max = 100) String receiptNumber,
         @NotNull LocalDate receiptDate,
         @Size(max = 1000) String notes,
         @NotEmpty List<@Valid CreateGoodsReceiptItemRequest> items,
         Set<UUID> selectedManualCommercialRuleIds
-) {}
+) implements com.halerp.backend.businessnumber.api.ServerNumberedRequest {}

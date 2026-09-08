@@ -47,7 +47,8 @@ public class Lot {
     private OpeningInventoryRecord openingInventory;
     @Column(name = "opening_unit_cost", precision = 19, scale = 4)
     private BigDecimal openingUnitCost;
-    @Column(name = "lot_number", nullable = false, length = 100)
+    @org.hibernate.annotations.Generated(event = org.hibernate.generator.EventType.INSERT, writable = true)
+    @Column(name = "lot_number", nullable = false, length = 100, updatable = false)
     private String lotNumber;
     @Column(name = "received_quantity", nullable = false, precision = 19, scale = 3)
     private BigDecimal receivedQuantity;

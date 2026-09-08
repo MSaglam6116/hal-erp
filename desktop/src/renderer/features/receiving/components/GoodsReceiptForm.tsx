@@ -1,3 +1,4 @@
+import { BusinessNumberField } from '../../../shared/BusinessNumberField'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -60,7 +61,7 @@ export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialVal
     setErrors(validationErrors); setRequestError(null); setConflict(false)
     if (Object.keys(validationErrors).length > 0) return
     const payload: UpdateGoodsReceiptRequest = {
-      producerId: values.producerId, receiptNumber: values.receiptNumber.trim(), receiptDate: values.receiptDate,
+      producerId: values.producerId, receiptDate: values.receiptDate,
       notes: nullable(values.notes), selectedManualCommercialRuleIds:values.selectedManualCommercialRuleIds, items: values.items.map(item => ({
         productId: item.productId, quantity: item.quantity, unit: item.unit as UnitOfMeasure,
         unitCost: item.unitCost, unitWeightKg: nullable(item.unitWeightKg), grossWeightKg: nullable(item.grossWeightKg),
@@ -89,7 +90,7 @@ export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialVal
     <section className="form-card header-form">
       <label className="field">Müstahsil<PartySelector kind="producer" value={values.producerId} autoFocus disabled={submitting}
         onChange={producer => setValues(current => ({ ...current, producerId: producer?.id ?? '' }))}/>{errors.producerId && <span className="field-error">{errors.producerId}</span>}</label>
-      <label className="field">Fiş numarası<input value={values.receiptNumber} maxLength={100} disabled={submitting} onChange={event => setValues(current => ({ ...current, receiptNumber: event.target.value }))} />{errors.receiptNumber && <span className="field-error">{errors.receiptNumber}</span>}</label>
+      <BusinessNumberField label="Mal Kabul No" value={values.receiptNumber} />
       <label className="field">Fiş tarihi<input type="date" value={values.receiptDate} disabled={submitting} onChange={event => setValues(current => ({ ...current, receiptDate: event.target.value }))} />{errors.receiptDate && <span className="field-error">{errors.receiptDate}</span>}</label>
       <label className="field notes-field">Not<textarea value={values.notes} maxLength={1000} disabled={submitting} onChange={event => setValues(current => ({ ...current, notes: event.target.value }))} rows={2} /></label>
     </section>
@@ -114,7 +115,6 @@ function ruleValue(rule:{calculationType:CommercialCalculationType;ratePercent:s
 function validateForm(values: GoodsReceiptFormValues, selectedProductIds: string[]): Record<string, string> {
   const errors: Record<string, string> = {}
   if (!values.producerId) errors.producerId = 'Müstahsil seçin.'
-  if (!values.receiptNumber.trim()) errors.receiptNumber = 'Fiş numarası girin.'
   if (!values.receiptDate) errors.receiptDate = 'Fiş tarihi seçin.'
   if (values.items.length === 0) errors.items = 'En az bir ürün satırı gereklidir.'
   if (new Set(selectedProductIds).size !== selectedProductIds.length) errors.items = 'Aynı ürün birden fazla eklenemez.'

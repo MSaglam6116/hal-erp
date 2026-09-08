@@ -5,21 +5,23 @@ export interface CustomerRiskResponse{configuredStatus:CustomerRiskStatus;effect
 export interface UpdateCustomerRiskRequest{status:CustomerRiskStatus;reason:string|null;validFrom:string|null;validTo:string|null}
 
 export interface CustomerResponse {
+  businessNumber: string;
   id: string; organizationId: string; customerType: PartyType; name: string
   nationalId: string | null; taxNumber: string | null; taxOffice: string | null
   phone: string | null; email: string | null; city: string | null; district: string | null
   address: string | null; active: boolean; createdAt: string; updatedAt: string;risk:CustomerRiskResponse
 }
-export interface CreateCustomerRequest extends Omit<CustomerResponse, 'id' | 'organizationId' | 'active' | 'createdAt' | 'updatedAt'|'risk'> {}
+export interface CreateCustomerRequest extends Omit<CustomerResponse, 'id' | 'businessNumber' | 'organizationId' | 'active' | 'createdAt' | 'updatedAt'|'risk'> {}
 export type UpdateCustomerRequest = Pick<CustomerResponse, 'name' | 'taxOffice' | 'phone' | 'email' | 'city' | 'district' | 'address'>
 
 export interface ProducerResponse {
+  businessNumber: string;
   id: string; organizationId: string; producerType: PartyType; name: string
   nationalId: string | null; taxNumber: string | null; taxOffice: string | null
   phone: string | null; email: string | null; city: string | null; district: string | null
   address: string | null; active: boolean; createdAt: string; updatedAt: string
 }
-export interface CreateProducerRequest extends Omit<ProducerResponse, 'id' | 'organizationId' | 'active' | 'createdAt' | 'updatedAt'> {}
+export interface CreateProducerRequest extends Omit<ProducerResponse, 'id' | 'businessNumber' | 'organizationId' | 'active' | 'createdAt' | 'updatedAt'> {}
 export type UpdateProducerRequest = Pick<ProducerResponse, 'name' | 'taxOffice' | 'phone' | 'email' | 'city' | 'district' | 'address'>
 
 export interface ProductResponse { id:string;organizationId:string;code:string;name:string;displayName:string;categoryId:string|null;category:string|null;varietyId:string|null;variety:string|null;gradeId:string|null;grade:string|null;defaultUnit:UnitOfMeasure;active:boolean;imageUrl:string|null;imageUpdatedAt:string|null;createdAt:string;updatedAt:string }

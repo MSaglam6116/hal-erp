@@ -39,13 +39,13 @@ class InventoryMovementQueryServiceTests {
         Fixture fixture = fixture();
         when(movementRepository.searchHistory(eq(fixture.branchId()), eq(fixture.productId()),
                 eq(fixture.lotId()), eq(InventoryMovementType.SALE_RETURN), eq("SALE_MOVEMENT_REVERSAL"),
-                eq(fixture.from()), eq(fixture.to()), any())).thenReturn(Page.empty());
+                eq(fixture.from()), eq(fixture.to()),eq(""), any())).thenReturn(Page.empty());
 
         service.branchHistory(fixture.branchId(), fixture.from(), fixture.to(), fixture.productId(), fixture.lotId(),
-                InventoryMovementType.SALE_RETURN, " sale_movement_reversal ", -2, 500);
+                InventoryMovementType.SALE_RETURN, " sale_movement_reversal ","", -2, 500);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(movementRepository).searchHistory(any(), any(), any(), any(), any(), any(), any(), pageable.capture());
+        verify(movementRepository).searchHistory(any(), any(), any(), any(), any(), any(), any(),eq(""), pageable.capture());
         assertThat(pageable.getValue().getPageNumber()).isZero();
         assertThat(pageable.getValue().getPageSize()).isEqualTo(100);
         assertThat(pageable.getValue().getSort().toString())
@@ -55,12 +55,12 @@ class InventoryMovementQueryServiceTests {
     @Test
     void productHistoryValidatesBranchOrganizationAndLotScope() {
         Fixture fixture = fixture();
-        when(movementRepository.searchHistory(any(), any(), any(), any(), any(), any(), any(), any()))
+        when(movementRepository.searchHistory(any(), any(), any(), any(), any(), any(), any(),eq(""), any()))
                 .thenReturn(Page.empty());
         service.productHistory(fixture.productId(), fixture.branchId(), null, null,
                 fixture.lotId(), InventoryMovementType.GOODS_RECEIPT, 0, 25);
         verify(movementRepository).searchHistory(fixture.branchId(), fixture.productId(), fixture.lotId(),
-                InventoryMovementType.GOODS_RECEIPT, null, null, null, PageRequest.of(0, 25,
+                InventoryMovementType.GOODS_RECEIPT, null, null, null,"", PageRequest.of(0, 25,
                         Sort.by(Sort.Order.desc("occurredAt"), Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
 
         Organization other = mock(Organization.class); when(other.getId()).thenReturn(UUID.randomUUID());
@@ -75,7 +75,7 @@ class InventoryMovementQueryServiceTests {
         when(fixture.lot().isActive()).thenReturn(false);
         InventoryMovement movement = movement(fixture, InventoryMovementType.GOODS_RECEIPT_REVERSAL,
                 new BigDecimal("-10.000"), "INVENTORY_MOVEMENT", UUID.randomUUID());
-        when(movementRepository.searchHistory(any(), any(), any(), any(), any(), any(), any(), any()))
+        when(movementRepository.searchHistory(any(), any(), any(), any(), any(), any(), any(),eq(""), any()))
                 .thenReturn(new PageImpl<>(List.of(movement)));
 
         var result = service.lotHistory(fixture.lotId(), null, null, null, 0, 25);
@@ -87,7 +87,7 @@ class InventoryMovementQueryServiceTests {
             assertThat(row.sourceId()).isEqualTo(fixture.receiptId());
         });
         verify(movementRepository).searchHistory(eq(fixture.branchId()), eq(fixture.productId()),
-                eq(fixture.lotId()), isNull(), isNull(), isNull(), isNull(), any());
+                eq(fixture.lotId()), isNull(), isNull(), isNull(), isNull(),eq(""), any());
     }
 
     @Test
@@ -100,7 +100,7 @@ class InventoryMovementQueryServiceTests {
         InventoryMovement original = mock(InventoryMovement.class);
         when(original.getId()).thenReturn(originalId); when(original.getMovementType()).thenReturn(InventoryMovementType.SALE);
         when(original.getReferenceType()).thenReturn("SALE_ITEM_ALLOCATION"); when(original.getReferenceId()).thenReturn(allocationId);
-        when(movementRepository.searchHistory(any(), any(), any(), any(), any(), any(), any(), any()))
+        when(movementRepository.searchHistory(any(), any(), any(), any(), any(), any(), any(),eq(""), any()))
                 .thenReturn(new PageImpl<>(List.of(saleMovement, returnMovement)));
         when(movementRepository.findAllByIdIn(Set.of(originalId))).thenReturn(List.of(original));
         Sale sale = mock(Sale.class); SaleItem item = mock(SaleItem.class); SaleItemLotAllocation allocation = mock(SaleItemLotAllocation.class);
@@ -123,10 +123,10 @@ class InventoryMovementQueryServiceTests {
         Fixture fixture = fixture(); UUID allocationId = UUID.randomUUID(); UUID adjustmentId = UUID.randomUUID();
         InventoryMovement movement = movement(fixture, InventoryMovementType.ADJUSTMENT_OUT,
                 new BigDecimal("-2.000"), "STOCK_ADJUSTMENT_ALLOCATION", allocationId);
-        when(movementRepository.searchHistory(any(), any(), any(), any(), any(), any(), any(), any()))
+        when(movementRepository.searchHistory(any(), any(), any(), any(), any(), any(), any(),eq(""), any()))
                 .thenReturn(new PageImpl<>(List.of(movement)));
         StockAdjustment adjustment = mock(StockAdjustment.class);
-        when(adjustment.getId()).thenReturn(adjustmentId); when(adjustment.getType()).thenReturn(StockAdjustmentType.ADJUSTMENT_OUT);
+        when(adjustment.getId()).thenReturn(adjustmentId); when(adjustment.getBusinessNumber()).thenReturn("SDZ-000001");
         StockAdjustmentAllocation allocation = mock(StockAdjustmentAllocation.class);
         when(allocation.getId()).thenReturn(allocationId); when(allocation.getAdjustment()).thenReturn(adjustment);
         when(adjustmentAllocationRepository.findAllByIdIn(Set.of(allocationId))).thenReturn(List.of(allocation));
@@ -135,6 +135,7 @@ class InventoryMovementQueryServiceTests {
 
         assertThat(row.sourceType()).isEqualTo("STOCK_ADJUSTMENT");
         assertThat(row.sourceId()).isEqualTo(adjustmentId);
+        assertThat(row.sourceNumber()).isEqualTo("SDZ-000001");
         verify(adjustmentAllocationRepository).findAllByIdIn(Set.of(allocationId));
     }
 
@@ -142,9 +143,9 @@ class InventoryMovementQueryServiceTests {
     void invalidDateRangeIsRejectedBeforeMovementQuery() {
         Fixture fixture = fixture();
         assertThatThrownBy(() -> service.branchHistory(fixture.branchId(), fixture.to(), fixture.from(),
-                null, null, null, null, 0, 25))
+                null, null, null, null,"", 0, 25))
                 .isInstanceOf(InvalidInventoryMovementFilterException.class);
-        verify(movementRepository, never()).searchHistory(any(), any(), any(), any(), any(), any(), any(), any());
+        verify(movementRepository, never()).searchHistory(any(), any(), any(), any(), any(), any(), any(),eq(""), any());
     }
 
     private Fixture fixture() {

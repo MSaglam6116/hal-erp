@@ -29,7 +29,8 @@ public class GoodsReceipt {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "producer_id", nullable = false)
     private Producer producer;
-    @Column(name = "receipt_number", nullable = false, length = 100)
+    @org.hibernate.annotations.Generated(event = org.hibernate.generator.EventType.INSERT, writable = true)
+    @Column(name = "receipt_number", nullable = false, length = 100, updatable = false)
     private String receiptNumber;
     @Column(name = "receipt_date", nullable = false)
     private LocalDate receiptDate;
@@ -70,10 +71,9 @@ public class GoodsReceipt {
         this.producerPayableAmount = producerPayableAmount;
         status = GoodsReceiptStatus.COMPLETED;
     }
-    public void updateDraft(Producer producer, String receiptNumber, LocalDate receiptDate, String notes) {
+    public void updateDraft(Producer producer, LocalDate receiptDate, String notes) {
         if (status != GoodsReceiptStatus.DRAFT) throw new IllegalStateException("Only DRAFT receipts can be updated");
         this.producer = producer;
-        this.receiptNumber = receiptNumber;
         this.receiptDate = receiptDate;
         this.notes = notes;
         this.purchaseSubtotal = null;

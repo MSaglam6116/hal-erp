@@ -1,3 +1,4 @@
+import { BusinessNumberField } from '../../../shared/BusinessNumberField'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../../auth/AuthContext'
@@ -48,12 +49,12 @@ export function TransactionDialog({ kind, branch, balance, busy, error, treasury
     <form className="transaction-dialog" role="dialog" aria-modal="true" aria-labelledby="transaction-title" onSubmit={submit}>
       <div><p className="eyebrow">Cari İşlem</p><h2 id="transaction-title">{title}</h2><p className="branch-posting">İşlem şubesi: <strong>{branch.code} · {branch.name}</strong></p></div>
       {(error || validation) && <div className="page-error" role="alert">{error || validation}</div>}
-      <div className="transaction-form">
+      <div className="transaction-form"><BusinessNumberField label={kind === 'collection' ? 'Tahsilat No' : 'Ödeme No'} />
         <label className="field">Tutar<input ref={amountRef} inputMode="decimal" value={amount} disabled={busy} onChange={event => setAmount(normalizeMoney(event.target.value))} placeholder="0,00" /></label>
         <label className="field">Tarih<input type="date" value={date} disabled={busy} onChange={event => setDate(event.target.value)} /></label>
         <label className="field">Ödeme yöntemi<select value={paymentMethod} disabled={busy} onChange={event => { setPaymentMethod(event.target.value as PaymentMethod); setTreasuryAccountId('') }}>{paymentMethods.map(method => <option key={method} value={method}>{paymentMethodLabels[method]}</option>)}</select></label>
         <label className="field">Kasa / Hesap<select value={treasuryAccountId} disabled={busy || accountsLoading} onChange={event => setTreasuryAccountId(event.target.value)}><option value="">{accountsLoading ? 'Hesaplar yükleniyor…' : 'Seçiniz'}</option>{compatibleAccounts.map(account => <option key={account.id} value={account.id}>{account.code} · {treasuryTypeLabels[account.accountType]} · {account.branchId ? `${account.branchCode} Şube` : 'Organizasyon Geneli'} · {formatMoney(account.currentBalance)}</option>)}</select></label>
-        <label className="field">Referans numarası<input value={referenceNumber} maxLength={100} disabled={busy} onChange={event => setReferenceNumber(event.target.value)} /></label>
+        <label className="field">Dış belge / banka referansı (isteğe bağlı)<input value={referenceNumber} maxLength={100} disabled={busy} onChange={event => setReferenceNumber(event.target.value)} /></label>
         <label className="field notes-field">Notlar<textarea rows={2} value={notes} maxLength={500} disabled={busy} onChange={event => setNotes(event.target.value)} /></label>
       </div>
       <DocumentSummary title="Cari Bakiye Özeti" note="İşlem sonrası kesin bakiye, kayıt tamamlandıktan sonra cari hareket defterinden yeniden hesaplanır." rows={[

@@ -23,7 +23,8 @@ public class Sale {
     private Branch branch;
     @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
-    @Column(name = "sale_number", nullable = false, length = 100)
+    @org.hibernate.annotations.Generated(event = org.hibernate.generator.EventType.INSERT, writable = true)
+    @Column(name = "sale_number", nullable = false, length = 100, updatable = false)
     private String saleNumber;
     @Column(name = "sale_date", nullable = false)
     private LocalDate saleDate;
@@ -64,11 +65,10 @@ public class Sale {
         this.totalAmount = totalAmount;
         status = SaleStatus.COMPLETED;
     }
-    public void updateDraft(Customer customer, String saleNumber, LocalDate saleDate, String notes,
+    public void updateDraft(Customer customer, LocalDate saleDate, String notes,
                             BigDecimal subtotal) {
         if (status != SaleStatus.DRAFT) throw new IllegalStateException("Only DRAFT sales can be updated");
         this.customer = customer;
-        this.saleNumber = saleNumber;
         this.saleDate = saleDate;
         this.notes = notes;
         this.subtotal = subtotal;

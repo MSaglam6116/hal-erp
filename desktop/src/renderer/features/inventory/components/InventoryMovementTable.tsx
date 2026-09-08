@@ -22,7 +22,7 @@ function signedQuantity(row: InventoryMovementResponse): string {
 function source(row: InventoryMovementResponse): string {
   if (row.sourceType === 'GOODS_RECEIPT') return `Mal Kabul · ${row.sourceNumber ?? ''}`
   if (row.sourceType === 'SALE') return `Satış · ${row.sourceNumber ?? ''}`
-  if (row.sourceType === 'STOCK_ADJUSTMENT') return 'Manuel Stok Düzeltme'
+  if (row.sourceType === 'STOCK_ADJUSTMENT') return `Manuel Stok Düzeltme · ${row.sourceNumber ?? ''}`
   if (row.sourceType === 'STOCK_TRANSFER') return `Şubeler Arası Stok Transferi · ${row.sourceNumber ?? ''}`
   return referenceLabel(row.referenceType)
 }

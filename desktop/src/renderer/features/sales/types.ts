@@ -9,6 +9,7 @@ export interface CommercialRulePreviewItem { ruleId:string; code:string; name:st
 export interface CommercialRulePreviewResponse { baseAmount:string|number; matchingRules:CommercialRulePreviewItem[]; automaticCommercialAdjustment:string|number; manualCommercialAdjustment:string|number; totalCommercialAdjustment:string|number; calculatedTotal:string|number }
 
 export interface CustomerResponse {
+  businessNumber: string;
   id: string
   organizationId: string
   customerType: 'INDIVIDUAL' | 'COMPANY'
@@ -113,7 +114,6 @@ export interface CreateSaleItemRequest {
 
 export interface CreateSaleRequest {
   customerId: string
-  saleNumber: string
   saleDate: string
   notes: string | null
   items: CreateSaleItemRequest[]

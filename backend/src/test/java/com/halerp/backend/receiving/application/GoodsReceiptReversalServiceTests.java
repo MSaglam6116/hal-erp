@@ -39,7 +39,6 @@ class GoodsReceiptReversalServiceTests {
     private final ProducerRepository producerRepository = mock(ProducerRepository.class);
     private final ProductRepository productRepository = mock(ProductRepository.class);
     private final LotRepository lotRepository = mock(LotRepository.class);
-    private final LotNumberRepository lotNumberRepository = mock(LotNumberRepository.class);
     private final InventoryMovementRepository movementRepository = mock(InventoryMovementRepository.class);
     private final GoodsReceiptChargeRepository chargeRepository = mock(GoodsReceiptChargeRepository.class);
     private final CommercialRuleResolver ruleResolver = mock(CommercialRuleResolver.class);
@@ -50,7 +49,7 @@ class GoodsReceiptReversalServiceTests {
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final AccessControlService accessControl = mock(AccessControlService.class);
     private final GoodsReceiptService service = new GoodsReceiptService(receiptRepository, itemRepository,
-            branchRepository, producerRepository, productRepository, lotRepository, lotNumberRepository,
+            branchRepository, producerRepository, productRepository, lotRepository,
             movementRepository, chargeRepository, ruleResolver, calculationService, manualRuleService, financialLedgerService,
             auditService, currentUser, accessControl);
 

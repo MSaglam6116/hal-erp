@@ -118,17 +118,9 @@ public class SaleService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
         ensureMoneyFits(subtotal);
 
-        String saleNumber = normalizeNumber(request.saleNumber());
-        if (saleRepository.existsByBranchIdAndSaleNumber(branchId, saleNumber)) {
-            throw new DuplicateSaleNumberException(branchId, saleNumber);
-        }
-        Sale sale = new Sale(organization, company, branch, customer, saleNumber, request.saleDate(),
+        Sale sale = new Sale(organization, company, branch, customer, null, request.saleDate(),
                 trimToNull(request.notes()), subtotal, subtotal);
-        try {
-            saleRepository.saveAndFlush(sale);
-        } catch (DataIntegrityViolationException exception) {
-            throw new DuplicateSaleNumberException(branchId, saleNumber);
-        }
+        saleRepository.saveAndFlush(sale); // The shared database allocator assigns the reference on insert.
 
         List<SaleItem> items = calculatedItems.stream()
                 .map(item -> new SaleItem(sale, item.product(), item.request().quantity(), item.request().unit(),
@@ -171,20 +163,12 @@ public class SaleService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
         ensureMoneyFits(subtotal);
 
-        String saleNumber = normalizeNumber(request.saleNumber());
-        if (saleRepository.existsByBranchIdAndSaleNumberAndIdNot(branch.getId(), saleNumber, id)) {
-            throw new DuplicateSaleNumberException(branch.getId(), saleNumber);
-        }
-        sale.updateDraft(customer, saleNumber, request.saleDate(), trimToNull(request.notes()), subtotal);
+        sale.updateDraft(customer, request.saleDate(), trimToNull(request.notes()), subtotal);
         List<SaleItem> replacementItems = calculatedItems.stream()
                 .map(item -> new SaleItem(sale, item.product(), item.request().quantity(), item.request().unit(),
                         item.request().unitPrice(), item.lineTotal(), trimToNull(item.request().notes())))
                 .toList();
-        try {
-            saleRepository.saveAndFlush(sale);
-        } catch (DataIntegrityViolationException exception) {
-            throw new DuplicateSaleNumberException(branch.getId(), saleNumber);
-        }
+        saleRepository.saveAndFlush(sale);
         itemRepository.deleteDraftItemsBySaleId(id);
         itemRepository.saveAll(replacementItems);
         manualRuleService.replaceSaleSelections(sale, request.selectedManualCommercialRuleIds());
@@ -486,7 +470,6 @@ public class SaleService {
     private static void ensureMoneyFits(BigDecimal amount) {
         if (amount.precision() - amount.scale() > 17) throw new InvalidSaleAmountException();
     }
-    private static String normalizeNumber(String value) { return value.trim().toUpperCase(Locale.ROOT); }
     private static String trimToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
     private static String trimToEmpty(String value) { return value == null ? "" : value.trim(); }
 

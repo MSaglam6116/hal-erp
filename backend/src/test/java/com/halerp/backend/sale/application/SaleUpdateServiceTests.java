@@ -64,7 +64,7 @@ class SaleUpdateServiceTests {
 
         SaleResponse response = service.update(fixture.saleId(), request);
 
-        verify(fixture.sale()).updateDraft(fixture.customer(), "SAT-002", request.saleDate(), "Updated note",
+        verify(fixture.sale()).updateDraft(fixture.customer(), request.saleDate(), "Updated note",
                 new BigDecimal("372.00"));
         verify(itemRepository).deleteDraftItemsBySaleId(fixture.saleId());
         ArgumentCaptor<List<SaleItem>> items = listCaptor();
@@ -121,14 +121,14 @@ class SaleUpdateServiceTests {
     }
 
     @Test
-    void rejectsDuplicateSaleNumberWithoutDeletingOrAuditing() {
+    void updatingDraftPreservesOriginalNumberAndDoesNotAllocateOrCheckAnotherNumber() {
         Fixture fixture = allowDraft();
-        when(saleRepository.existsByBranchIdAndSaleNumberAndIdNot(
-                fixture.branchId(), "TAKEN", fixture.saleId())).thenReturn(true);
-        assertThatThrownBy(() -> service.update(fixture.saleId(), request(fixture.customerId(), "taken",
-                LocalDate.now(), null, List.of(item(fixture.productId(), "1", "2")))))
-                .isInstanceOf(DuplicateSaleNumberException.class);
-        verifyNoInteractions(itemRepository, auditService);
+        var response = service.update(fixture.saleId(), request(fixture.customerId(), "unused",
+                LocalDate.now(), null, List.of(item(fixture.productId(), "1", "2"))));
+        assertThat(response.saleNumber()).isEqualTo("SAT-002");
+        verify(saleRepository, never()).existsByBranchIdAndSaleNumberAndIdNot(any(), any(), any());
+        assertThat(UpdateSaleRequest.class.getRecordComponents()).extracting(java.lang.reflect.RecordComponent::getName)
+                .doesNotContain("saleNumber");
     }
 
     @Test
@@ -149,7 +149,7 @@ class SaleUpdateServiceTests {
         verifyNoInteractions(itemRepository, auditService);
     }
 
-    @Test void blockedRiskRejectsDraftUpdateBeforeAnyMutationOrAudit(){Fixture fixture=allowDraft();doThrow(new com.halerp.backend.customer.application.CustomerRiskBlockedException()).when(customerRiskService).requireSaleAllowed(eq(fixture.customer()),any());assertThatThrownBy(()->service.update(fixture.saleId(),request(fixture.customerId(),"SAT-2",LocalDate.now(),null,List.of(item(fixture.productId(),"1","2"))))).isInstanceOf(com.halerp.backend.customer.application.CustomerRiskBlockedException.class);verifyNoInteractions(itemRepository,auditService);verify(fixture.sale(),never()).updateDraft(any(),any(),any(),any(),any());}
+    @Test void blockedRiskRejectsDraftUpdateBeforeAnyMutationOrAudit(){Fixture fixture=allowDraft();doThrow(new com.halerp.backend.customer.application.CustomerRiskBlockedException()).when(customerRiskService).requireSaleAllowed(eq(fixture.customer()),any());assertThatThrownBy(()->service.update(fixture.saleId(),request(fixture.customerId(),"SAT-2",LocalDate.now(),null,List.of(item(fixture.productId(),"1","2"))))).isInstanceOf(com.halerp.backend.customer.application.CustomerRiskBlockedException.class);verifyNoInteractions(itemRepository,auditService);verify(fixture.sale(),never()).updateDraft(any(),any(),any(),any());}
 
     @Test
     void completedAndCancelledSalesAreRecheckedAfterLock() {
@@ -189,10 +189,10 @@ class SaleUpdateServiceTests {
             var validator = factory.getValidator(); UUID id = UUID.randomUUID();
             var invalidItem = new CreateSaleItemRequest(id, BigDecimal.ZERO, UnitOfMeasure.KG,
                     new BigDecimal("1.00001"), null);
-            var violations = validator.validate(new UpdateSaleRequest(id, " ", null, null,
+            var violations = validator.validate(new UpdateSaleRequest(id, null, null,
                     List.of(invalidItem),Set.of()));
             assertThat(violations).extracting(value -> value.getPropertyPath().toString())
-                    .contains("saleNumber", "saleDate", "items[0].quantity", "items[0].unitPrice");
+                    .contains("saleDate", "items[0].quantity", "items[0].unitPrice");
         }
     }
 
@@ -237,7 +237,7 @@ class SaleUpdateServiceTests {
     }
     private static UpdateSaleRequest request(UUID customerId, String number, LocalDate date, String notes,
                                              List<CreateSaleItemRequest> items) {
-        return new UpdateSaleRequest(customerId, number, date, notes, items,Set.of());
+        return new UpdateSaleRequest(customerId, date, notes, items,Set.of());
     }
     private static CreateSaleItemRequest item(UUID productId, String quantity, String price) {
         return new CreateSaleItemRequest(productId, new BigDecimal(quantity), UnitOfMeasure.KG,

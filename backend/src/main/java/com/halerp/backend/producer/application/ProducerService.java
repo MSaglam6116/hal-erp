@@ -40,7 +40,7 @@ public class ProducerService {
                 trimToNull(request.nationalId()), trimToNull(request.taxNumber()),
                 trimToNull(request.taxOffice()), trimToNull(request.phone()), trimToNull(request.email()),
                 trimToNull(request.city()), trimToNull(request.district()), trimToNull(request.address()));
-        return toResponse(producerRepository.save(producer));
+        return toResponse(producerRepository.saveAndFlush(producer));
     }
 
     @Transactional(readOnly = true)
@@ -103,7 +103,7 @@ public class ProducerService {
     private static void changed(List<String> fields,String field,Object before,Object after){if(!Objects.equals(before,after))fields.add(field);}
 
     private static ProducerResponse toResponse(Producer producer) {
-        return new ProducerResponse(producer.getId(), producer.getOrganization().getId(),
+        return new ProducerResponse(producer.getId(), producer.getBusinessNumber(), producer.getOrganization().getId(),
                 producer.getProducerType(), producer.getName(), producer.getNationalId(), producer.getTaxNumber(),
                 producer.getTaxOffice(), producer.getPhone(), producer.getEmail(), producer.getCity(),
                 producer.getDistrict(), producer.getAddress(), producer.isActive(),

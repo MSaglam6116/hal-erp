@@ -87,6 +87,7 @@ export interface StockAdjustmentAllocationResponse {
 }
 
 export interface StockAdjustmentResponse {
+  businessNumber: string;
   id: string
   branchId: string
   branchCode: string
@@ -108,7 +109,7 @@ export interface StockAdjustmentResponse {
 
 export type StockTransferStatus = 'DRAFT' | 'COMPLETED' | 'REVERSED' | 'CANCELLED'
 export interface StockTransferItemRequest { productId: string; quantity: string; unit: UnitOfMeasure; notes: string | null }
-export interface StockTransferRequest { sourceBranchId: string; destinationBranchId: string; transferNumber: string; transferDate: string; notes: string | null; items: StockTransferItemRequest[] }
+export interface StockTransferRequest { sourceBranchId: string; destinationBranchId: string; transferDate: string; notes: string | null; items: StockTransferItemRequest[] }
 export interface StockTransferItemResponse { id: string; productId: string; productCode: string; productName: string; quantity: string | number; unit: UnitOfMeasure; notes: string | null }
 export interface StockTransferAllocationResponse { id: string; itemId: string; productId: string; productCode: string; productName: string; quantity: string | number; sourceLotId: string; sourceLotNumber: string; destinationLotId: string; destinationLotNumber: string }
 export interface StockTransferResponse { id: string; transferNumber: string; transferDate: string; status: StockTransferStatus; sourceBranchId: string; sourceBranchCode: string; sourceBranchName: string; destinationBranchId: string; destinationBranchCode: string; destinationBranchName: string; notes: string | null; createdByUserId: string; createdByUsername: string; createdAt: string; updatedAt: string; items: StockTransferItemResponse[]; allocations: StockTransferAllocationResponse[] }
@@ -125,6 +126,7 @@ export interface PagedResponse<T> {
 }
 
 export interface InventoryMovementFilters {
+  search?: string
   from?: string
   to?: string
   productId?: string

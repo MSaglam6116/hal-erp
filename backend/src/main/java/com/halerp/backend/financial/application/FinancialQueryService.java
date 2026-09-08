@@ -1,5 +1,8 @@
 package com.halerp.backend.financial.application;
 
+import com.halerp.backend.businessnumber.persistence.BusinessReferenceRepository;
+import com.halerp.backend.businessnumber.persistence.BusinessReferenceRepository.Key;
+
 import com.halerp.backend.customer.application.CustomerNotFoundException;
 import com.halerp.backend.customer.domain.Customer;
 import com.halerp.backend.customer.persistence.CustomerRepository;
@@ -28,16 +31,18 @@ public class FinancialQueryService {
     private final FinancialAccountRepository accountRepository;
     private final FinancialMovementRepository movementRepository;
     private final OrganizationRepository organizationRepository;
+    private final BusinessReferenceRepository references;
 
     public FinancialQueryService(CustomerRepository customerRepository, ProducerRepository producerRepository,
                                  FinancialAccountRepository accountRepository,
                                  FinancialMovementRepository movementRepository,
-                                 OrganizationRepository organizationRepository) {
+                                 OrganizationRepository organizationRepository, BusinessReferenceRepository references) {
         this.customerRepository = customerRepository;
         this.producerRepository = producerRepository;
         this.accountRepository = accountRepository;
         this.movementRepository = movementRepository;
         this.organizationRepository = organizationRepository;
+        this.references = references;
     }
 
     @Transactional(readOnly = true)
@@ -106,9 +111,11 @@ public class FinancialQueryService {
     }
     private List<FinancialMovementResponse> movements(UUID organizationId, FinancialPartyType type, UUID partyId) {
         return accountRepository.findByOrganizationIdAndPartyTypeAndPartyId(organizationId, type, partyId)
-                .map(account -> movementRepository
-                        .findAllByFinancialAccountIdOrderByMovementDateDescCreatedAtDescIdDesc(account.getId()).stream()
-                        .map(FinancialQueryService::toResponse).toList())
+                .map(account -> {
+                    var rows = movementRepository.findAllByFinancialAccountIdOrderByMovementDateDescCreatedAtDescIdDesc(account.getId());
+                    var labels = references.find(organizationId, rows.stream().map(FinancialMovement::getReferenceId).toList());
+                    return rows.stream().map(row -> toResponse(row, labels)).toList();
+                })
                 .orElse(List.of());
     }
 
@@ -126,8 +133,9 @@ public class FinancialQueryService {
                     BigDecimal opening = movementRepository.calculateOpeningBalance(account.getId(), from).setScale(2);
                     BigDecimal period = movementRepository.calculateStatementMovementTotal(
                             account.getId(), from, to, null).setScale(2);
-                    Page<FinancialMovementResponse> rows = movementRepository.findStatementMovements(
-                            account.getId(), from, to, movementType, pageable).map(FinancialQueryService::toResponse);
+                    var sourceRows = movementRepository.findStatementMovements(account.getId(), from, to, movementType, pageable);
+                    var labels = references.find(organizationId, sourceRows.stream().map(FinancialMovement::getReferenceId).toList());
+                    Page<FinancialMovementResponse> rows = sourceRows.map(row -> toResponse(row, labels));
                     return new FinancialStatementResponse(partyId, type, from, to, movementType, opening,
                             period, opening.add(period).setScale(2), "TRY", PageResponse.from(rows));
                 })
@@ -135,9 +143,10 @@ public class FinancialQueryService {
                         BigDecimal.ZERO.setScale(2), BigDecimal.ZERO.setScale(2), BigDecimal.ZERO.setScale(2),
                         "TRY", PageResponse.from(Page.empty(pageable))));
     }
-    private static FinancialMovementResponse toResponse(FinancialMovement movement) {
+    private static FinancialMovementResponse toResponse(FinancialMovement movement, Map<Key, String> labels) {
         return new FinancialMovementResponse(movement.getId(), movement.getMovementType(), movement.getAmount(),
                 movement.getMovementDate(), movement.getReferenceType(), movement.getReferenceId(),
+                labels.get(new Key(movement.getReferenceType(), movement.getReferenceId())),
                 movement.getDescription(), movement.getReversalOfMovement() == null ? null
                 : movement.getReversalOfMovement().getId(), movement.getCreatedAt());
     }

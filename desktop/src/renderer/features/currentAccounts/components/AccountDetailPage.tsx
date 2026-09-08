@@ -58,9 +58,9 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
     if (!partyId || !selectedBranch) return
     setBusy(true); setDialogError(null); setSuccess(null)
     try {
-      if (customer) await currentAccountsApi.createCollection(partyId, { branchId: selectedBranch.id, treasuryAccountId: values.treasuryAccountId, amount: values.amount, collectionDate: values.date, paymentMethod: values.paymentMethod, referenceNumber: values.referenceNumber.trim() || null, notes: values.notes.trim() || null })
-      else await currentAccountsApi.createPayment(partyId, { branchId: selectedBranch.id, treasuryAccountId: values.treasuryAccountId, amount: values.amount, paymentDate: values.date, paymentMethod: values.paymentMethod, referenceNumber: values.referenceNumber.trim() || null, notes: values.notes.trim() || null })
-      setDialogOpen(false); setSuccess(customer ? 'Tahsilat başarıyla kaydedildi.' : 'Müstahsil ödemesi başarıyla kaydedildi.'); await load()
+      const saved = customer ? await currentAccountsApi.createCollection(partyId, { branchId: selectedBranch.id, treasuryAccountId: values.treasuryAccountId, amount: values.amount, collectionDate: values.date, paymentMethod: values.paymentMethod, referenceNumber: values.referenceNumber.trim() || null, notes: values.notes.trim() || null })
+      : await currentAccountsApi.createPayment(partyId, { branchId: selectedBranch.id, treasuryAccountId: values.treasuryAccountId, amount: values.amount, paymentDate: values.date, paymentMethod: values.paymentMethod, referenceNumber: values.referenceNumber.trim() || null, notes: values.notes.trim() || null })
+      setDialogOpen(false); setSuccess(`${saved.businessNumber} · ${customer ? 'Tahsilat başarıyla kaydedildi.' : 'Müstahsil ödemesi başarıyla kaydedildi.'}`); await load()
     } catch (caught) { setDialogError(errorMessage(caught)) }
     finally { setBusy(false) }
   }
@@ -79,7 +79,7 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
   const listPath = `/app/current-accounts/${customer ? 'customers' : 'producers'}`
   if (loading && !party) return <div className="feature-page"><div className="loading-state page-loading">Cari hesap yükleniyor…</div></div>
   if (!party || !balance) return <div className="feature-page"><header className="page-header"><h1>Cari Hesap</h1><Link className="secondary-link" to={listPath}>Listeye Dön</Link></header>{error && <div className="page-error">{error}</div>}</div>
-  return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">{customer ? 'Müşteri Carisi' : 'Müstahsil Carisi'}</p><h1>{party.name}</h1><p>{partyType(party)} · {[party.city,party.district].filter(Boolean).join(' / ') || 'Konum belirtilmemiş'}</p></div>
+  return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">{customer ? 'Müşteri Carisi' : 'Müstahsil Carisi'}</p><h1>{party.businessNumber} · {party.name}</h1><p>{partyType(party)} · {[party.city,party.district].filter(Boolean).join(' / ') || 'Konum belirtilmemiş'}</p></div>
     <div className="toolbar-actions"><Link className="secondary-link" to={listPath}>Listeye Dön</Link><button className="secondary-button" disabled={loading} onClick={() => void load()}>Yenile</button>{canMutate && <button className="primary-button compact" disabled={!selectedBranch || !party.active} title={!party.active ? 'Pasif cari taraf için yeni işlem oluşturulamaz.' : !selectedBranch ? 'İşlem için şube gereklidir.' : undefined} onClick={() => void openTransactionDialog()}>{customer ? 'Tahsilat Al' : 'Müstahsile Ödeme Yap'}</button>}</div></header>
     {error && <div className="page-error" role="alert">{error}</div>}{success && <div className="success-message" role="status">{success}</div>}
     {customer&&(party as CustomerResponse).risk.effectiveStatus!=='NORMAL'&&<div className={`customer-risk-banner ${(party as CustomerResponse).risk.effectiveStatus==='BLOCKED'?'blocked':'warning'}`} role="alert"><strong>{(party as CustomerResponse).risk.effectiveStatus==='BLOCKED'?'⛔ Müşteri satış bloklu.':'⚠ Müşteri risk uyarısında.'}</strong>{(party as CustomerResponse).risk.reason&&<p>{(party as CustomerResponse).risk.reason}</p>}</div>}

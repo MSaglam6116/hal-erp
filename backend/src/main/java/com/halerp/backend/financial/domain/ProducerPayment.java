@@ -34,6 +34,11 @@ public class ProducerPayment {
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
     @Column(name = "updated_at", nullable = false) private Instant updatedAt;
 
+    @org.hibernate.annotations.Generated(event = org.hibernate.generator.EventType.INSERT)
+    @Column(name = "business_number", nullable = false, length = 100, updatable = false)
+    private String businessNumber;
+    public String getBusinessNumber() { return businessNumber; }
+
     protected ProducerPayment() {}
     public ProducerPayment(Organization organization, Company company, Branch branch, Producer producer,
                            BigDecimal amount, LocalDate date, PaymentMethod method,
