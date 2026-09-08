@@ -62,7 +62,6 @@ class StockTransferReversalServiceTests {
         when(transfers.findByIdForUpdate(draft.getId())).thenReturn(Optional.of(draft));
         when(branches.findByIdForUpdate(requestedSource.getId())).thenReturn(Optional.of(requestedSource));
         when(branches.findByIdForUpdate(requestedDestination.getId())).thenReturn(Optional.of(requestedDestination));
-        when(transfers.existsByOrganizationIdAndTransferNumberAndIdNot(org.getId(),"P30-NEW-OK",draft.getId())).thenReturn(false);
         when(product.getOrganization()).thenReturn(org);when(product.isActive()).thenReturn(true);when(product.getDefaultUnit()).thenReturn(UnitOfMeasure.KG);
         when(products.findById(product.getId())).thenReturn(Optional.of(product));
         when(items.saveAllAndFlush(any())).thenAnswer(invocation->invocation.getArgument(0));
@@ -73,7 +72,8 @@ class StockTransferReversalServiceTests {
 
         assertThat(draft.getSourceBranch()).isSameAs(requestedSource);
         assertThat(draft.getDestinationBranch()).isSameAs(requestedDestination);
-        assertThat(draft.getTransferNumber()).isEqualTo("P30-NEW-OK");
+        assertThat(draft.getTransferNumber()).isEqualTo("P30-OLD-OK");
+        verify(transfers,never()).existsByOrganizationIdAndTransferNumberAndIdNot(any(),any(),any());
         verify(access).branch(sourceBranch.getId());verify(access).branch(destinationBranch.getId());
         verify(access).branch(requestedSource.getId());verify(access).branch(requestedDestination.getId());
         verify(items).deleteAllByTransferId(draft.getId());verify(items).saveAllAndFlush(any());
