@@ -5,5 +5,6 @@ public enum UnitOfMeasure {
     PIECE,
     CRATE,
     BOX,
-    BAG
+    BAG,
+    BUNCH
 }

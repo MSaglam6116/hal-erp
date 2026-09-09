@@ -1,5 +1,5 @@
 export type ProducerType = 'INDIVIDUAL' | 'COMPANY'
-export type UnitOfMeasure = 'KG' | 'PIECE' | 'CRATE' | 'BOX' | 'BAG'
+export type UnitOfMeasure = 'KG' | 'PIECE' | 'CRATE' | 'BOX' | 'BAG' | 'BUNCH'
 export type GoodsReceiptStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED' | 'REVERSED'
 export type CommercialCalculationType = 'PERCENTAGE' | 'FIXED'
 export type CommercialEffect = 'ADD' | 'DEDUCT'

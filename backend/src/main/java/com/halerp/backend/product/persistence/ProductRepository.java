@@ -15,12 +15,15 @@ import org.springframework.data.domain.*;
 import org.springframework.data.jpa.repository.EntityGraph;
 
 public interface ProductRepository extends JpaRepository<Product, UUID> {
+    @EntityGraph(attributePaths={"officialVariant","officialVariant.product"})
+    List<Product> findAllByOrganizationIdAndOfficialVariantIsNotNull(UUID organizationId);
+    Optional<Product> findByOrganizationIdAndOfficialVariantId(UUID organizationId, UUID officialVariantId);
     boolean existsByOrganizationIdAndCode(UUID organizationId, String code);
     Optional<Product> findByOrganizationIdAndCode(UUID organizationId, String code);
     List<Product> findAllByOrganizationIdAndCodeIn(UUID organizationId, Collection<String> codes);
-    @EntityGraph(attributePaths={"category","variety","grade"})
+    @EntityGraph(attributePaths={"category","variety","grade","officialVariant","officialVariant.product"})
     List<Product> findAllByOrganizationIdOrderByNameAsc(UUID organizationId);
-    @EntityGraph(attributePaths={"category","variety","grade"})
+    @EntityGraph(attributePaths={"category","variety","grade","officialVariant","officialVariant.product"})
     @Query("""
         select product from Product product
         where product.organization.id=:organizationId

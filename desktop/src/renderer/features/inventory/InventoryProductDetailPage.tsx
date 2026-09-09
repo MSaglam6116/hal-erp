@@ -8,7 +8,7 @@ import { StockLevelBadge } from './components/StockLevelBadge'
 import { InventoryMovementSection } from './components/InventoryMovementSection'
 import type { BranchInventoryResponse, ProductLotInventoryResponse, UnitOfMeasure } from './types'
 
-const supportedUnits: UnitOfMeasure[] = ['KG', 'PIECE', 'CRATE', 'BOX', 'BAG']
+const supportedUnits: UnitOfMeasure[] = ['KG', 'PIECE', 'CRATE', 'BOX', 'BAG', 'BUNCH']
 
 export function InventoryProductDetailPage(): React.JSX.Element {
   const { productId } = useParams()

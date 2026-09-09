@@ -11,6 +11,7 @@
     "test:document-summary": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/documentMath.test.ts",
     "test:p5": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/platformUx.test.ts",
     "test:business-numbering": "node --test tests/businessNumbering.test.mjs",
+    "test:official-catalog": "node --test tests/officialCatalog.test.mjs",
     "package:win": "npm run build && electron-builder --win nsis"
   },
   "devDependencies": {

@@ -10,6 +10,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ProductCatalogAuthorizationTests {
     @Test
+    void officialCatalogReadsKeepOperationalRolesAndConfigurationRequiresTenantAdministrators() {
+        assertPolicy(OfficialCatalogController.class, "search", "SALES", "RECEIVING", "@accessControl.organization");
+        assertPolicy(OfficialCatalogController.class, "configure", "ORG_ADMIN", "MANAGER", "@accessControl.organization");
+        Method method=Arrays.stream(OfficialCatalogController.class.getDeclaredMethods())
+                .filter(candidate -> candidate.getName().equals("configure")).findFirst().orElseThrow();
+        assertThat(method.getAnnotation(PreAuthorize.class).value()).doesNotContain("SALES", "RECEIVING", "SUPER_ADMIN");
+    }
+
+    @Test
     void catalogReadsKeepOperationalRolesAndMutationsStayAdministrative() {
         assertPolicy(ProductController.class, "search", "SALES", "RECEIVING", "@accessControl.organization");
         assertPolicy(ProductCatalogController.class, "list", "SALES", "RECEIVING", "@accessControl.organization");

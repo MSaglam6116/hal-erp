@@ -1,0 +1,22 @@
+{
+  "source": "HKS_TEBLIG",
+  "url": "https://www.hal.gov.tr/Teblig/Toptanc%C4%B1%20Halinde%20veya%20Hale%20Bildirilerek%20%C4%B0%C5%9Flem%20G%C3%B6recek%20Mallar%20Hakk%C4%B1nda%20Tebli%C4%9F_Ek.pdf",
+  "pdf_sha256": "2d7b56f48f584569b86e91ba98f4d6230ea97ddfcd7ed7b886704d0b7f568afb",
+  "extractor": "PyMuPDF 1.28.2 find_tables (ruled cells, forward-fill merged MAL ADI only)",
+  "products": 170,
+  "variants": 281,
+  "rows_per_page": [
+    38,
+    41,
+    39,
+    43,
+    41,
+    47,
+    32
+  ],
+  "notification_units": {
+    "Kg": 252,
+    "Adet": 16,
+    "Bağ": 13
+  }
+}

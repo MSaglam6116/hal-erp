@@ -130,10 +130,14 @@ public class ProductService {
     private static String name(ProductCatalogOption option){return option==null?null:option.getName();}
     private static String searchText(String code,String name,ProductCatalogOption category,ProductCatalogOption variety,ProductCatalogOption grade){return ProductTextNormalizer.search(code,name,name(category),name(variety),name(grade));}
     public static ProductResponse toResponse(Product product) {
+        var official=product.getOfficialVariant();
         String variety=name(product.getVariety()),grade=name(product.getGrade());String display=java.util.stream.Stream.of(product.getName(),variety,grade).filter(Objects::nonNull).collect(java.util.stream.Collectors.joining(" · "));
         return new ProductResponse(product.getId(),product.getOrganization().getId(),product.getCode(),product.getName(),display,
                 product.getCategoryOption()==null?null:product.getCategoryOption().getId(),product.getCategory(),
                 product.getVariety()==null?null:product.getVariety().getId(),variety,product.getGrade()==null?null:product.getGrade().getId(),grade,
-                product.getDefaultUnit(),product.isActive(),product.getImageFileName()==null?null:"/api/products/"+product.getId()+"/image?v="+product.getImageUpdatedAt().toEpochMilli(),product.getImageUpdatedAt(),product.getCreatedAt(),product.getUpdatedAt());
+                product.getDefaultUnit(),product.isActive(),product.getImageFileName()==null?null:"/api/products/"+product.getId()+"/image?v="+product.getImageUpdatedAt().toEpochMilli(),product.getImageUpdatedAt(),product.getCreatedAt(),product.getUpdatedAt(),
+                official==null?"CUSTOM":official.getProduct().getSource(),official==null?null:official.getId(),
+                official==null?null:official.getProduct().getName(),official==null?null:official.getName(),
+                official==null?null:official.getNotificationUnit());
     }
 }

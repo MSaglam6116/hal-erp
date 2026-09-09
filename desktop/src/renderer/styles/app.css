@@ -545,3 +545,13 @@ input::placeholder, textarea::placeholder { color: #8a948f; opacity: 1; }
 .status-expired { color: #80502f; background: #fff0dc; }
 .table-subtitle { display: block; margin-top: 3px; color: #758079; }
 .form-card > .form-actions { padding: 0 16px 16px; }
+
+/* Official product hierarchy shares the existing catalog table and toolbar styles. */
+.catalog-tabs { margin-bottom: 18px; }
+.official-catalog-groups { display: grid; gap: 12px; }
+.official-catalog-group summary { padding: 16px 20px; cursor: pointer; display: flex; align-items: center; gap: 16px; }
+.official-catalog-group summary::before { content: '▸'; color: var(--text-muted, #64748b); }
+.official-catalog-group[open] summary::before { content: '▾'; }
+.official-catalog-group summary > strong { flex: 1; }
+.official-catalog-source { color: var(--text-muted, #64748b); font-size: 12px; }
+.official-catalog-custom-name { display: block; color: var(--text-muted, #64748b); margin-top: 4px; }

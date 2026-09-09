@@ -30,6 +30,9 @@ public class Product {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "grade_id")
     private ProductCatalogOption grade;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "official_variant_id", updatable = false)
+    private OfficialProductVariant officialVariant;
     @Column(name="search_text",nullable=false,length=500)
     private String searchText;
     @Enumerated(EnumType.STRING)
@@ -65,11 +68,14 @@ public class Product {
     public void setActive(boolean active) { this.active = active; }
     public void updateDetails(String name, ProductCatalogOption category,ProductCatalogOption variety,
                               ProductCatalogOption grade,UnitOfMeasure defaultUnit,String searchText) {
-        this.name=name;this.category=category;this.variety=variety;this.grade=grade;this.defaultUnit=defaultUnit;this.searchText=searchText;
+        this.name=name;this.category=category;this.variety=variety;this.grade=grade;this.defaultUnit=defaultUnit;
+        this.searchText=officialVariant==null?searchText:com.halerp.backend.product.application.ProductTextNormalizer.search(
+                officialVariant.getProduct().getName(),officialVariant.getName(),searchText);
     }
     public void attachImage(String fileName,String contentType,long size){imageFileName=fileName;imageContentType=contentType;imageSizeBytes=size;imageUpdatedAt=Instant.now();}
     public void removeImage(){imageFileName=null;imageContentType=null;imageSizeBytes=null;imageUpdatedAt=null;}
     public UUID getId() { return id; }
+    public OfficialProductVariant getOfficialVariant() { return officialVariant; }
     public Organization getOrganization() { return organization; }
     public String getCode() { return code; }
     public String getName() { return name; }

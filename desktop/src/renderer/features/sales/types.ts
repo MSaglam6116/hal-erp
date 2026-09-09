@@ -1,4 +1,4 @@
-export type UnitOfMeasure = 'KG' | 'PIECE' | 'CRATE' | 'BOX' | 'BAG'
+export type UnitOfMeasure = 'KG' | 'PIECE' | 'CRATE' | 'BOX' | 'BAG' | 'BUNCH'
 export type SaleStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED'
 export type CustomerRiskStatus='NORMAL'|'WARNING'|'BLOCKED'
 export interface CustomerRiskResponse{configuredStatus:CustomerRiskStatus;effectiveStatus:CustomerRiskStatus;reason:string|null;validFrom:string|null;validTo:string|null;expired:boolean;updatedByUserId:string|null;updatedByUsername:string|null;updatedAt:string|null}
