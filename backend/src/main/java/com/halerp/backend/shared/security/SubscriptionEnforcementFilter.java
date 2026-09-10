@@ -32,7 +32,8 @@ public class SubscriptionEnforcementFilter extends OncePerRequestFilter {
         if ("POST".equals(request.getMethod())
                 && ("/api/auth/login".equals(path) || "/api/platform/auth/login".equals(path))) return true;
         return "/api/auth/me".equals(path) || "/api/auth/change-password".equals(path)
-                || "/api/subscription/status".equals(path);
+                || "/api/subscription/status".equals(path) || "/api/subscription/overview".equals(path)
+                || "/api/subscription/orders".equals(path) || path.startsWith("/api/subscription/orders/");
     }
 
     @Override

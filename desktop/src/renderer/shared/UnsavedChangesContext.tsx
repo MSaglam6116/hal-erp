@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { PropsWithChildren } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ConfirmDialog } from './ConfirmDialog'
+import { UnsavedChangesDialog } from './UnsavedChangesDialog'
 
 interface UnsavedChangesState {
   dirty: boolean
@@ -10,24 +10,26 @@ interface UnsavedChangesState {
 }
 
 const UnsavedChangesContext = createContext<UnsavedChangesState | null>(null)
-const warning = 'Kaydedilmemiş değişiklikler var. Sayfadan ayrılırsanız değişiklikler kaybolacak.'
 
 export function UnsavedChangesProvider({ children }: PropsWithChildren): React.JSX.Element {
   const navigate = useNavigate()
   const [dirty, setDirtyState] = useState(false)
+  const dirtyRef = useRef(false)
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null)
   const setDirty = useCallback((value: boolean) => {
+    dirtyRef.current = value
     setDirtyState(value)
+    if (!value) setPendingAction(null)
     window.desktop.setUnsavedChanges(value)
   }, [])
   const guardAction = useCallback((action: () => void) => {
-    if (!dirty) action()
+    if (!dirtyRef.current) action()
     else setPendingAction(() => action)
-  }, [dirty])
+  }, [])
 
   useEffect(() => {
     const guardLinks = (event: MouseEvent): void => {
-      if (!dirty || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return
+      if (!dirtyRef.current || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return
       const anchor = (event.target as Element | null)?.closest('a[href]') as HTMLAnchorElement | null
       if (!anchor) return
       const url = new URL(anchor.href, window.location.href)
@@ -38,18 +40,17 @@ export function UnsavedChangesProvider({ children }: PropsWithChildren): React.J
     }
     document.addEventListener('click', guardLinks, true)
     return () => document.removeEventListener('click', guardLinks, true)
-  }, [dirty, navigate])
+  }, [navigate])
 
   useEffect(() => () => window.desktop.setUnsavedChanges(false), [])
   const value = useMemo(() => ({ dirty, setDirty, guardAction }), [dirty, setDirty, guardAction])
   return <UnsavedChangesContext.Provider value={value}>{children}
-    {pendingAction && <ConfirmDialog title="Kaydedilmemiş değişiklikler" confirmLabel="Değişiklikleri Kaybet"
-      danger busy={false} onClose={() => setPendingAction(null)} onConfirm={() => {
+    {pendingAction && <UnsavedChangesDialog onStay={() => setPendingAction(null)} onLeave={() => {
         const action = pendingAction
         setPendingAction(null)
         setDirty(false)
         action()
-      }}><p>{warning}</p><p>Devam etmek için değişiklikleri kaybetmeyi onaylayın.</p></ConfirmDialog>}
+      }} />}
   </UnsavedChangesContext.Provider>
 }
 

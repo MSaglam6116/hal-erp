@@ -8,6 +8,8 @@ export const navigationItems: NavigationItem[] = [
   { label: 'Ana Sayfa', path: '/app/platform', roles: ['SUPER_ADMIN'], subscriptionRequired: false },
   { label: 'Organizasyonlar', path: '/app/platform/organizations', roles: ['SUPER_ADMIN'], subscriptionRequired: false },
   { label: 'Paketler ve Abonelikler', path: '/app/platform/subscriptions', roles: ['SUPER_ADMIN'], subscriptionRequired: false },
+  { label: 'Ödeme Talepleri', path: '/app/platform/subscription-orders', roles: ['SUPER_ADMIN'], subscriptionRequired: false },
+  { label: 'Banka Ayarları', path: '/app/platform/payment-settings', roles: ['SUPER_ADMIN'], subscriptionRequired: false },
   { label: 'Platform Denetimi', path: '/app/platform/audit', roles: ['SUPER_ADMIN'], subscriptionRequired: false },
   { label: 'Dashboard', path: '/app', roles: tenantRoles, shortcut: 'F8' },
   { label: 'Mal Kabul', path: '/app/receiving', roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING'], shortcut: 'F4' },

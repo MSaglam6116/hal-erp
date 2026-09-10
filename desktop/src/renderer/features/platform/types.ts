@@ -1,4 +1,4 @@
-import type { SubscriptionResponse } from '../subscription/types'
+import type { SubscriptionDurationUnit, SubscriptionOrder, SubscriptionOrderStatus, SubscriptionResponse } from '../subscription/types'
 
 export interface PlatformOrganization {
   id: string
@@ -74,12 +74,13 @@ export interface ProductPrice {
 export interface PlatformProduct {
   id: string; sku: string; productFamily: 'HAL_ERP_SUBSCRIPTION'; name: string
   shortDescription: string | null; longDescription: string | null; status: ProductStatus
-  visible: boolean; sortOrder: number; durationMonths: number | null; firstSoldAt: string | null
+  visible: boolean; sortOrder: number; durationValue: number | null; durationUnit: SubscriptionDurationUnit | null
+  durationMonths: number | null; firstSoldAt: string | null
   createdAt: string; updatedAt: string; version: number; deletable: boolean; currentPrice: ProductPrice | null
 }
 export interface ProductRequest {
   sku: string; name: string; shortDescription: string | null; longDescription: string | null
-  durationMonths: number; sortOrder: number; visible: boolean; version?: number
+  durationValue: number; durationUnit: SubscriptionDurationUnit; sortOrder: number; visible: boolean; version?: number
 }
 export interface PriceRequest { netAmount: string; vatRate: string; currency: string; validFrom: string; validUntil: string | null }
 export interface AssignmentPreview { product: PlatformProduct; startsAt: string; endsAt: string }
@@ -88,7 +89,7 @@ export interface SubscriptionEvent {
   previousState: Record<string, unknown> | null; currentState: Record<string, unknown>
 }
 export interface PlatformDashboard {
-  activeOrganizations: number; activeSubscriptions: number; expiringSoon: number; suspended: number
+  activeOrganizations: number; activeSubscriptions: number; expiringSoon: number; suspended: number; pendingSubscriptionOrders: number
   upcomingExpirations: SubscriptionResponse[]
   recentOrganizations: { id: string; code: string; name: string; active: boolean; createdAt: string }[]
   recentActions: PlatformAuditEvent[]; asOf: string
@@ -100,3 +101,15 @@ export interface OrganizationDetail {
   activeAdministrators: number
 }
 export interface AuditFilters { organizationId?: string; from?: string; to?: string; action?: string; username?: string }
+export interface PlatformPaymentSettings {
+  id: string; accountHolderName: string; bankName: string; iban: string; accountDetails: string | null
+  instructionText: string; active: boolean; createdAt: string; updatedAt: string; version: number
+}
+export interface PlatformPaymentSettingsRequest {
+  accountHolderName: string; bankName: string; iban: string; accountDetails: string | null
+  instructionText: string; active: boolean; version: number | null
+}
+export interface SubscriptionOrderPage {
+  content: SubscriptionOrder[]; number: number; totalElements: number; totalPages: number; first: boolean; last: boolean
+}
+export type { SubscriptionOrder, SubscriptionOrderStatus }

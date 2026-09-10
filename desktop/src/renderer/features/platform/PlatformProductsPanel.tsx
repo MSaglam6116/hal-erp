@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { platformApi } from './api'
 import { platformError } from './shared'
 import { PlatformDialog } from './PlatformDialog'
+import { subscriptionDurationLabel } from '../subscription/presentation'
 import { businessDate, dateLabel, money, productStatusLabels } from './presentation'
 import type { PlatformProduct, ProductPrice, ProductRequest, ProductStatus } from './types'
 
-const empty: ProductRequest = { sku: '', name: '', shortDescription: '', longDescription: '', durationMonths: 12, sortOrder: 100, visible: true }
+const empty: ProductRequest = { sku: '', name: '', shortDescription: '', longDescription: '', durationValue: 12, durationUnit: 'MONTHS', sortOrder: 100, visible: true }
 
 export function PlatformProductsPanel(): React.JSX.Element {
   const [rows, setRows] = useState<PlatformProduct[]>([])
@@ -43,7 +44,8 @@ export function PlatformProductsPanel(): React.JSX.Element {
   function edit(product: PlatformProduct | null): void {
     setDialogError(null)
     setEditor({ product, form: product ? { sku: product.sku, name: product.name, shortDescription: product.shortDescription,
-      longDescription: product.longDescription, durationMonths: product.durationMonths ?? 12, sortOrder: product.sortOrder,
+      longDescription: product.longDescription, durationValue: product.durationValue ?? 12,
+      durationUnit: product.durationUnit ?? 'MONTHS', sortOrder: product.sortOrder,
       visible: product.visible, version: product.version } : { ...empty } })
   }
   const filtered = rows.filter(p => `${p.sku} ${p.name}`.toLocaleLowerCase('tr-TR').includes(search.toLocaleLowerCase('tr-TR')))
@@ -56,10 +58,10 @@ export function PlatformProductsPanel(): React.JSX.Element {
         <table className="data-table platform-product-table"><thead><tr><th>Sıra</th><th>SKU</th><th>Paket Adı</th><th>Süre</th><th>Durum</th><th>Güncel Fiyat</th><th>İlk Satış</th><th>İşlemler</th></tr></thead>
           <tbody>{filtered.map(p => <tr key={p.id}>
             <td>{p.sortOrder}</td><td>{p.sku}</td><td><strong>{p.name}</strong><small className="table-subtitle">{p.shortDescription}</small>{!p.visible && <small className="muted">Katalogda gizli</small>}</td>
-            <td>{p.durationMonths ? `${p.durationMonths} ay` : 'Bilinmiyor'}</td><td><span className={`status-badge ${p.status === 'ACTIVE' ? 'status-active' : 'status-inactive'}`}>{productStatusLabels[p.status]}</span></td>
+            <td>{subscriptionDurationLabel(p.durationValue, p.durationUnit)}</td><td><span className={`status-badge ${p.status === 'ACTIVE' ? 'status-active' : 'status-inactive'}`}>{productStatusLabels[p.status]}</span></td>
             <td>{p.currentPrice ? <><strong className="price-amount">{money(p.currentPrice.netAmount)}</strong><small className="table-subtitle">+ %{p.currentPrice.vatRate} KDV</small></> : <span className="muted">Fiyat tanımlanmamış</span>}</td><td>{p.firstSoldAt ? dateLabel(p.firstSoldAt) : 'Henüz kullanılmadı'}</td>
             <td><div className="platform-row-actions">
-              {p.status !== 'ARCHIVED' && p.durationMonths !== null && <button className="secondary-button" onClick={() => edit(p)}>Düzenle</button>}
+              {p.status !== 'ARCHIVED' && p.durationValue !== null && <button className="secondary-button" onClick={() => edit(p)}>Düzenle</button>}
               <button className="secondary-button" onClick={() => setPriceProduct(p)}>Fiyatlar</button>
               {p.status !== 'ARCHIVED' && <>
                 <button className="secondary-button" onClick={() => { setDialogError(null); setAction({ product: p, status: p.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }) }}>{p.status === 'ACTIVE' ? 'Pasife Al' : 'Aktifleştir'}</button>
@@ -74,7 +76,8 @@ export function PlatformProductsPanel(): React.JSX.Element {
       <div className="form-grid">
         <label>SKU<input required maxLength={50} disabled={!!editor.product?.firstSoldAt} value={editor.form.sku} onChange={e => setEditor({ ...editor, form: { ...editor.form, sku: e.target.value } })} /></label>
         <label>Paket Adı<input required maxLength={150} value={editor.form.name} onChange={e => setEditor({ ...editor, form: { ...editor.form, name: e.target.value } })} /></label>
-        <label>Süre (ay)<input required type="number" min={1} max={120} disabled={!!editor.product?.firstSoldAt} value={editor.form.durationMonths} onChange={e => setEditor({ ...editor, form: { ...editor.form, durationMonths: Number(e.target.value) } })} /></label>
+        <label>Süre<input required type="number" min={1} max={editor.form.durationUnit === 'DAYS' ? 3650 : 120} disabled={!!editor.product?.firstSoldAt} value={editor.form.durationValue} onChange={e => setEditor({ ...editor, form: { ...editor.form, durationValue: Number(e.target.value) } })} /></label>
+        <label>Süre Birimi<select required disabled={!!editor.product?.firstSoldAt} value={editor.form.durationUnit} onChange={e => setEditor({ ...editor, form: { ...editor.form, durationUnit: e.target.value as ProductRequest['durationUnit'] } })}><option value="DAYS">Gün</option><option value="MONTHS">Ay</option></select></label>
         <label>Sıra<input required type="number" min={0} value={editor.form.sortOrder} onChange={e => setEditor({ ...editor, form: { ...editor.form, sortOrder: Number(e.target.value) } })} /></label>
         <label className="platform-span">Kısa Açıklama<textarea rows={2} maxLength={500} value={editor.form.shortDescription ?? ''} onChange={e => setEditor({ ...editor, form: { ...editor.form, shortDescription: e.target.value } })} /></label>
         <label className="platform-span">Ayrıntılı Açıklama<textarea rows={3} maxLength={10000} value={editor.form.longDescription ?? ''} onChange={e => setEditor({ ...editor, form: { ...editor.form, longDescription: e.target.value } })} /></label>

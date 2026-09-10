@@ -23,9 +23,12 @@ public class PlatformCatalogService {
     private final CurrentUser currentUser;
     private final AuditService audit;
     private final Clock clock;
+    private final EffectivePlatformPriceService effectivePriceService;
     public PlatformCatalogService(PlatformProductRepository products, PlatformProductPriceRepository prices,
-                                  CurrentUser currentUser, AuditService audit, Clock clock) {
-        this.products = products; this.prices = prices; this.currentUser = currentUser; this.audit = audit; this.clock = clock;
+                                  CurrentUser currentUser, AuditService audit, Clock clock,
+                                  EffectivePlatformPriceService effectivePriceService) {
+        this.products = products; this.prices = prices; this.currentUser = currentUser; this.audit = audit;
+        this.clock = clock; this.effectivePriceService = effectivePriceService;
     }
     @Transactional(readOnly = true)
     public List<PlatformProductResponse> list(boolean assignableOnly) {
@@ -41,7 +44,8 @@ public class PlatformCatalogService {
         String sku = request.sku().trim().toUpperCase(Locale.ROOT);
         if (products.existsBySku(sku)) throw conflict("Bu SKU zaten kullanılıyor.");
         PlatformProduct product = domain(() -> new PlatformProduct(sku, request.name(), request.shortDescription(),
-                request.longDescription(), request.durationMonths(), request.sortOrder(), request.visible(), actor, clock.instant()));
+                request.longDescription(), request.effectiveDurationValue(), request.effectiveDurationUnit(), request.sortOrder(),
+                request.visible(), actor, clock.instant()));
         save(product);
         audit.recordPlatform(null, AuditEntityType.PLATFORM_PRODUCT, product.getId(), AuditAction.CREATE,
                 Map.of("code", product.getSku()));
@@ -54,7 +58,8 @@ public class PlatformCatalogService {
         if (request.version() == null || request.version() != product.getVersion()) throw conflict("Paket başka bir işlemle değişti. Listeyi yenileyin.");
         if (products.existsBySkuAndIdNot(request.sku().trim().toUpperCase(Locale.ROOT), id)) throw conflict("Bu SKU zaten kullanılıyor.");
         domain(() -> { product.update(request.sku(), request.name(), request.shortDescription(), request.longDescription(),
-                request.durationMonths(), request.sortOrder(), request.visible(), actor, clock.instant()); return product; });
+                request.effectiveDurationValue(), request.effectiveDurationUnit(), request.sortOrder(), request.visible(), actor,
+                clock.instant()); return product; });
         save(product);
         audit.recordPlatform(null, AuditEntityType.PLATFORM_PRODUCT, id, AuditAction.UPDATE, Map.of("code", product.getSku()));
         return response(product);
@@ -111,7 +116,8 @@ public class PlatformCatalogService {
         var product = products.findByIdAndDeletedAtIsNull(productId).orElseThrow(() -> missing());
         validateAssignable(product);
         var price = requirePrice(productId);
-        return new AssignmentPreview(PlatformProductResponse.from(product, price), startsAt, endAt(startsAt, product.getDurationMonths()));
+        return new AssignmentPreview(PlatformProductResponse.from(product, price), startsAt,
+                endAt(startsAt, product.getDurationValue(), product.getDurationUnit()));
     }
     /** Internal use inside an atomic assignment, including the explicitly enabled operator provisioning workflow. */
     @Transactional(propagation = Propagation.MANDATORY)
@@ -121,17 +127,20 @@ public class PlatformCatalogService {
         product.markSold(clock.instant());
         return new Assignment(product, price);
     }
-    public static Instant endAt(Instant startsAt, int months) { return com.halerp.backend.subscription.domain.SubscriptionPeriod.endAt(startsAt, months); }
+    public static Instant endAt(Instant startsAt, int durationValue,
+                                com.halerp.backend.subscription.domain.SubscriptionDurationUnit durationUnit) {
+        return com.halerp.backend.subscription.domain.SubscriptionPeriod.endAt(startsAt, durationValue, durationUnit);
+    }
+    public static Instant endAt(Instant startsAt, int months) {
+        return endAt(startsAt, months, com.halerp.backend.subscription.domain.SubscriptionDurationUnit.MONTHS);
+    }
     private void validateAssignable(PlatformProduct product) {
-        if (product.getStatus() != PlatformProductStatus.ACTIVE || product.getDurationMonths() == null) throw conflict("Yeni abonelik için aktif bir paket seçin.");
+        if (product.getStatus() != PlatformProductStatus.ACTIVE || product.getDurationValue() == null
+                || product.getDurationUnit() == null) throw conflict("Yeni abonelik için aktif bir paket seçin.");
     }
     private Map<UUID, PlatformProductPrice> effectivePrices(List<UUID> ids) {
-        Map<UUID, PlatformProductPrice> result = new HashMap<>();
-        if (ids.isEmpty()) return result;
-        for (var price : prices.findEffective(ids, today())) {
-            if (result.putIfAbsent(price.getProductId(), price) != null) throw conflict("Bir paket için çakışan fiyatlar bulundu.");
-        }
-        return result;
+        try { return effectivePriceService.current(ids); }
+        catch (IllegalStateException exception) { throw conflict(exception.getMessage()); }
     }
     private PlatformProductPrice requirePrice(UUID id) {
         var price = effectivePrices(List.of(id)).get(id);
@@ -139,7 +148,7 @@ public class PlatformCatalogService {
         return price;
     }
     private PlatformProductResponse response(PlatformProduct p) { return PlatformProductResponse.from(p, effectivePrices(List.of(p.getId())).get(p.getId())); }
-    private LocalDate today() { return clock.instant().atZone(BUSINESS_ZONE).toLocalDate(); }
+    private LocalDate today() { return effectivePriceService.today(); }
     private PlatformProduct locked(UUID id) { return products.findForUpdate(id).orElseThrow(() -> missing()); }
     private UUID actor() { if (!currentUser.isPlatformAdmin()) throw new AccessDeniedException("Access denied"); return currentUser.userId(); }
     private void save(PlatformProduct p) { try { products.saveAndFlush(p); } catch (DataIntegrityViolationException e) { throw conflict("Paket bilgileri mevcut kayıtla çakışıyor."); } }

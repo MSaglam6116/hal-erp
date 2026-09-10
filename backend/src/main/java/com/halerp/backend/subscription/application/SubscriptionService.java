@@ -18,6 +18,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
@@ -49,7 +51,10 @@ public class SubscriptionService {
 
     @Transactional(readOnly = true)
     public SubscriptionResponse current() {
-        return response(require(currentUser.organizationId()), clock.instant());
+        SubscriptionResponse response = response(require(currentUser.organizationId()), clock.instant());
+        return currentUser.hasRole(com.halerp.backend.user.domain.UserRole.ORG_ADMIN)
+                || currentUser.hasRole(com.halerp.backend.user.domain.UserRole.MANAGER)
+                ? response : withoutCommercialTerms(response);
     }
 
     @Transactional(readOnly = true)
@@ -88,7 +93,8 @@ public class SubscriptionService {
         }
         Instant now = clock.instant();
         var assignment = catalog.assign(request.productId());
-        Instant endsAt = PlatformCatalogService.endAt(request.startsAt(), assignment.product().getDurationMonths());
+        Instant endsAt = PlatformCatalogService.endAt(request.startsAt(), assignment.product().getDurationValue(),
+                assignment.product().getDurationUnit());
         validatePeriod(request.startsAt(), endsAt, now);
         OrganizationSubscription subscription;
         try {
@@ -194,6 +200,27 @@ public class SubscriptionService {
         return response(subscription, now);
     }
 
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    SubscriptionResponse approveOrder(SubscriptionOrder order, PlatformUser actor, Instant now) {
+        OrganizationSubscription subscription = subscriptions.findByOrganizationIdForUpdate(order.getOrganization().getId())
+                .orElse(null);
+        Map<String, Object> previous = subscription == null ? null : subscription.historyState();
+        if (subscription == null) {
+            subscription = subscriptions.saveAndFlush(new OrganizationSubscription(order.getOrganization(), order, now));
+        } else {
+            subscription.applyApprovedOrder(order, actor, now);
+            subscriptions.saveAndFlush(subscription);
+        }
+        events.save(new SubscriptionEvent(subscription, "ORDER_APPROVED", actor.getId(), now, previous, order.getId()));
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("referenceNumber", order.getOrderReference()); metadata.put("planCode", order.getProductSkuSnapshot());
+        metadata.put("toStatus", subscription.accessStatusAt(now));
+        if (subscription.getEndsAt() != null) metadata.put("toExpiresAt", subscription.getEndsAt().toString());
+        auditService.recordPlatform(order.getOrganization().getId(), AuditEntityType.ORGANIZATION_SUBSCRIPTION,
+                subscription.getId(), previous == null ? AuditAction.CREATE : AuditAction.UPDATE, metadata);
+        return response(subscription, now);
+    }
+
     @Transactional(readOnly = true)
     public List<SubscriptionEvent> history(UUID organizationId) {
         requirePlatformActor(); require(organizationId);
@@ -251,9 +278,27 @@ public class SubscriptionService {
                 status == SubscriptionAccessStatus.ACTIVE, blockedReason(status),
                 subscription.getCreatedAt(), subscription.getUpdatedAt(),
                 subscription.getProductId(), subscription.getProductSkuSnapshot(), subscription.getProductNameSnapshot(),
+                subscription.getProductDurationValueSnapshot(), subscription.getProductDurationUnitSnapshot(),
                 subscription.getProductDurationMonthsSnapshot(), subscription.getPriceId(), subscription.getAgreedNetAmount(),
-                subscription.getAgreedVatRate(), subscription.getCurrency(), organization.isActive(), remainingDays(subscription, now),
-                expirationState(subscription, now));
+                subscription.getAgreedVatRate(), agreedGrossAmount(subscription), subscription.getCurrency(),
+                organization.isActive(), remainingDays(subscription, now), expirationState(subscription, now));
+    }
+
+    private static SubscriptionResponse withoutCommercialTerms(SubscriptionResponse value) {
+        return new SubscriptionResponse(value.id(), value.organizationId(), value.organizationCode(),
+                value.organizationName(), value.planCode(), value.configuredStatus(), value.status(),
+                value.startsAt(), value.endsAt(), value.lastExtendedAt(), value.suspendedAt(), value.cancelledAt(),
+                value.usable(), value.blockedReason(), value.createdAt(), value.updatedAt(), value.productId(),
+                value.productSku(), value.productName(), value.durationValue(), value.durationUnit(),
+                value.durationMonths(), null, null, null, null, null, value.organizationActive(),
+                value.remainingDays(), value.expirationState());
+    }
+
+    public static BigDecimal agreedGrossAmount(OrganizationSubscription subscription) {
+        if (subscription.getAgreedNetAmount() == null || subscription.getAgreedVatRate() == null) return null;
+        return subscription.getAgreedNetAmount()
+                .multiply(BigDecimal.ONE.add(subscription.getAgreedVatRate().movePointLeft(2)))
+                .setScale(2, RoundingMode.HALF_UP);
     }
 
     public static Long remainingDays(OrganizationSubscription subscription, Instant now) {

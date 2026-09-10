@@ -15,10 +15,10 @@ export function OfficialCatalogGroups({ groups, expand, mutable, busy, onConfigu
       </tr></thead><tbody>{product.variants.map(variant => <tr key={variant.id}>
         <td><strong>{variant.name}</strong>{variant.organizationProductName &&
           <small className="official-catalog-custom-name">İşletme kartı: {variant.organizationProductName}</small>}</td>
-        <td>{variant.notificationUnit}</td><td>{variant.active ? 'Aktif' : variant.organizationProductId ? 'Pasif' : 'Henüz kullanılmıyor'}</td>
+        <td>{variant.notificationUnit}</td><td>{variant.active ? 'Aktif' : 'Pasif'}</td>
         <td><div className="toolbar-actions">{mutable && <button type="button" className="secondary-button" disabled={busy !== null}
-          aria-label={`${product.name} · ${variant.name}: ${variant.active ? 'Pasife al' : 'Kullan'}`}
-          onClick={() => onConfigure(variant)}>{busy === variant.id ? 'Kaydediliyor…' : variant.active ? 'Pasife Al' : 'Kullan / Aktifleştir'}</button>}
+          aria-label={`${product.name} · ${variant.name}: ${variant.active ? 'Pasife al' : 'Aktifleştir'}`}
+          onClick={() => onConfigure(variant)}>{busy === variant.id ? 'Kaydediliyor…' : variant.active ? 'Pasife Al' : 'Aktifleştir'}</button>}
           {variant.organizationProductId && <Link className="table-link" to={`/app/definitions/products/${variant.organizationProductId}`}>Ürün Kartı</Link>}
         </div></td>
       </tr>)}</tbody></table></div>

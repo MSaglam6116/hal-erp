@@ -27,7 +27,7 @@ public class AuditService {
             "entityType", "entityId", "dueAtChanged", "assigneeChanged", "priorityChanged",
             "batchId", "importType", "totalRowCount", "validRowCount", "invalidRowCount",
             "importedRowCount", "skippedRowCount", "adoptionDate", "knownCost", "result",
-            "planCode", "fromExpiresAt", "toExpiresAt");
+            "planCode", "fromExpiresAt", "toExpiresAt", "fromDestination", "toDestination");
     private final AuditEventRepository repository;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;

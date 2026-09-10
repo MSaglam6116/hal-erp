@@ -19,6 +19,8 @@ test('SUPER_ADMIN navigation is limited to platform workflows', () => {
     '/app/platform',
     '/app/platform/organizations',
     '/app/platform/subscriptions',
+    '/app/platform/subscription-orders',
+    '/app/platform/payment-settings',
     '/app/platform/audit'
   ])
   assert.ok(!paths.includes('/app'))

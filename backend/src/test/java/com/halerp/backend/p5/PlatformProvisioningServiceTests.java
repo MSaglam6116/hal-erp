@@ -11,6 +11,7 @@ import com.halerp.backend.organization.persistence.CompanyRepository;
 import com.halerp.backend.organization.persistence.OrganizationRepository;
 import com.halerp.backend.platform.api.dto.PlatformProvisioningRequest;
 import com.halerp.backend.platform.application.PlatformProvisioningService;
+import com.halerp.backend.product.application.OfficialCatalogMaterializationService;
 import com.halerp.backend.shared.security.CurrentUser;
 import com.halerp.backend.subscription.api.dto.CreateSubscriptionRequest;
 import com.halerp.backend.subscription.api.dto.SubscriptionResponse;
@@ -43,8 +44,10 @@ class PlatformProvisioningServiceTests {
     private final SubscriptionService subscriptions = mock(SubscriptionService.class);
     private final AuditService audit = mock(AuditService.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
+    private final OfficialCatalogMaterializationService officialCatalogMaterialization = mock(OfficialCatalogMaterializationService.class);
     private final PlatformProvisioningService service = new PlatformProvisioningService(organizations, companies,
-            branches, users, branchAccesses, passwordEncoder, subscriptions, audit, currentUser);
+            branches, users, branchAccesses, passwordEncoder, subscriptions, audit, currentUser,
+            officialCatalogMaterialization);
 
     @Test
     void provisionsTenantWithFirstOrganizationAdministratorBranchSubscriptionAndAudits() {
@@ -82,6 +85,7 @@ class PlatformProvisioningServiceTests {
         verify(branches).saveAndFlush(branch.capture());
         verify(users).saveAndFlush(admin.capture());
         verify(branchAccesses).saveAndFlush(access.capture());
+        verify(officialCatalogMaterialization).materialize(organizationId);
         verify(subscriptions).createForOrganization(same(organization.getValue()), subscriptionRequest.capture());
 
         assertThat(organization.getValue().getCode()).isEqualTo("TENANT-01");

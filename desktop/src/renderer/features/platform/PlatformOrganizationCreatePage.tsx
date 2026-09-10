@@ -4,6 +4,7 @@ import { useAuth } from '../../auth/AuthContext'
 import { useUnsavedChanges } from '../../shared/UnsavedChangesContext'
 import { platformApi } from './api'
 import { datetimeLocal, platformError, toIso } from './shared'
+import { subscriptionDurationLabel } from '../subscription/presentation'
 import { dateLabel, money, priceLabel } from './presentation'
 import type { AssignmentPreview, PlatformProduct, PlatformProvisioningResponse } from './types'
 
@@ -49,6 +50,7 @@ export function PlatformOrganizationCreatePage(): React.JSX.Element {
     return () => { live = false }
   }, [form.subscriptionProductId, form.subscriptionStartsAt])
   if (!platformUser) return <Navigate to="/app" replace />
+  const assignableProducts = products.filter(product => product.currentPrice !== null)
   const field = (name: keyof typeof form) => ({ value: form[name], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm(old => ({ ...old, [name]: event.target.value })) })
   async function submit(): Promise<void> {
     if (step < 4) {
@@ -94,8 +96,8 @@ export function PlatformOrganizationCreatePage(): React.JSX.Element {
           <label>İlk Giriş Parolası<input type="password" minLength={8} maxLength={64} autoComplete="new-password" {...field('adminPassword')} required /></label>
         </div>}
         {step === 3 && <div className="platform-summary">
-          {catalogLoading ? <p>Paketler yükleniyor…</p> : !products.length ? <div className="empty-state"><strong>Atanabilecek aktif paket bulunamadı.</strong><p>Önce Paketler ekranından bir paket ve geçerli fiyat oluşturup aktifleştirin.</p><Link className="secondary-link" to="/app/platform/subscriptions">Paketlere Git</Link></div> : <>
-            <div className="form-grid"><label className="platform-span">Abonelik Paketi<select required {...field('subscriptionProductId')}><option value="">Paket seçin</option>{products.map(p => <option key={p.id} value={p.id} disabled={!p.currentPrice}>{p.name} — {priceLabel(p.currentPrice)}</option>)}</select></label>
+          {catalogLoading ? <p role="status">Paketler yükleniyor…</p> : !assignableProducts.length ? <div className="empty-state"><strong>Atanabilecek aktif paket bulunamadı.</strong><p>Önce Paketler ekranından bir paket ve geçerli fiyat oluşturup aktifleştirin.</p><Link className="secondary-link" to="/app/platform/subscriptions">Paketlere Git</Link></div> : <>
+            <div className="form-grid"><label className="platform-span">Abonelik Paketi<select required {...field('subscriptionProductId')}><option value="">Paket seçin</option>{assignableProducts.map(p => <option key={p.id} value={p.id}>{p.name} — {priceLabel(p.currentPrice)}</option>)}</select></label>
               <label>Başlangıç<input type="datetime-local" required max={datetimeLocal(new Date())} {...field('subscriptionStartsAt')} /></label></div>
             {previewLoading ? <p>Paket koşulları hesaplanıyor…</p> : preview && <CommercialSummary preview={preview} />}
           </>}
@@ -113,7 +115,7 @@ export function PlatformOrganizationCreatePage(): React.JSX.Element {
 }
 
 function CommercialSummary({ preview }: { preview: AssignmentPreview }): React.JSX.Element {
-  return <div className="platform-commercial-summary"><strong>{preview.product.name} · {preview.product.durationMonths} ay</strong><p>{priceLabel(preview.product.currentPrice)}</p>
+  return <div className="platform-commercial-summary"><strong>{preview.product.name} · {subscriptionDurationLabel(preview.product.durationValue, preview.product.durationUnit)}</strong><p>{priceLabel(preview.product.currentPrice)}</p>
     {preview.product.currentPrice && <small>KDV dahil: {money(preview.product.currentPrice.grossAmount)}</small>}
     <p>{dateLabel(preview.startsAt)} → {dateLabel(preview.endsAt)}</p></div>
 }

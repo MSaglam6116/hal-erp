@@ -1,10 +1,20 @@
-import { apiRequest } from '../../api/client'
+import { apiBlob, apiRequest } from '../../api/client'
 import type { SubscriptionResponse } from '../subscription/types'
 import type { CreateSubscriptionRequest, PlatformAuditPage, PlatformOrganization, PlatformProvisioningRequest, PlatformProvisioningResponse } from './types'
-import type { PlatformProduct, ProductPrice, ProductRequest, PriceRequest, ProductStatus, AssignmentPreview, SubscriptionEvent, PlatformDashboard, OrganizationDetail, AuditFilters } from './types'
+import type { PlatformProduct, ProductPrice, ProductRequest, PriceRequest, ProductStatus, AssignmentPreview, SubscriptionEvent, PlatformDashboard, OrganizationDetail, AuditFilters, PlatformPaymentSettings, PlatformPaymentSettingsRequest, SubscriptionOrder, SubscriptionOrderPage, SubscriptionOrderStatus } from './types'
 
 export const platformApi = {
   dashboard: () => apiRequest<PlatformDashboard>('/api/platform/dashboard'),
+  paymentSettings: () => apiRequest<PlatformPaymentSettings | null>('/api/platform/payment-settings'),
+  updatePaymentSettings: (payload: PlatformPaymentSettingsRequest) => apiRequest<PlatformPaymentSettings>('/api/platform/payment-settings', { method: 'PUT', body: JSON.stringify(payload) }),
+  subscriptionOrders: (status: SubscriptionOrderStatus | '', page = 0) => {
+    const params = new URLSearchParams({ page: String(page), size: '25' })
+    if (status) params.set('status', status)
+    return apiRequest<SubscriptionOrderPage>(`/api/platform/subscription-orders?${params}`)
+  },
+  approveSubscriptionOrder: (id: string) => apiRequest<SubscriptionOrder>(`/api/platform/subscription-orders/${id}/approve`, { method: 'POST' }),
+  rejectSubscriptionOrder: (id: string, reason: string) => apiRequest<SubscriptionOrder>(`/api/platform/subscription-orders/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  subscriptionOrderReceipt: (id: string) => apiBlob(`/api/platform/subscription-orders/${id}/receipt`),
   detail: (id: string) => apiRequest<OrganizationDetail>(`/api/platform/organizations/${id}/detail`),
   products: (assignableOnly = false) => apiRequest<PlatformProduct[]>(`/api/platform/products?assignableOnly=${assignableOnly}`),
   createProduct: (payload: ProductRequest) => apiRequest<PlatformProduct>('/api/platform/products', { method: 'POST', body: JSON.stringify(payload) }),

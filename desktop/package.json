@@ -9,9 +9,13 @@
     "build": "npm run typecheck && electron-vite build",
     "typecheck": "tsc --noEmit",
     "test:document-summary": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/documentMath.test.ts",
+    "test:receipt-weights": "node tests/receiptWeights.test.cjs",
+    "test:unsaved-changes": "node tests/unsavedChanges.test.cjs",
     "test:p5": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/platformUx.test.ts",
     "test:business-numbering": "node --test tests/businessNumbering.test.mjs",
     "test:official-catalog": "node --test tests/officialCatalog.test.mjs",
+    "test:tenant-subscription": "node --test tests/tenantSubscription.test.mjs",
+    "test:subscription-purchase": "node --test tests/subscriptionPurchase.test.mjs",
     "package:win": "npm run build && electron-builder --win nsis"
   },
   "devDependencies": {

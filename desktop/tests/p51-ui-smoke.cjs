@@ -198,7 +198,7 @@ async function run() {
   await until('action closed', () => evaluate(() => !document.querySelector('dialog[open]')))
   await click('Detay'); await until('history visible', () => visible('Yeniden aktifleştirildi')); await layout('Subscription history', true); await screenshot('09-subscription-history'); await click('Kapat', 'dialog[open]')
   await click('Platform Denetimi'); await until('audit records', () => visible('Paket Fiyatı')); await until('audit organization labels', () => evaluate(() => [...document.querySelectorAll('table td')].some(e => e.textContent.includes('P51-SMOKE · Örnek Tarım')))); await layout('Platform audit'); await screenshot('10-audit')
-  assert.equal((await api(`/api/platform/products/${product.id}`, 'PUT', { ...product, name: 'Sonraki Satışlar İçin Yeni Ad', durationMonths: 12 }, token)).status, 200)
+  assert.equal((await api(`/api/platform/products/${product.id}`, 'PUT', { sku: product.sku, name: 'Sonraki Satışlar İçin Yeni Ad', shortDescription: product.shortDescription, longDescription: product.longDescription, durationValue: 12, durationUnit: 'MONTHS', sortOrder: product.sortOrder, visible: product.visible, version: product.version }, token)).status, 200)
   const preserved = (await api(`/api/platform/organizations/${organization.id}/subscription`, 'GET', undefined, token)).data
   assert.equal(preserved.productName, 'Yıllık HAL ERP'); assert.equal(preserved.agreedNetAmount, 21600)
   assert.equal((await api('/api/platform/products', 'GET', undefined, token)).data.find(p => p.id === product.id).firstSoldAt, firstSoldAt)

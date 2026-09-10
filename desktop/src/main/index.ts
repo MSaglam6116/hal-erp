@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { hostname, release, type } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { unsavedChangesCopy } from '../shared/unsavedChanges'
 
 const isDevelopment = !app.isPackaged
 
@@ -109,10 +110,11 @@ function createWindow(): void {
     }
   })
 
-  const confirmDiscard = (): boolean => dialog.showMessageBoxSync(window, {
-    type: 'warning', title: 'Kaydedilmemiş değişiklikler',
-    message: 'Kaydedilmemiş değişiklikler var. Sayfadan ayrılırsanız değişiklikler kaybolacak.',
-    buttons: ['Sayfada Kal', 'Değişiklikleri Kaybet'], defaultId: 0, cancelId: 0, noLink: true
+  const confirmDiscard = (closing: boolean): boolean => dialog.showMessageBoxSync(window, {
+    type: 'warning', title: unsavedChangesCopy.title,
+    message: unsavedChangesCopy.message, detail: unsavedChangesCopy.detail,
+    buttons: [closing ? unsavedChangesCopy.stayInApplication : unsavedChangesCopy.stay, unsavedChangesCopy.leave],
+    defaultId: 0, cancelId: 0, noLink: true
   }) === 1
 
   window.once('ready-to-show', () => window.show())
@@ -123,7 +125,7 @@ function createWindow(): void {
   window.on('close', event => {
     if (!hasUnsavedChanges || allowClose) return
     event.preventDefault()
-    if (confirmDiscard()) { allowClose = true; window.close() }
+    if (confirmDiscard(true)) { allowClose = true; window.close() }
   })
   window.on('closed', () => ipcMain.removeAllListeners('unsaved-changes:set'))
   window.webContents.on('before-input-event', (event, input) => {
@@ -131,7 +133,7 @@ function createWindow(): void {
       && (input.control || input.meta) && input.key.toLowerCase() === 'r'
     if (!hasUnsavedChanges || !reload) return
     event.preventDefault()
-    if (confirmDiscard()) { hasUnsavedChanges = false; window.webContents.reload() }
+    if (confirmDiscard(false)) { hasUnsavedChanges = false; window.webContents.reload() }
   })
   window.webContents.on('will-navigate', (event, url) => {
     const allowedUrl = isDevelopment ? process.env.ELECTRON_RENDERER_URL : 'halerp://app'

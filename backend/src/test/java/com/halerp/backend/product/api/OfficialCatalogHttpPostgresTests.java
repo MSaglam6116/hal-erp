@@ -9,6 +9,7 @@ import com.halerp.backend.platform.application.*;
 import com.halerp.backend.platform.domain.*;
 import com.halerp.backend.platform.persistence.PlatformUserRepository;
 import com.halerp.backend.product.application.OfficialCatalogService;
+import com.halerp.backend.product.domain.Product;
 import com.halerp.backend.product.persistence.ProductRepository;
 import com.halerp.backend.shared.security.AuthenticatedUserPrincipal;
 import org.junit.jupiter.api.*;
@@ -48,6 +49,7 @@ class OfficialCatalogHttpPostgresTests {
     @Autowired OrganizationRepository organizations;
     @Autowired ProductRepository products;
     @Autowired OfficialCatalogService catalog;
+    @Autowired com.halerp.backend.product.application.OfficialCatalogMaterializationService materialization;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired jakarta.persistence.EntityManager entityManager;
@@ -75,16 +77,17 @@ class OfficialCatalogHttpPostgresTests {
     }
     @AfterEach void clearSecurity() { SecurityContextHolder.clearContext(); }
 
-    @Test void provisionedAndExistingOrganizationsSeeTheSharedCatalogWithoutBootstrapRows() throws Exception {
-        assertThat(products.findAllByOrganizationIdOrderByNameAsc(org)).isEmpty();
+    @Test void provisionedAndExistingOrganizationsReceiveEveryOfficialVariantActiveByDefault() throws Exception {
+        assertThat(products.findAllByOrganizationIdAndOfficialVariantIsNotNull(org)).hasSize(281).allMatch(Product::isActive);
         read(org,"",token).andExpect(jsonPath("$.totalElements").value(170));
         read(otherOrg,"",otherToken).andExpect(jsonPath("$.totalElements").value(170));
         Organization existing=organizations.saveAndFlush(new Organization("Existing organization","EXIST-"+UUID.randomUUID()));
+        materialization.materialize(existing.getId());
         var principal=new AuthenticatedUserPrincipal(UUID.randomUUID(),existing.getId(),"existing-admin",Set.of(com.halerp.backend.user.domain.UserRole.ORG_ADMIN));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal,null,List.of(new SimpleGrantedAuthority("ROLE_ORG_ADMIN"))));
         assertThat(catalog.search(existing.getId(),"",null,0,20).totalElements()).isEqualTo(170);
-        assertThat(catalog.search(existing.getId(),"",null,0,20).totalElements()).isEqualTo(170);
-        assertThat(products.findAllByOrganizationIdOrderByNameAsc(existing.getId())).isEmpty();
+        assertThat(products.findAllByOrganizationIdAndOfficialVariantIsNotNull(existing.getId())).hasSize(281).allMatch(Product::isActive);
+        assertThat(materialization.materialize(existing.getId())).isZero();
     }
 
     @Test void productAndVariantSearchPreserveOfficialHierarchyAndTurkishCharacters() throws Exception {
@@ -100,30 +103,26 @@ class OfficialCatalogHttpPostgresTests {
         read(org,"%",token).andExpect(jsonPath("$.totalElements").value(0));
     }
 
-    @Test void activationIsTenantScopedIdempotentAndNeverMergesNameOrCodeCollisions() throws Exception {
+    @Test void defaultActiveConfigurationIsTenantScopedAndReusesTheOperationalProductIdentity() throws Exception {
         UUID variant=variant("DOMATES","CHERRY");
         String key=jdbc.queryForObject("select source_key from official_product_variants where id=?",String.class,variant);
         String code=key.replace("HKS_TEBLIG:","TBL-").replace(':','-');
-        var custom=create("/api/organizations/"+org+"/products",Map.of("code",code,"name","Domates","defaultUnit","BAG"));
         var enabled=configure(org,variant,true,token);
         UUID id=id(enabled);
-        assertThat(enabled.path("code").asText()).isEqualTo(code+"-1");
+        assertThat(enabled.path("code").asText()).isEqualTo(code);
         assertThat(enabled.path("source").asText()).isEqualTo("HKS_TEBLIG");
-        assertThat(id(configure(org,variant,true,token))).isEqualTo(id);
         configure(org,variant,false,token);
         read(org,"cherry",token).andExpect(jsonPath("$.content[0].variants[0].active").value(false));
         mvc.perform(get(path(org)).param("query","cherry").param("active","true").header("Authorization","Bearer "+token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
         mvc.perform(get(path(org)).param("query","cherry").param("active","false").header("Authorization","Bearer "+token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        assertThat(id(configure(org,variant,true,token))).isEqualTo(id);
         var other=configure(otherOrg,variant,true,otherToken);
         assertThat(id(other)).isNotEqualTo(id);
-        read(org,"cherry",token).andExpect(jsonPath("$.content[0].variants[0].active").value(false));
+        read(org,"cherry",token).andExpect(jsonPath("$.content[0].variants[0].active").value(true));
         read(otherOrg,"cherry",otherToken).andExpect(jsonPath("$.content[0].variants[0].active").value(true));
-        getProduct(id(custom),token).andExpect(jsonPath("$.name").value("Domates"))
-                .andExpect(jsonPath("$.defaultUnit").value("BAG")).andExpect(jsonPath("$.source").value("CUSTOM"))
-                .andExpect(jsonPath("$.officialVariantId").isEmpty());
-        assertThat(products.findAllByOrganizationIdAndOfficialVariantIsNotNull(org)).hasSize(1);
+        assertThat(products.findAllByOrganizationIdAndOfficialVariantIsNotNull(org)).hasSize(281);
         entityManager.flush(); // Inspect audit rows inside the outer rollback-only test transaction.
         assertThat(jdbc.queryForObject("select count(*) from audit_events where entity_id=?",Integer.class,id)).isEqualTo(2);
     }

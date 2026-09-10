@@ -38,7 +38,7 @@ class OfficialCatalogMigrationPostgresTests {
             flyway(schema,"31").migrate();
             UUID org=UUID.randomUUID(),product=UUID.randomUUID();
             String before;
-            String projection="select id,organization_id,code,name,default_unit,active,search_text,created_at,updated_at from products";
+            String projection="select id,organization_id,code,name,default_unit,active,search_text,created_at,updated_at from products where id='"+product+"'";
             try (Connection connection=dataSource.getConnection(); Statement sql=connection.createStatement()) {
                 connection.setSchema(schema);
                 sql.executeUpdate("insert into organizations(id,name,code,active,created_at,updated_at) values('"+org+"','Existing tenant','EXISTING',true,'2020-01-01','2020-01-01')");
@@ -50,7 +50,7 @@ class OfficialCatalogMigrationPostgresTests {
                 connection.setSchema(schema);
                 assertSnapshot(connection);
                 assertThat(rows(sql,projection).toString()).isEqualTo(before);
-                assertThat(rows(sql,"select count(*) from products where official_variant_id is not null")).containsExactly(List.of("0"));
+                assertThat(rows(sql,"select count(*) from products where official_variant_id is not null")).containsExactly(List.of("281"));
                 assertThat(rows(sql,"select count(*) from official_product_variants v cross join organizations o where o.code='EXISTING'")).containsExactly(List.of("281"));
             }
         });

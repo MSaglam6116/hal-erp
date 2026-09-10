@@ -7,7 +7,14 @@ import java.time.ZoneId;
 public final class SubscriptionPeriod {
     public static final ZoneId BUSINESS_ZONE = ZoneId.of("Europe/Istanbul");
     private SubscriptionPeriod() {}
+    public static Instant endAt(Instant startsAt, int durationValue, SubscriptionDurationUnit durationUnit) {
+        var start = startsAt.atZone(BUSINESS_ZONE);
+        return switch (durationUnit) {
+            case DAYS -> start.plusDays(durationValue).toInstant();
+            case MONTHS -> start.plusMonths(durationValue).toInstant();
+        };
+    }
     public static Instant endAt(Instant startsAt, int months) {
-        return startsAt.atZone(BUSINESS_ZONE).plusMonths(months).toInstant();
+        return endAt(startsAt, months, SubscriptionDurationUnit.MONTHS);
     }
 }

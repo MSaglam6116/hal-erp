@@ -55,6 +55,8 @@ import { PlatformSubscriptionsPage } from './features/platform/PlatformSubscript
 import { PlatformAuditPage } from './features/platform/PlatformAuditPage'
 import { PlatformDashboardPage } from './features/platform/PlatformDashboardPage'
 import { PlatformOrganizationDetailPage } from './features/platform/PlatformOrganizationDetailPage'
+import { PlatformPaymentSettingsPage } from './features/platform/PlatformPaymentSettingsPage'
+import { PlatformSubscriptionOrdersPage } from './features/platform/PlatformSubscriptionOrdersPage'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -147,6 +149,8 @@ export default function App(): React.JSX.Element {
         <Route path="platform/organizations/:id" element={<PlatformOrganizationDetailPage />} />
         <Route path="platform/organizations/new" element={<PlatformOrganizationCreatePage />} />
         <Route path="platform/subscriptions" element={<PlatformSubscriptionsPage />} />
+        <Route path="platform/subscription-orders" element={<PlatformSubscriptionOrdersPage />} />
+        <Route path="platform/payment-settings" element={<PlatformPaymentSettingsPage />} />
         <Route path="platform/audit" element={<PlatformAuditPage />} />
       </Route>
       <Route path="*" element={<Navigate to={authenticated ? '/app' : '/login'} replace />} />

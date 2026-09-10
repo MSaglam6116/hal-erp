@@ -7,7 +7,7 @@ import { platformError } from './shared'
 import { auditActionLabels, expirationLabels, money, productStatusLabels } from './presentation'
 import type { AuditFilters, PlatformAuditPage as AuditData, PlatformOrganization } from './types'
 
-const entityLabels: Record<string, string> = { ORGANIZATION: 'Organizasyon', ORGANIZATION_SUBSCRIPTION: 'Abonelik', PLATFORM_PRODUCT: 'Paket', PLATFORM_PRODUCT_PRICE: 'Paket Fiyatı', USER: 'Kullanıcı' }
+const entityLabels: Record<string, string> = { ORGANIZATION: 'Organizasyon', ORGANIZATION_SUBSCRIPTION: 'Abonelik', PLATFORM_PRODUCT: 'Paket', PLATFORM_PRODUCT_PRICE: 'Paket Fiyatı', PLATFORM_PAYMENT_SETTINGS: 'Banka Ayarları', SUBSCRIPTION_ORDER: 'Abonelik Siparişi', USER: 'Kullanıcı' }
 const empty = { organizationId: '', from: '', to: '', action: '', username: '' }
 
 export function PlatformAuditPage(): React.JSX.Element {

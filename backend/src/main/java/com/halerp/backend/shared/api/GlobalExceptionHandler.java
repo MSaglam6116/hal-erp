@@ -69,6 +69,12 @@ public class GlobalExceptionHandler {
         return response(exception.getStatus(), exception.getMessage(), request, Map.of());
     }
 
+    @ExceptionHandler(com.halerp.backend.subscription.application.SubscriptionOrderException.class)
+    public ResponseEntity<ApiErrorResponse> handleSubscriptionOrder(
+            com.halerp.backend.subscription.application.SubscriptionOrderException exception, HttpServletRequest request) {
+        return response(exception.getStatus(), exception.getMessage(), request, Map.of());
+    }
+
     @ExceptionHandler({
             OrganizationNotFoundException.class, TreasuryNotFoundException.class,
             CompanyNotFoundException.class,

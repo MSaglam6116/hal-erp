@@ -97,15 +97,18 @@ class SubscriptionEnforcementFilterTests {
     }
 
     @Test
-    void subscriptionStatusEndpointRemainsAvailableWhenSubscriptionIsBlocked() throws Exception {
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        FilterChain chain = mock(FilterChain.class);
+    void subscriptionRecoveryEndpointsRemainAvailableWhenSubscriptionIsBlocked() throws Exception {
+        for (String path : List.of("/api/subscription/status", "/api/subscription/overview",
+                "/api/subscription/orders", "/api/subscription/orders/00000000-0000-0000-0000-000000000001")) {
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            FilterChain chain = mock(FilterChain.class);
 
-        filter.doFilter(request("GET", "/api/subscription/status"), response, chain);
+            filter.doFilter(request("GET", path), response, chain);
 
-        verify(chain).doFilter(any(), eq(response));
+            verify(chain).doFilter(any(), eq(response));
+            assertThat(response.getStatus()).isEqualTo(200);
+        }
         verifyNoInteractions(subscriptions);
-        assertThat(response.getStatus()).isEqualTo(200);
     }
 
     @Test

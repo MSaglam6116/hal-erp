@@ -10,7 +10,7 @@ const actions: AuditAction[] = ['CREATE', 'UPDATE', 'COMPLETE', 'CANCEL', 'REVER
   'DEACTIVATE', 'ACCESS_UPDATE', 'PASSWORD_RESET', 'PASSWORD_CHANGE','RISK_UPDATE']
 const entities: AuditEntityType[] = ['GOODS_RECEIPT', 'SALE', 'CUSTOMER_COLLECTION', 'PRODUCER_PAYMENT',
   'STOCK_ADJUSTMENT', 'STOCK_TRANSFER', 'CUSTOMER', 'PRODUCER', 'PRODUCT', 'COMMERCIAL_RULE',
-  'USER', 'COMPANY', 'BRANCH', 'TREASURY_ACCOUNT', 'TREASURY_TRANSFER', 'ORGANIZATION', 'ORGANIZATION_SUBSCRIPTION']
+  'USER', 'COMPANY', 'BRANCH', 'TREASURY_ACCOUNT', 'TREASURY_TRANSFER', 'ORGANIZATION', 'ORGANIZATION_SUBSCRIPTION', 'SUBSCRIPTION_ORDER']
 
 const actionLabels: Record<AuditAction, string> = {
   CREATE: 'Oluşturma', UPDATE: 'Güncelleme', COMPLETE: 'Tamamlama', CANCEL: 'İptal',
@@ -23,7 +23,7 @@ const entityLabels: Record<AuditEntityType, string> = {
   STOCK_TRANSFER: 'Şube Transferi', CUSTOMER: 'Müşteri', PRODUCER: 'Müstahsil', PRODUCT: 'Ürün',
   COMMERCIAL_RULE: 'Ticari Kural', USER: 'Kullanıcı', COMPANY: 'Şirket', BRANCH: 'Şube',
   TREASURY_ACCOUNT: 'Kasa / Hesap', TREASURY_TRANSFER: 'Hesap Transferi',
-  ORGANIZATION: 'Organizasyon', ORGANIZATION_SUBSCRIPTION: 'Organizasyon Aboneliği'
+  ORGANIZATION: 'Organizasyon', ORGANIZATION_SUBSCRIPTION: 'Organizasyon Aboneliği', SUBSCRIPTION_ORDER: 'Abonelik Siparişi'
 }
 
 function sourcePath(event: AuditEvent, canViewUsers: boolean): string | null {

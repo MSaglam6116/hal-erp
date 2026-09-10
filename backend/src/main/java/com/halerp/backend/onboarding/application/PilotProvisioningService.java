@@ -7,6 +7,7 @@ import com.halerp.backend.organization.persistence.*;
 import com.halerp.backend.subscription.domain.OrganizationSubscription;
 import com.halerp.backend.subscription.persistence.OrganizationSubscriptionRepository;
 import com.halerp.backend.platform.application.PlatformCatalogService;
+import com.halerp.backend.product.application.OfficialCatalogMaterializationService;
 import com.halerp.backend.subscription.persistence.SubscriptionEventRepository;
 import com.halerp.backend.subscription.domain.SubscriptionEvent;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,13 +28,15 @@ public class PilotProvisioningService {
     private final UserBranchAccessRepository accesses; private final AuditEventRepository audits;
     private final OrganizationSubscriptionRepository subscriptions; private final PasswordEncoder passwordEncoder;
     private final PlatformCatalogService catalog; private final SubscriptionEventRepository subscriptionEvents;
+    private final OfficialCatalogMaterializationService officialCatalogMaterialization;
     @Value("${halerp.provisioning.subscription-product-id:}") private String subscriptionProductId;
     public PilotProvisioningService(OrganizationRepository organizations,CompanyRepository companies,
             BranchRepository branches,AppUserRepository users,UserBranchAccessRepository accesses,
             AuditEventRepository audits,OrganizationSubscriptionRepository subscriptions,PasswordEncoder passwordEncoder,
-            PlatformCatalogService catalog,SubscriptionEventRepository subscriptionEvents){this.organizations=organizations;this.companies=companies;
+            PlatformCatalogService catalog,SubscriptionEventRepository subscriptionEvents,
+            OfficialCatalogMaterializationService officialCatalogMaterialization){this.organizations=organizations;this.companies=companies;
         this.branches=branches;this.users=users;this.accesses=accesses;this.audits=audits;this.subscriptions=subscriptions;this.passwordEncoder=passwordEncoder;
-        this.catalog=catalog;this.subscriptionEvents=subscriptionEvents;}
+        this.catalog=catalog;this.subscriptionEvents=subscriptionEvents;this.officialCatalogMaterialization=officialCatalogMaterialization;}
 
     @Transactional
     public ProvisioningResult provision(ProvisioningCommand c){
@@ -48,6 +51,7 @@ public class PilotProvisioningService {
         UserService.validatePassword(c.adminPassword());
         AppUser admin=users.saveAndFlush(new AppUser(organization,username,text(c.adminEmail()),passwordEncoder.encode(c.adminPassword()),c.adminFirstName().trim(),c.adminLastName().trim(),Set.of(UserRole.ORG_ADMIN)));
         accesses.saveAndFlush(new UserBranchAccess(admin,branch));
+        officialCatalogMaterialization.materialize(organization.getId());
         Instant now=Instant.now();var subscription=subscriptions.saveAndFlush(new OrganizationSubscription(organization,assignment.product(),assignment.price(),now,now));
         subscriptionEvents.save(new SubscriptionEvent(subscription,"CREATED",null,now,null));
         audits.save(new AuditEvent(organization,branch,admin,AuditEntityType.ORGANIZATION,organization.getId(),AuditAction.PROVISION,now,Map.of("code",orgCode,"type","PILOT_PROVISIONING")));

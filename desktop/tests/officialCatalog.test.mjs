@@ -51,10 +51,10 @@ test('browse collapses groups and search results can expand their variants', () 
   assert.match(markup({ groups: [] }), /Eşleşen resmi ürün veya cins yok/)
 })
 
-test('active, inactive and unused entries have distinct state and the correct action', () => {
+test('active and inactive entries expose the correct action', () => {
   const inactive = { ...cherry, organizationProductId: 'old-product' }
   const html = markup({ groups: [{ ...tomato, variants: [inactive, cluster, { ...cherry, id: 'unused' }] }] })
-  for (const text of ['>Pasif<', '>Aktif<', 'Henüz kullanılmıyor', 'Pasife Al', 'Kullan / Aktifleştir', '/app/definitions/products/old-product']) assert.ok(html.includes(text), text)
+  for (const text of ['>Pasif<', '>Aktif<', 'Pasife Al', 'Aktifleştir', '/app/definitions/products/old-product']) assert.ok(html.includes(text), text)
   const chosen = []
   const tree = OfficialCatalogGroups({ ...props, onConfigure: variant => chosen.push(variant) })
   const buttons = elements(tree, 'button')

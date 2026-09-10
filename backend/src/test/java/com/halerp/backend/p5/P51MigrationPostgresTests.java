@@ -33,7 +33,7 @@ class P51MigrationPostgresTests {
             Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
             try (Connection connection = dataSource.getConnection(); Statement query = connection.createStatement()) {
                 connection.setSchema(schema);
-                try (ResultSet rows = query.executeQuery("select count(*) from organization_subscriptions s join platform_products p on p.id=s.product_id where p.sku=s.plan_code and s.product_sku_snapshot=s.plan_code and s.product_name_snapshot=s.plan_code and s.ends_at is null and s.agreed_net_amount is null and s.agreed_vat_rate is null and s.currency is null and s.product_duration_months_snapshot is null and p.status='INACTIVE'")) {
+                try (ResultSet rows = query.executeQuery("select count(*) from organization_subscriptions s join platform_products p on p.id=s.product_id where p.sku=s.plan_code and s.product_sku_snapshot=s.plan_code and s.product_name_snapshot=s.plan_code and s.ends_at is null and s.agreed_net_amount is null and s.agreed_vat_rate is null and s.currency is null and s.product_duration_value_snapshot is null and s.product_duration_unit_snapshot is null and p.status='INACTIVE'")) {
                     rows.next(); assertThat(rows.getInt(1)).isEqualTo(4);
                 }
                 try (ResultSet rows = query.executeQuery("select count(*) from platform_product_prices")) { rows.next(); assertThat(rows.getInt(1)).isZero(); }

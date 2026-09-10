@@ -4,6 +4,7 @@ interface ConfirmDialogProps {
   title: string
   children: React.ReactNode
   confirmLabel: string
+  cancelLabel?: string
   busyLabel?: string
   danger?: boolean
   busy: boolean
@@ -11,7 +12,7 @@ interface ConfirmDialogProps {
   onClose: () => void
 }
 
-export function ConfirmDialog({ title, children, confirmLabel, busyLabel, danger = false, busy, onConfirm, onClose }: ConfirmDialogProps): React.JSX.Element {
+export function ConfirmDialog({ title, children, confirmLabel, cancelLabel = 'Vazgeç', busyLabel, danger = false, busy, onConfirm, onClose }: ConfirmDialogProps): React.JSX.Element {
   const confirmRef = useRef<HTMLButtonElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
   const onCloseRef = useRef(onClose); onCloseRef.current = onClose
@@ -35,7 +36,7 @@ export function ConfirmDialog({ title, children, confirmLabel, busyLabel, danger
         <h2 id="confirm-title">{title}</h2>
         <div className="confirm-copy">{children}</div>
         <div className="dialog-actions">
-          <button ref={cancelRef} className="secondary-button" type="button" disabled={busy} onClick={onClose}>Vazgeç</button>
+          <button ref={cancelRef} className="secondary-button" type="button" disabled={busy} onClick={onClose}>{cancelLabel}</button>
           <button ref={confirmRef} className={danger ? 'danger-button' : 'primary-button compact'} type="button"
             disabled={busy} onClick={onConfirm}>{busy ? (busyLabel ?? 'İşleniyor…') : confirmLabel}</button>
         </div>

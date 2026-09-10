@@ -40,7 +40,7 @@ export function OfficialCatalogPage(): React.JSX.Element {
 
   return <div className="feature-page">
     <header className="page-header"><div><p className="eyebrow">Tanımlar</p><h1>Resmi Ürün Kataloğu</h1>
-      <p>HKS / Tebliğ ürünlerini ve cinslerini bulun. Kullanmak istediğiniz cinsi aktifleştirin.</p></div>
+      <p>HKS / Tebliğ ürün ve cinsleri varsayılan olarak aktiftir. Kullanmadığınız ürünleri pasife alabilirsiniz.</p></div>
       {mutable && <Link className="primary-link" to="/app/definitions/products/new">Yeni Özel Ürün</Link>}
     </header>
     <OrganizationNotice />
@@ -48,11 +48,11 @@ export function OfficialCatalogPage(): React.JSX.Element {
       <label className="search-field"><span>Ürün veya cins ara</span><input type="search" value={query}
         placeholder="Örn. domates, salkım, cherry" onChange={e => { setQuery(e.target.value); setPage(0) }} /></label>
       <label className="field"><span>İşletmedeki durum</span><select value={active} onChange={e => { setActive(e.target.value); setPage(0) }}>
-        <option value="">Tüm resmi ürünler</option><option value="true">Aktif</option><option value="false">Kullanılmayan / pasif</option>
+        <option value="">Tüm resmi ürünler</option><option value="true">Aktif</option><option value="false">Pasif</option>
       </select></label>
       <button className="secondary-button" disabled={loading} onClick={() => setRevision(value => value + 1)}>Yenile</button>
     </section>
-    <p className="muted">Aktifleştirdiğiniz ürünler Mal Kabul ve Satış ürün seçiminde kullanılabilir. Durum değişiklikleri yalnızca bu işletmeyi etkiler.</p>
+    <p className="muted">Aktif ürünler Mal Kabul ve Satış ürün seçiminde kullanılabilir. Durum değişiklikleri yalnızca bu işletmeyi etkiler.</p>
     {error && <div className="page-error" role="alert">{error}</div>}
     {loading ? <div className="loading-state" role="status">Resmi katalog aranıyor…</div> :
       <OfficialCatalogGroups groups={data?.content ?? []} expand={query.trim().length > 0} mutable={mutable}

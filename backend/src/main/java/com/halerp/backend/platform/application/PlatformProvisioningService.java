@@ -5,6 +5,7 @@ import com.halerp.backend.audit.domain.*;
 import com.halerp.backend.organization.domain.*;
 import com.halerp.backend.organization.persistence.*;
 import com.halerp.backend.platform.api.dto.*;
+import com.halerp.backend.product.application.OfficialCatalogMaterializationService;
 import com.halerp.backend.shared.security.CurrentUser;
 import com.halerp.backend.subscription.api.dto.*;
 import com.halerp.backend.subscription.application.SubscriptionService;
@@ -30,12 +31,14 @@ public class PlatformProvisioningService {
     private final SubscriptionService subscriptions;
     private final AuditService auditService;
     private final CurrentUser currentUser;
+    private final OfficialCatalogMaterializationService officialCatalogMaterialization;
 
     public PlatformProvisioningService(OrganizationRepository organizations, CompanyRepository companies,
                                        BranchRepository branches, AppUserRepository users,
                                        UserBranchAccessRepository branchAccesses, PasswordEncoder passwordEncoder,
                                        SubscriptionService subscriptions, AuditService auditService,
-                                       CurrentUser currentUser) {
+                                       CurrentUser currentUser,
+                                       OfficialCatalogMaterializationService officialCatalogMaterialization) {
         this.organizations = organizations;
         this.companies = companies;
         this.branches = branches;
@@ -45,6 +48,7 @@ public class PlatformProvisioningService {
         this.subscriptions = subscriptions;
         this.auditService = auditService;
         this.currentUser = currentUser;
+        this.officialCatalogMaterialization = officialCatalogMaterialization;
     }
 
     @Transactional
@@ -70,6 +74,7 @@ public class PlatformProvisioningService {
                     passwordEncoder.encode(request.adminPassword()), request.adminFirstName().trim(),
                     request.adminLastName().trim(), Set.of(UserRole.ORG_ADMIN)));
             branchAccesses.saveAndFlush(new UserBranchAccess(admin, branch));
+            officialCatalogMaterialization.materialize(organization.getId());
             SubscriptionResponse subscription = subscriptions.createForOrganization(organization,
                     new CreateSubscriptionRequest(request.subscriptionProductId(), request.subscriptionStartsAt()));
             auditService.recordPlatform(organization.getId(), AuditEntityType.ORGANIZATION, organization.getId(),

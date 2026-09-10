@@ -6,6 +6,7 @@ import { platformApi } from './api'
 import { datetimeLocal, platformError, toIso } from './shared'
 import { PlatformDialog } from './PlatformDialog'
 import { PlatformProductsPanel } from './PlatformProductsPanel'
+import { subscriptionDurationLabel } from '../subscription/presentation'
 import { dateLabel, expirationLabels, lifecycleLabels, money, priceLabel } from './presentation'
 import type { PlatformOrganization, PlatformProduct, SubscriptionEvent } from './types'
 import type { SubscriptionResponse } from '../subscription/types'
@@ -92,6 +93,8 @@ function SubscriptionDialog({ action, row, products, onClose, onSaved }: {
   const [loadingHistory, setLoadingHistory] = useState(action === 'detail')
   const [error, setError] = useState<string | null>(null)
   const subscription = row.subscription
+  const assignableProducts = products.filter(product => product.currentPrice !== null
+    && (action !== 'product' || product.id !== subscription?.productId))
   useEffect(() => {
     if (action !== 'detail') return
     let live = true
@@ -110,14 +113,16 @@ function SubscriptionDialog({ action, row, products, onClose, onSaved }: {
       onSaved()
     } catch (caught) { setError(platformError(caught, 'Abonelik işlemi tamamlanamadı.')) } finally { setBusy(false) }
   }
-  return <PlatformDialog title={actionLabels[action]} busy={busy} onClose={onClose} onSubmit={action === 'detail' ? undefined : () => void save()} submitLabel={actionLabels[action]}>
+  const productAction = action === 'create' || action === 'product'
+  const canSubmit = action !== 'detail' && (!productAction || assignableProducts.length > 0)
+  return <PlatformDialog title={actionLabels[action]} busy={busy} onClose={onClose} onSubmit={canSubmit ? () => void save() : undefined} submitLabel={actionLabels[action]}>
     <p><strong>{row.name}</strong> · {row.code}</p>
     {error && <div className="form-error" role="alert">{error}</div>}
-    {(action === 'create' || action === 'product') && <div className="form-grid">
-      <label className="platform-span">Abonelik Paketi<select required value={productId} onChange={e => setProductId(e.target.value)}><option value="">Paket seçin</option>{products.filter(p => action !== 'product' || p.id !== subscription?.productId).map(p => <option key={p.id} value={p.id} disabled={!p.currentPrice}>{p.name} · {p.durationMonths} ay — {priceLabel(p.currentPrice)}</option>)}</select></label>
+    {productAction && (assignableProducts.length ? <div className="form-grid">
+      <label className="platform-span">Abonelik Paketi<select required value={productId} onChange={e => setProductId(e.target.value)}><option value="">Paket seçin</option>{assignableProducts.map(p => <option key={p.id} value={p.id}>{p.name} · {subscriptionDurationLabel(p.durationValue, p.durationUnit)} — {priceLabel(p.currentPrice)}</option>)}</select></label>
       {action === 'create' && <label>Başlangıç<input type="datetime-local" required max={datetimeLocal(new Date())} value={startsAt} onChange={e => setStartsAt(e.target.value)} /></label>}
       <p className="muted platform-span">{action === 'product' ? 'Yeni paketin bugünkü ticari koşulları kaydedilir. Mevcut bitiş tarihi korunur; süreyi ayrıca uzatabilirsiniz.' : 'Bitiş tarihi, seçilen paketin süresinden hesaplanır.'}</p>
-    </div>}
+    </div> : <div className="empty-state"><strong>Atanabilecek fiyatlı paket bulunamadı.</strong><p>Önce Paketler ekranında aktif bir paket için geçerli fiyat tanımlayın.</p></div>)}
     {action === 'extend' && <div className="form-grid"><label>Yeni Bitiş<input type="datetime-local" required value={endsAt} onChange={e => setEndsAt(e.target.value)} /></label><p className="muted">Yönetici süre düzenlemesi: mevcut ticari tutar korunur. Askıdaki abonelik süre uzatılınca ayrıca aktifleştirilmelidir.</p></div>}
     {action === 'suspend' && <p>Organizasyonun çalışma ekranlarına erişimi askıya alınır. Abonelik daha sonra yeniden aktifleştirilebilir.</p>}
     {action === 'reactivate' && <p>Geçerli aboneliğin çalışma ekranlarına erişimi yeniden açılır. Organizasyonun ayrıca aktif olması gerekir.</p>}

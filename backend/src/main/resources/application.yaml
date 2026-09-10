@@ -109,3 +109,5 @@ halerp:
     admin-email: ${HALERP_PROVISIONING_ADMIN_EMAIL:}
   product-media:
     directory: ${PRODUCT_MEDIA_DIRECTORY:./var/product-media}
+  subscription-receipts:
+    directory: ${SUBSCRIPTION_RECEIPT_DIRECTORY:./var/subscription-receipts}

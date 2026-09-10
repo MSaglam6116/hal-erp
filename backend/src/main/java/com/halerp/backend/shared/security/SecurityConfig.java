@@ -52,6 +52,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/api/platform/**").hasRole("SUPER_ADMIN")
                         .requestMatchers("/api/auth/me", "/api/auth/change-password").authenticated()
+                        .requestMatchers("/api/subscription/overview").hasAnyRole("ORG_ADMIN", "MANAGER")
                         .requestMatchers("/api/subscription/status").hasAnyRole(
                                 "ORG_ADMIN", "MANAGER", "SALES", "RECEIVING", "CASHIER")
                         .requestMatchers("/api/**").hasAnyRole(

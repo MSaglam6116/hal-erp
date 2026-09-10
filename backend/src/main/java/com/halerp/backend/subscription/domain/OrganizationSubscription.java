@@ -30,7 +30,9 @@ public class OrganizationSubscription {
     @Column(name = "product_id", nullable = false) private UUID productId;
     @Column(name = "product_sku_snapshot", nullable = false, length = 50) private String productSkuSnapshot;
     @Column(name = "product_name_snapshot", nullable = false, length = 150) private String productNameSnapshot;
-    @Column(name = "product_duration_months_snapshot") private Integer productDurationMonthsSnapshot;
+    @Column(name = "product_duration_value_snapshot") private Integer productDurationValueSnapshot;
+    @Enumerated(EnumType.STRING) @Column(name = "product_duration_unit_snapshot", length = 10)
+    private SubscriptionDurationUnit productDurationUnitSnapshot;
     @Column(name = "price_id") private UUID priceId;
     @Column(name = "agreed_net_amount", precision = 19, scale = 2) private BigDecimal agreedNetAmount;
     @Column(name = "agreed_vat_rate", precision = 5, scale = 2) private BigDecimal agreedVatRate;
@@ -68,11 +70,37 @@ public class OrganizationSubscription {
                                     Instant startsAt, Instant now) {
         this.organization = Objects.requireNonNull(organization);
         this.startsAt = Objects.requireNonNull(startsAt);
-        this.endsAt = SubscriptionPeriod.endAt(startsAt, product.getDurationMonths());
+        this.endsAt = SubscriptionPeriod.endAt(startsAt, product.getDurationValue(), product.getDurationUnit());
         this.status = SubscriptionStatus.ACTIVE;
         this.createdAt = Objects.requireNonNull(now);
         this.updatedAt = now;
         snapshot(product, price);
+    }
+
+    public OrganizationSubscription(Organization organization, SubscriptionOrder order, Instant now) {
+        this.organization = Objects.requireNonNull(organization);
+        this.startsAt = now;
+        this.endsAt = SubscriptionPeriod.endAt(now, order.getDurationValueSnapshot(), order.getDurationUnitSnapshot());
+        this.status = SubscriptionStatus.ACTIVE;
+        this.createdAt = now;
+        this.updatedAt = now;
+        snapshot(order);
+    }
+
+    public void applyApprovedOrder(SubscriptionOrder order, PlatformUser actor, Instant now) {
+        if (!organization.getId().equals(order.getOrganization().getId())) throw new IllegalArgumentException("Order belongs to a different organization");
+        boolean preserveSuspension = status == SubscriptionStatus.SUSPENDED;
+        boolean continuePerpetual = status == SubscriptionStatus.ACTIVE && endsAt == null;
+        boolean continueActiveTerm = status == SubscriptionStatus.ACTIVE && endsAt != null && endsAt.isAfter(now);
+        Instant base = continueActiveTerm || preserveSuspension && endsAt != null && endsAt.isAfter(now) ? endsAt : now;
+        if (!preserveSuspension) {
+            status = SubscriptionStatus.ACTIVE;
+            if (!continueActiveTerm && !continuePerpetual) startsAt = now;
+            suspendedAt = null; suspendedBy = null; cancelledAt = null; cancelledBy = null;
+        }
+        endsAt = continuePerpetual ? null : SubscriptionPeriod.endAt(base, order.getDurationValueSnapshot(), order.getDurationUnitSnapshot());
+        lastExtendedAt = now; lastExtendedBy = Objects.requireNonNull(actor); updatedAt = now;
+        snapshot(order);
     }
 
     public void changeProduct(PlatformProduct product, PlatformProductPrice price, Instant now) {
@@ -84,14 +112,23 @@ public class OrganizationSubscription {
     private void snapshot(PlatformProduct product, PlatformProductPrice price) {
         if (!Objects.equals(product.getId(), price.getProductId())) throw new IllegalArgumentException("Price belongs to a different product");
         productId = Objects.requireNonNull(product.getId()); productSkuSnapshot = product.getSku();
-        productNameSnapshot = product.getName(); productDurationMonthsSnapshot = product.getDurationMonths();
+        productNameSnapshot = product.getName(); productDurationValueSnapshot = product.getDurationValue();
+        productDurationUnitSnapshot = product.getDurationUnit();
         planCode = productSkuSnapshot; priceId = Objects.requireNonNull(price.getId());
         agreedNetAmount = price.getNetAmount(); agreedVatRate = price.getVatRate(); currency = price.getCurrency();
+    }
+    private void snapshot(SubscriptionOrder order) {
+        productId = order.getProductId(); productSkuSnapshot = order.getProductSkuSnapshot();
+        productNameSnapshot = order.getProductNameSnapshot(); productDurationValueSnapshot = order.getDurationValueSnapshot();
+        productDurationUnitSnapshot = order.getDurationUnitSnapshot(); planCode = productSkuSnapshot;
+        priceId = order.getPriceId(); agreedNetAmount = order.getNetAmountSnapshot();
+        agreedVatRate = order.getVatRateSnapshot(); currency = order.getCurrencySnapshot();
     }
     public Map<String, Object> historyState() {
         Map<String, Object> state = new LinkedHashMap<>();
         state.put("productId", productId); state.put("productSku", productSkuSnapshot); state.put("productName", productNameSnapshot);
-        state.put("durationMonths", productDurationMonthsSnapshot); state.put("priceId", priceId);
+        state.put("durationValue", productDurationValueSnapshot); state.put("durationUnit", productDurationUnitSnapshot);
+        state.put("priceId", priceId);
         state.put("netAmount", agreedNetAmount); state.put("vatRate", agreedVatRate); state.put("currency", currency);
         state.put("status", status.name()); state.put("startsAt", startsAt.toString());
         state.put("endsAt", endsAt == null ? null : endsAt.toString());
@@ -156,7 +193,11 @@ public class OrganizationSubscription {
     public UUID getProductId() { return productId; }
     public String getProductSkuSnapshot() { return productSkuSnapshot; }
     public String getProductNameSnapshot() { return productNameSnapshot; }
-    public Integer getProductDurationMonthsSnapshot() { return productDurationMonthsSnapshot; }
+    public Integer getProductDurationValueSnapshot() { return productDurationValueSnapshot; }
+    public SubscriptionDurationUnit getProductDurationUnitSnapshot() { return productDurationUnitSnapshot; }
+    public Integer getProductDurationMonthsSnapshot() {
+        return productDurationUnitSnapshot == SubscriptionDurationUnit.MONTHS ? productDurationValueSnapshot : null;
+    }
     public UUID getPriceId() { return priceId; }
     public BigDecimal getAgreedNetAmount() { return agreedNetAmount; }
     public BigDecimal getAgreedVatRate() { return agreedVatRate; }

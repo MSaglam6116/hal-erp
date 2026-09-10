@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { PropsWithChildren } from 'react'
-import { authApi, setAccessToken, setForbiddenHandler, setUnauthorizedHandler } from '../api/client'
+import { ApiClientError, authApi, setAccessToken, setForbiddenHandler, setUnauthorizedHandler } from '../api/client'
 import { subscriptionApi } from '../features/subscription/api'
 import type { SubscriptionResponse } from '../features/subscription/types'
 import type { AccessibleBranch, CurrentUser, LoginRequest, PlatformCurrentUser, SessionUser } from './types'
@@ -56,7 +56,7 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
       setSubscription(null)
       setSelectedBranch(null)
     } else {
-      const status = await subscriptionApi.status()
+      const status = await subscriptionStatusOrNull()
       setCurrentUser(user)
       setPlatformUser(null)
       setSubscription(status)
@@ -89,7 +89,7 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
 
   const refreshSubscription = useCallback(async () => {
     if (!currentUser) return
-    setSubscription(await subscriptionApi.status())
+    setSubscription(await subscriptionStatusOrNull())
   }, [currentUser])
 
   useEffect(() => {
@@ -101,7 +101,7 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
   useEffect(() => {
     if (!currentUser || !subscription?.usable || !subscription.endsAt) return
     const untilExpiration = Date.parse(subscription.endsAt) - Date.now() + 100
-    const delay = Math.min(Math.max(untilExpiration, 0), 2_147_000_000)
+    const delay = Math.min(Math.max(untilExpiration, 0), 3_600_000)
     const timer = window.setTimeout(() => { void refreshSubscription().catch(() => undefined) }, delay)
     return () => window.clearTimeout(timer)
   }, [currentUser, subscription, refreshSubscription])
@@ -115,7 +115,7 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
     setCurrentUser(user)
     setSelectedBranch(previous => user.accessibleBranches.find(branch => branch.id === previous?.id)
       ?? user.accessibleBranches[0] ?? null)
-    setSubscription(await subscriptionApi.status())
+    setSubscription(await subscriptionStatusOrNull())
   }, [])
 
   const sessionUser = currentUser ?? platformUser
@@ -143,4 +143,12 @@ export function useAuth(): AuthState {
   const context = useContext(AuthContext)
   if (!context) throw new Error('useAuth must be used within AuthProvider')
   return context
+}
+
+async function subscriptionStatusOrNull(): Promise<SubscriptionResponse | null> {
+  try { return await subscriptionApi.status() }
+  catch (error) {
+    if (error instanceof ApiClientError && error.details.status === 404) return null
+    throw error
+  }
 }

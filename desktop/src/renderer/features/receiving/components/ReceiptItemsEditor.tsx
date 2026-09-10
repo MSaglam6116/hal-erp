@@ -73,27 +73,30 @@ export function ReceiptItemsEditor({ items, errors, disabled, onChange }: Receip
             <div className="detail-item line-amount"><span>Satır maliyeti</span><strong>{lineCost ? formatMoney(lineCost) : '—'}</strong></div>
             <button className="icon-button danger-text" type="button" aria-label={`${index + 1}. satırı kaldır`}
               disabled={disabled || items.length === 1} onClick={() => removeLine(index)}>×</button>
-            <div className="line-details">
-              <label className="field">Birim ağırlık (KG)
-                <input inputMode="decimal" value={item.unitWeightKg} disabled={disabled}
-                  onChange={event => update(item.key, { unitWeightKg: normalizeDecimalInput(event.target.value) })} />
-              </label>
-              <label className="field">Brüt (KG)
-                <input inputMode="decimal" value={item.grossWeightKg} disabled={disabled}
-                  onChange={event => updateWeights(item, 'grossWeightKg', normalizeDecimalInput(event.target.value))} />
-              </label>
-              <label className="field">Dara (KG)
-                <input inputMode="decimal" value={item.tareWeightKg} disabled={disabled}
-                  onChange={event => updateWeights(item, 'tareWeightKg', normalizeDecimalInput(event.target.value))} />
-              </label>
-              <label className="field">Net (KG)
-                <input value={item.netWeightKg} disabled placeholder="Otomatik" />
-              </label>
-              <label className="field line-notes">Satır notu
-                <input value={item.notes} maxLength={500} disabled={disabled}
-                  onChange={event => update(item.key, { notes: event.target.value })} />
-              </label>
-            </div>
+            <details className="receipt-weight-details">
+              <summary>Ek detaylar (Opsiyonel)</summary>
+              <div className="receipt-weight-fields">
+                <label className="field">Birim ağırlık (KG)
+                  <input inputMode="decimal" value={item.unitWeightKg} disabled={disabled}
+                    onChange={event => update(item.key, { unitWeightKg: normalizeDecimalInput(event.target.value) })} />
+                </label>
+                <label className="field">Brüt (KG)
+                  <input inputMode="decimal" value={item.grossWeightKg} disabled={disabled}
+                    onChange={event => updateWeights(item, 'grossWeightKg', normalizeDecimalInput(event.target.value))} />
+                </label>
+                <label className="field">Dara (KG)
+                  <input inputMode="decimal" value={item.tareWeightKg} disabled={disabled}
+                    onChange={event => updateWeights(item, 'tareWeightKg', normalizeDecimalInput(event.target.value))} />
+                </label>
+                <label className="field">Net (KG)
+                  <input value={item.netWeightKg} disabled placeholder="Otomatik" />
+                </label>
+                <label className="field receipt-line-notes">Satır notu
+                  <input value={item.notes} maxLength={500} disabled={disabled}
+                    onChange={event => update(item.key, { notes: event.target.value })} />
+                </label>
+              </div>
+            </details>
             {errors[`${item.key}.weights`] && <div className="line-error">{errors[`${item.key}.weights`]}</div>}
           </div>
           )
