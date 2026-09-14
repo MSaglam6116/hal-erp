@@ -7,6 +7,7 @@ import { formatDate, formatDateTime, formatMoney } from './format'
 import { ReceiptStatusBadge } from './components/ReceiptStatusBadge'
 import type { GoodsReceiptResponse, ProducerResponse } from './types'
 import { useShortcutActions } from '../../shortcuts/KeyboardShortcutsContext'
+import { EmptyState } from '../../shared/EmptyState'
 
 export function ReceivingListPage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
@@ -41,7 +42,7 @@ export function ReceivingListPage(): React.JSX.Element {
   useShortcutActions({ focusSearch: () => pageRef.current?.querySelector<HTMLInputElement>('.filter-bar input')?.focus(), refresh: () => { if (!loading) void load() } })
 
   if (!selectedBranch) {
-    return <EmptyPanel title="Şube erişimi bulunmuyor" message="Mal kabul işlemleri için erişilebilir bir şube gereklidir." />
+    return <EmptyState title="Şube erişimi bulunmuyor" description="Mal kabul işlemleri için erişilebilir bir şube gereklidir." />
   }
 
   const producerNames = new Map(producers.map(producer => [producer.id, producer.name]))
@@ -59,7 +60,8 @@ export function ReceivingListPage(): React.JSX.Element {
       <div className="filter-bar"><label className="field"><span>Fiş No</span><input value={filters.receiptNumber} onChange={event=>setFilters({...filters,receiptNumber:event.target.value})}/></label><label className="field"><span>Durum</span><select value={filters.status} onChange={event=>setFilters({...filters,status:event.target.value})}><option value="">Tümü</option><option value="DRAFT">Taslak</option><option value="COMPLETED">Tamamlandı</option><option value="CANCELLED">İptal Edildi</option><option value="REVERSED">Tersine Alındı</option></select></label><label className="field"><span>Başlangıç</span><input type="date" value={filters.from} onChange={event=>setFilters({...filters,from:event.target.value})}/></label><label className="field"><span>Bitiş</span><input type="date" value={filters.to} onChange={event=>setFilters({...filters,to:event.target.value})}/></label><label className="field"><span>Müstahsil</span><select value={filters.producerId} onChange={event=>setFilters({...filters,producerId:event.target.value})}><option value="">Tümü</option>{producers.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label><button className="primary-button compact" onClick={()=>{setPage(0);setApplied(filters)}}>Ara</button></div>
       <section className="table-card">
         {loading ? <div className="loading-state">Mal kabuller yükleniyor…</div> : receipts.length === 0 ? (
-          <EmptyPanel title="Henüz mal kabul yok" message="Bu şube için ilk taslak mal kabulü oluşturabilirsiniz." />
+          <EmptyState title="Henüz mal kabul bulunmuyor" description="İlk mal kabul taslağınızı oluşturarak alım ve stok hareketlerini burada takip edebilirsiniz."
+            action={<Link className="primary-link" to="/app/receiving/new">Yeni Mal Kabul</Link>} />
         ) : (
           <div className="table-scroll"><table className="data-table">
             <thead><tr><th>Fiş No</th><th>Tarih</th><th>Üretici</th><th>Durum</th><th>Alım Tutarı</th><th>Masraf</th><th>Üretici Alacağı</th><th>Oluşturma</th><th></th></tr></thead>
@@ -69,9 +71,9 @@ export function ReceivingListPage(): React.JSX.Element {
                 <td>{formatDate(receipt.receiptDate)}</td>
                 <td>{producerNames.get(receipt.producerId) ?? 'Üretici kaydı'}</td>
                 <td><ReceiptStatusBadge status={receipt.status} /></td>
-                <td>{formatMoney(receipt.purchaseSubtotal)}</td>
-                <td>{formatMoney(receipt.chargeTotal)}</td>
-                <td>{formatMoney(receipt.producerPayableAmount)}</td>
+                <td className="numeric-cell">{formatMoney(receipt.purchaseSubtotal)}</td>
+                <td className="numeric-cell">{formatMoney(receipt.chargeTotal)}</td>
+                <td className="numeric-cell">{formatMoney(receipt.producerPayableAmount)}</td>
                 <td>{formatDateTime(receipt.createdAt)}</td>
                 <td><Link className="table-link" to={`/app/receiving/${receipt.id}`}>Aç</Link></td>
               </tr>
@@ -82,10 +84,6 @@ export function ReceivingListPage(): React.JSX.Element {
       <div className="pagination-controls"><button className="secondary-button" disabled={page===0||loading} onClick={()=>setPage(value=>value-1)}>Önceki</button><span>Sayfa {page+1} / {Math.max(totalPages,1)} · {totalElements} kayıt</span><button className="secondary-button" disabled={page+1>=totalPages||loading} onClick={()=>setPage(value=>value+1)}>Sonraki</button></div>
     </div>
   )
-}
-
-function EmptyPanel({ title, message }: { title: string, message: string }): React.JSX.Element {
-  return <div className="empty-state"><strong>{title}</strong><p>{message}</p></div>
 }
 
 function errorMessage(error: unknown): string {

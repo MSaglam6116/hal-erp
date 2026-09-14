@@ -7,6 +7,7 @@ import { salesApi } from './api'
 import { SaleStatusBadge } from './components/SaleStatusBadge'
 import type { CustomerResponse, SaleResponse } from './types'
 import { useShortcutActions } from '../../shortcuts/KeyboardShortcutsContext'
+import { EmptyState } from '../../shared/EmptyState'
 
 export function SalesListPage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
@@ -53,12 +54,13 @@ export function SalesListPage(): React.JSX.Element {
       <div className="filter-bar"><label className="field"><span>Satış No</span><input value={filters.saleNumber} onChange={event => setFilters({...filters, saleNumber:event.target.value})}/></label><label className="field"><span>Durum</span><select value={filters.status} onChange={event => setFilters({...filters,status:event.target.value})}><option value="">Tümü</option><option value="DRAFT">Taslak</option><option value="COMPLETED">Tamamlandı</option><option value="CANCELLED">İptal Edildi</option></select></label><label className="field"><span>Başlangıç</span><input type="date" value={filters.from} onChange={event => setFilters({...filters,from:event.target.value})}/></label><label className="field"><span>Bitiş</span><input type="date" value={filters.to} onChange={event => setFilters({...filters,to:event.target.value})}/></label><label className="field"><span>Müşteri</span><select value={filters.customerId} onChange={event => setFilters({...filters,customerId:event.target.value})}><option value="">Tümü</option>{customers.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label><button className="primary-button compact" onClick={()=>{setPage(0);setApplied(filters)}}>Ara</button></div>
       <section className="table-card table-scroll">
         {loading ? <div className="loading-state">Satışlar yükleniyor…</div> : sales.length === 0 ? (
-          <div className="empty-state"><strong>Bu şubede satış bulunmuyor.</strong><p>İlk taslağı “Yeni Satış” ile oluşturabilirsiniz.</p></div>
+          <EmptyState title="Henüz satış bulunmuyor" description="İlk satış taslağınızı oluşturarak satış ve stok hareketlerini burada takip edebilirsiniz."
+            action={<Link className="primary-link" to="/app/sales/new">Yeni Satış</Link>} />
         ) : <table className="data-table"><thead><tr><th>Satış No</th><th>Tarih</th><th>Müşteri</th><th>Durum</th><th>Ara Toplam</th><th>Düzeltmeler</th><th>Genel Toplam</th><th>Oluşturma</th><th></th></tr></thead>
           <tbody>{sales.map(sale => <tr key={sale.id}>
             <td><strong>{sale.saleNumber}</strong></td><td>{formatDate(sale.saleDate)}</td>
             <td>{customerNames.get(sale.customerId) ?? 'Bilinmeyen müşteri'}</td><td><SaleStatusBadge status={sale.status} /></td>
-            <td>{formatMoney(sale.subtotal)}</td><td>{formatMoney(sale.chargeTotal)}</td><td>{formatMoney(sale.totalAmount)}</td>
+            <td className="numeric-cell">{formatMoney(sale.subtotal)}</td><td className="numeric-cell">{formatMoney(sale.chargeTotal)}</td><td className="numeric-cell">{formatMoney(sale.totalAmount)}</td>
             <td>{formatDateTime(sale.createdAt)}</td><td><Link className="table-link" to={`/app/sales/${sale.id}`}>Aç</Link></td>
           </tr>)}</tbody></table>}
       </section>

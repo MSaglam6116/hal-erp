@@ -100,6 +100,7 @@ if (!process.versions.electron) {
     }, index, label, value)
     const save = async () => {
       await evaluate(() => document.querySelector('form').requestSubmit())
+      await evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())))
       return evaluate(() => window.savedPayload)
     }
     const weightLabels = ['Birim ağırlık (KG)', 'Brüt (KG)', 'Dara (KG)', 'Net (KG)']

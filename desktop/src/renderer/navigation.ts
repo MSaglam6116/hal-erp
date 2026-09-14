@@ -1,5 +1,7 @@
 import type { UserRole } from './auth/types'
 
+export type NavigationGroup = 'PLATFORM' | 'ANA' | 'TİCARET' | 'STOK' | 'CARİ' | 'FİNANS' | 'İŞ TAKİBİ' | 'ANALİZ' | 'YÖNETİM' | 'DESTEK'
+
 export interface NavigationItem { label: string; path: string; roles: UserRole[]; shortcut?: string; subscriptionRequired?: boolean }
 
 export const tenantRoles: UserRole[] = ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING', 'CASHIER']
@@ -17,9 +19,9 @@ export const navigationItems: NavigationItem[] = [
   { label: 'Stok', path: '/app/inventory', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING'], shortcut: 'F6' },
   { label: 'Cari', path: '/app/current-accounts', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'CASHIER'] },
   { label: 'Kasa ve Hesaplar', path: '/app/treasury', roles: ['ORG_ADMIN', 'MANAGER', 'CASHIER'], shortcut: 'F7' },
+  { label: 'Hesap Transferleri', path: '/app/treasury/transfers', roles: ['ORG_ADMIN', 'MANAGER', 'CASHIER'] },
   { label: 'Hatırlatmalar', path: '/app/reminders', roles: tenantRoles },
   { label: 'Bildirimler', path: '/app/notifications', roles: tenantRoles },
-  { label: 'Hesap Transferleri', path: '/app/treasury/transfers', roles: ['ORG_ADMIN', 'MANAGER', 'CASHIER'] },
   { label: 'Raporlar', path: '/app/reports', roles: ['ORG_ADMIN', 'MANAGER'], shortcut: 'F9' },
   { label: 'Tanımlar', path: '/app/definitions', roles: tenantRoles },
   { label: 'Kullanıcılar', path: '/app/users', roles: ['ORG_ADMIN'] },
@@ -28,6 +30,20 @@ export const navigationItems: NavigationItem[] = [
   { label: 'Denetim Kaydı', path: '/app/audit', roles: ['ORG_ADMIN', 'MANAGER'] },
   { label: 'Destek', path: '/app/support', roles: tenantRoles }
 ]
+
+const navigationGroups: Record<string, NavigationGroup> = {
+  '/app/platform': 'PLATFORM', '/app/platform/organizations': 'PLATFORM', '/app/platform/subscriptions': 'PLATFORM',
+  '/app/platform/subscription-orders': 'PLATFORM', '/app/platform/payment-settings': 'PLATFORM', '/app/platform/audit': 'PLATFORM',
+  '/app': 'ANA', '/app/receiving': 'TİCARET', '/app/sales': 'TİCARET', '/app/inventory': 'STOK',
+  '/app/current-accounts': 'CARİ', '/app/treasury': 'FİNANS', '/app/treasury/transfers': 'FİNANS',
+  '/app/reminders': 'İŞ TAKİBİ', '/app/notifications': 'İŞ TAKİBİ', '/app/reports': 'ANALİZ',
+  '/app/definitions': 'YÖNETİM', '/app/users': 'YÖNETİM', '/app/subscription': 'YÖNETİM',
+  '/app/admin/onboarding': 'YÖNETİM', '/app/audit': 'YÖNETİM', '/app/support': 'DESTEK'
+}
+
+export function navigationGroup(path: string): NavigationGroup {
+  return navigationGroups[path] ?? 'YÖNETİM'
+}
 
 export function roleAllowed(roles: UserRole[], allowed?: UserRole[]): boolean {
   return !allowed || allowed.some(role => roles.includes(role))

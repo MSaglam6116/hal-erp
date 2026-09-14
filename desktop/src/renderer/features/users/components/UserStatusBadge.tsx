@@ -1,3 +1,5 @@
+import { StatusBadge } from '../../../shared/StatusBadge'
+
 export function UserStatusBadge({ active }: { active: boolean }): React.JSX.Element {
-  return <span className={`status-badge ${active ? 'status-active' : 'status-inactive'}`}>{active ? 'Aktif' : 'Pasif'}</span>
+  return <StatusBadge tone={active ? 'active' : 'inactive'}>{active ? 'Aktif' : 'Pasif'}</StatusBadge>
 }

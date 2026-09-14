@@ -1,7 +1,7 @@
 import { useAuth } from '../auth/AuthContext'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useUnsavedChanges } from '../shared/UnsavedChangesContext'
-import { activeNavigationPath, navigationItems, roleAllowed } from '../navigation'
+import { activeNavigationPath, navigationGroup, navigationItems, roleAllowed } from '../navigation'
 import { useShortcutHelp } from '../shortcuts/KeyboardShortcutsContext'
 
 export function AppShell(): React.JSX.Element {
@@ -21,9 +21,9 @@ export function AppShell(): React.JSX.Element {
       <aside className="sidebar">
         <div className="sidebar-brand"><span>HAL</span> ERP</div>
         <nav aria-label="Ana menü">
-          {visibleNavigation.map(item => (
+          {visibleNavigation.map((item, index) => (
             <div className="nav-row" key={item.path}>
-            {platformUser && item.path === '/app/platform/organizations' && <p className="nav-section-label">PLATFORM</p>}
+            {navigationGroup(item.path) !== navigationGroup(visibleNavigation[index - 1]?.path ?? '') && <p className="nav-section-label">{navigationGroup(item.path)}</p>}
             <Link to={item.path} aria-current={item.path === selectedNavigationPath ? 'page' : undefined}
               className={item.path === selectedNavigationPath ? 'nav-item active' : 'nav-item'}>
               <span>{item.label}</span>{item.shortcut && <kbd>{item.shortcut}</kbd>}

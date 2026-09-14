@@ -27,7 +27,7 @@ export function subscriptionRemainingLabel(subscription: SubscriptionResponse): 
   return subscription.remainingDays <= 0 ? '1 günden az kaldı' : `${subscription.remainingDays} gün kaldı`
 }
 
-const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' })
+const money = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export function subscriptionMoney(value: number | null): string {
-  return value == null ? 'Fiyat bilgisi yok' : money.format(value)
+  return value == null ? 'Fiyat bilgisi yok' : `${money.format(value)} TL`
 }

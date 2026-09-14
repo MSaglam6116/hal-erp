@@ -32,7 +32,7 @@ export function ConfirmDialog({ title, children, confirmLabel, cancelLabel = 'Va
     <div className="modal-backdrop" role="presentation" onMouseDown={event => {
       if (event.target === event.currentTarget && !busy) onClose()
     }}>
-      <section className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-busy={busy}>
+      <section className="confirm-dialog" data-tone={danger ? 'danger' : 'confirmation'} role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-busy={busy}>
         <h2 id="confirm-title">{title}</h2>
         <div className="confirm-copy">{children}</div>
         <div className="dialog-actions">
