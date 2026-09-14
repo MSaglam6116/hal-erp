@@ -1,5 +1,7 @@
 import { formatMoney } from '../../shared/format'
 import type { FinancialMovementType, PaymentMethod } from './types'
+export { balanceLabel, decimalSign } from './presentation'
+import { decimalSign } from './presentation'
 
 export const paymentMethodLabels: Record<PaymentMethod, string> = {
   CASH: 'Nakit', BANK_TRANSFER: 'Banka Havalesi', CREDIT_CARD: 'Kredi Kartı', OTHER: 'Diğer'
@@ -9,11 +11,6 @@ export const movementLabels: Record<FinancialMovementType, string> = {
   CUSTOMER_COLLECTION_REVERSAL: 'Tahsilat İptal Ters Kaydı', PRODUCER_PURCHASE: 'Mal Kabul',
   PRODUCER_PAYMENT: 'Müstahsil Ödemesi', PRODUCER_PURCHASE_REVERSAL: 'Mal Kabul Ters Kaydı',
   PRODUCER_PAYMENT_REVERSAL: 'Ödeme İptal Ters Kaydı'
-}
-export function decimalSign(value: string | number): -1 | 0 | 1 {
-  const text = String(value).trim()
-  if (/^-/.test(text) && /[1-9]/.test(text)) return -1
-  return /[1-9]/.test(text) ? 1 : 0
 }
 export function formatSignedMoney(value: string | number): string {
   const sign = decimalSign(value)

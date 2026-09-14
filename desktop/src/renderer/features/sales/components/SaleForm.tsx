@@ -89,7 +89,7 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
     } finally { submittingRef.current = false; setSubmitting(false) }
   }
 
-  return <form ref={formRef} className="feature-page" onSubmit={event => void submit(event)}>
+  return <form ref={formRef} className="feature-page transaction-document-form sale-document-form" onSubmit={event => void submit(event)}>
     <header className="page-header"><div><p className="eyebrow">Satış</p>
       <div className="title-with-status"><h1>{mode === 'edit' ? 'Satış Taslağını Düzenle' : 'Yeni Satış'}</h1>
         {mode === 'edit' && <span className="status-badge status-draft">Taslak</span>}</div><p>{branchLabel}</p></div>
@@ -103,7 +103,7 @@ export function SaleForm({ mode, organizationId, branchLabel, initialValues, per
         {onReload && <button type="button" className="secondary-button" onClick={() => guardAction(onReload)}>Kaydı Yenile</button>}
         <Link className="secondary-link" to=".." relative="path">Detaya Dön</Link>
       </div>}</div>}
-    <section className="form-card header-form">
+    <section className="form-card header-form"><div className="form-section-heading document-section-heading"><span>01</span><div><strong>Belge Bilgileri</strong><small>Müşteri, sistem referansı ve satış tarihi</small></div></div>
       <label className="field">Müşteri<PartySelector kind="customer" value={values.customerId} autoFocus disabled={submitting}
         onResolved={setSelectedCustomer} onChange={customer => { setSelectedCustomer(customer); setValues(current => ({ ...current, customerId: customer?.id ?? '' })) }}/>
         {errors.customerId && <span className="field-error">{errors.customerId}</span>}</label>

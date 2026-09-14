@@ -4,7 +4,7 @@ import { ApiClientError } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
 import { formatMoney } from '../../../shared/format'
 import { currentAccountsApi } from '../api'
-import { decimalSign } from '../format'
+import { balanceLabel, decimalSign } from '../format'
 import type { CustomerResponse, PartyBalanceResponse, PartyType, ProducerResponse } from '../types'
 
 type Party = CustomerResponse | ProducerResponse
@@ -38,5 +38,5 @@ export function AccountsListPage({ type }: { type: PartyType }): React.JSX.Eleme
     </section></div>
 }
 function partyTypeLabel(row: Party): string { const type = 'customerType' in row ? row.customerType : row.producerType; return type === 'COMPANY' ? 'Tüzel' : 'Gerçek Kişi' }
-function balanceState(type: PartyType, balance: string | number): string { const sign = decimalSign(balance); if (!sign) return 'Kapalı'; if (type === 'CUSTOMER') return sign > 0 ? 'Müşteriden Alacak' : 'Müşteri Alacaklı / Avans'; return sign > 0 ? 'Müstahsile Borç' : 'Avans / Fazla Ödeme' }
+function balanceState(type: PartyType, balance: string | number): string { return balanceLabel(type, balance) }
 function errorMessage(error: unknown): string { if (error instanceof ApiClientError) return error.details.status === 403 ? 'Bu cari alanını görüntülemek için yetkiniz bulunmuyor.' : error.details.message === 'İşlem tamamlanamadı.' ? 'Cari hesaplar yüklenemedi. Lütfen tekrar deneyin.' : error.details.message; return 'Cari hesaplar yüklenemedi. Lütfen tekrar deneyin.' }

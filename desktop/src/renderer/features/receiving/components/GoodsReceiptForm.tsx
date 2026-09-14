@@ -81,13 +81,13 @@ export function GoodsReceiptForm({ mode, organizationId, branchLabel, initialVal
     } finally { submittingRef.current = false; setSubmitting(false) }
   }
 
-  return <form ref={formRef} className="feature-page" onSubmit={event => void submit(event)}>
+  return <form ref={formRef} className="feature-page transaction-document-form goods-receipt-form" onSubmit={event => void submit(event)}>
     <header className="page-header"><div><p className="eyebrow">Mal Kabul</p>
       <div className="title-with-status"><h1>{mode === 'edit' ? 'Mal Kabul Taslağını Düzenle' : 'Yeni Mal Kabul'}</h1>{mode === 'edit' && <span className="status-badge status-draft">Taslak</span>}</div>
       <p>{branchLabel}</p></div><div className="toolbar-actions"><Link className="secondary-link" to={mode === 'edit' ? '..' : '/app/receiving'} relative={mode === 'edit' ? 'path' : undefined}>Vazgeç</Link>
       <button className="primary-button compact" disabled={submitting || loadingLookups}>{submitting ? 'Kaydediliyor…' : mode === 'edit' ? 'Değişiklikleri Kaydet' : 'Taslağı Kaydet'}</button></div></header>
     {requestError && <div className="page-error" role="alert"><span>{requestError}</span>{conflict && onReload && <button type="button" className="secondary-button" onClick={() => guardAction(onReload)}>Kaydı Yenile</button>}</div>}
-    <section className="form-card header-form">
+    <section className="form-card header-form"><div className="form-section-heading document-section-heading"><span>01</span><div><strong>Belge Bilgileri</strong><small>Müstahsil, sistem referansı ve fiş tarihi</small></div></div>
       <label className="field">Müstahsil<PartySelector kind="producer" value={values.producerId} autoFocus disabled={submitting}
         onChange={producer => setValues(current => ({ ...current, producerId: producer?.id ?? '' }))}/>{errors.producerId && <span className="field-error">{errors.producerId}</span>}</label>
       <BusinessNumberField label="Mal Kabul No" value={values.receiptNumber} />

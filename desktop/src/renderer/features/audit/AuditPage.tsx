@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
+import { EmptyState } from '../../shared/EmptyState'
 import { formatDateTime } from '../../shared/format'
+import { StatusBadge } from '../../shared/StatusBadge'
 import { auditApi } from './api'
-import { auditEntityLabel } from './presentation'
+import { auditActionPresentation, auditEntityLabel } from './presentation'
 import type { AuditAction, AuditEntityType, AuditEvent, AuditPageResponse } from './types'
 
 const actions: AuditAction[] = ['CREATE', 'UPDATE', 'COMPLETE', 'CANCEL', 'REVERSE', 'ACTIVATE',
@@ -13,11 +15,6 @@ const entities: AuditEntityType[] = ['GOODS_RECEIPT', 'SALE', 'CUSTOMER_COLLECTI
   'STOCK_ADJUSTMENT', 'STOCK_TRANSFER', 'CUSTOMER', 'PRODUCER', 'PRODUCT', 'COMMERCIAL_RULE',
   'USER', 'COMPANY', 'BRANCH', 'TREASURY_ACCOUNT', 'TREASURY_TRANSFER', 'ORGANIZATION', 'ORGANIZATION_SUBSCRIPTION', 'SUBSCRIPTION_ORDER', 'OPERATIONAL_NOTE', 'OPERATIONAL_REMINDER']
 
-const actionLabels: Record<AuditAction, string> = {
-  CREATE: 'Oluşturma', UPDATE: 'Güncelleme', COMPLETE: 'Tamamlama', CANCEL: 'İptal',
-  REVERSE: 'Ters Kayıt', ACTIVATE: 'Aktifleştirme', DEACTIVATE: 'Pasifleştirme',
-  ACCESS_UPDATE: 'Erişim Güncelleme', PASSWORD_RESET: 'Parola Sıfırlama', PASSWORD_CHANGE: 'Parola Değiştirme',RISK_UPDATE:'Risk Durumu Güncellendi'
-}
 const entityLabels: Record<AuditEntityType, string> = {
   OPERATIONAL_NOTE: 'Not', OPERATIONAL_REMINDER: 'Hatırlatma',
   GOODS_RECEIPT: 'Mal Kabul', SALE: 'Satış', CUSTOMER_COLLECTION: 'Müşteri Tahsilatı',
@@ -118,10 +115,10 @@ export function AuditPage(): React.JSX.Element {
       <label className="field"><span>Kullanıcı</span><input value={actor} onChange={event => { setActor(event.target.value); setPage(0) }} placeholder="Kullanıcı adı" /></label>
       <label className="field"><span>Şube</span><select value={branchId} onChange={event => { setBranchId(event.target.value); setPage(0) }}><option value="">Tümü</option>{currentUser?.accessibleBranches.map(branch => <option key={branch.id} value={branch.id}>{branch.code} · {branch.name}</option>)}</select></label>
       <label className="field"><span>Varlık</span><select value={entityType} onChange={event => { setEntityType(event.target.value as AuditEntityType | ''); setPage(0) }}><option value="">Tümü</option>{entities.map(value => <option key={value} value={value}>{entityLabels[value]}</option>)}</select></label>
-      <label className="field"><span>Eylem</span><select value={action} onChange={event => { setAction(event.target.value as AuditAction | ''); setPage(0) }}><option value="">Tümü</option>{actions.map(value => <option key={value} value={value}>{actionLabels[value]}</option>)}</select></label>
+      <label className="field"><span>Eylem</span><select value={action} onChange={event => { setAction(event.target.value as AuditAction | ''); setPage(0) }}><option value="">Tümü</option>{actions.map(value => <option key={value} value={value}>{auditActionPresentation(value).label}</option>)}</select></label>
     </section>
     {error && <div className="page-error" role="alert">{error}</div>}
-    <section className="table-card table-scroll">{loading && !data ? <div className="loading-state">Denetim kayıtları yükleniyor…</div> : !data?.content.length ? <div className="empty-state"><strong>Kayıt bulunamadı.</strong><p>Seçili filtrelerde denetim olayı yok.</p></div> : <table className="data-table audit-table"><thead><tr><th>Tarih / Saat</th><th>Kullanıcı</th><th>Eylem</th><th>Varlık</th><th>Şube</th><th>Özet</th><th></th></tr></thead><tbody>{data.content.map(event => { const path = sourcePath(event, currentUser?.roles.includes('ORG_ADMIN') ?? false); return <tr key={event.id}><td>{formatDateTime(event.occurredAt)}</td><td>{event.actorUsername ?? 'Sistem'}</td><td><span className="audit-action">{actionLabels[event.action]}</span></td><td>{entityLabels[event.entityType] ?? 'İşlem'}<small className="cell-secondary">{auditEntityLabel(event) || 'Etiket kaydedilmemiş'}</small><details className="audit-metadata"><summary>Teknik kimlik</summary><span>{event.entityId}</span></details></td><td>{event.branchCode ? `${event.branchCode} · ${event.branchName}` : 'Organizasyon geneli'}</td><td>{metadataSummary(event)}</td><td>{path && <Link className="table-link" to={path}>Kaynağı aç</Link>}</td></tr> })}</tbody></table>}</section>
+    <section className="table-card table-scroll">{loading && !data ? <div className="loading-state">Denetim kayıtları yükleniyor…</div> : !data?.content.length ? <EmptyState title="Kayıt bulunamadı" description="Seçili filtrelerde denetim olayı yok. Tarih veya işlem filtrelerini değiştirerek yeniden deneyebilirsiniz." /> : <table className="data-table audit-table"><thead><tr><th>Tarih / Saat</th><th>Kullanıcı</th><th>Eylem</th><th>Varlık</th><th>Şube</th><th>Özet</th><th></th></tr></thead><tbody>{data.content.map(event => { const path = sourcePath(event, currentUser?.roles.includes('ORG_ADMIN') ?? false), actionView = auditActionPresentation(event.action); return <tr key={event.id}><td className="audit-time">{formatDateTime(event.occurredAt)}</td><td className="audit-actor">{event.actorUsername ?? 'Sistem'}</td><td><StatusBadge tone={actionView.tone}>{actionView.label}</StatusBadge></td><td className="audit-entity"><strong>{entityLabels[event.entityType] ?? 'İşlem'}</strong><small className="cell-secondary">{auditEntityLabel(event) || 'Etiket kaydedilmemiş'}</small><details className="audit-metadata"><summary>Teknik kimlik</summary><span>{event.entityId}</span></details></td><td>{event.branchCode ? `${event.branchCode} · ${event.branchName}` : 'Organizasyon geneli'}</td><td className="audit-summary">{metadataSummary(event)}</td><td>{path && <Link className="table-link" to={path}>Kaynağı aç</Link>}</td></tr> })}</tbody></table>}</section>
     {data && data.totalPages > 0 && <footer className="pagination"><span>Toplam {data.totalElements} kayıt · Sayfa {data.number + 1}/{data.totalPages}</span><div><button className="secondary-button" disabled={data.first || loading} onClick={() => setPage(value => value - 1)}>Önceki</button><button className="secondary-button" disabled={data.last || loading} onClick={() => setPage(value => value + 1)}>Sonraki</button></div></footer>}
   </div>
 }

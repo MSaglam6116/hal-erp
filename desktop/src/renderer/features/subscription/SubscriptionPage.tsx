@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { formatDateTime } from '../../shared/format'
+import { StatusBadge } from '../../shared/StatusBadge'
 import { businessDate } from '../platform/presentation'
 import { subscriptionApi } from './api'
 import { subscriptionDurationLabel, subscriptionMoney, subscriptionRemainingLabel } from './presentation'
@@ -67,7 +68,7 @@ export function SubscriptionPage(): React.JSX.Element {
 }
 
 function CurrentSubscriptionCard({ subscription, showCommercial }: { subscription: SubscriptionResponse; showCommercial: boolean }): React.JSX.Element {
-  return <article className="form-card subscription-current-card"><div className="subscription-current-heading"><div><span className="muted">{subscription.productSku}</span><h3>{subscription.productName}</h3></div><SubscriptionStatusBadge status={subscription.status} /></div>
+  return <article className="form-card subscription-current-card"><div className="subscription-current-heading"><div><span className="current-plan-label">Mevcut Paket</span><span className="muted">{subscription.productSku}</span><h3>{subscription.productName}</h3></div><SubscriptionStatusBadge status={subscription.status} /></div>
     <div className="subscription-detail-grid"><div><span>Başlangıç</span><strong>{formatDateTime(subscription.startsAt)}</strong></div><div><span>Bitiş</span><strong>{subscription.endsAt ? formatDateTime(subscription.endsAt) : 'Süresiz'}</strong></div><div><span>Süre</span><strong>{subscriptionDurationLabel(subscription.durationValue, subscription.durationUnit)}</strong></div><div><span>Kalan</span><strong>{subscriptionRemainingLabel(subscription)}</strong></div></div>
     {showCommercial && <div className="subscription-price-snapshot"><div><span>Net Ücret</span><strong>{subscriptionMoney(subscription.agreedNetAmount)}</strong></div><div><span>KDV</span><strong>{subscription.agreedVatRate == null ? 'Fiyat bilgisi yok' : `%${subscription.agreedVatRate}`}</strong></div><div><span>KDV Dahil</span><strong>{subscriptionMoney(subscription.agreedGrossAmount)}</strong></div><small>Abonelik oluşturulurken kaydedilen fiyat koşullarıdır; güncel paket fiyatından yeniden hesaplanmaz.</small></div>}
     {!subscription.usable && <div className="page-error" role="status"><strong>Erişim sınırlı.</strong> {subscription.blockedReason}</div>}
@@ -104,7 +105,7 @@ function OrderPanel({ order, onChanged, onError }: { order: SubscriptionOrder; o
     try { const blob = await subscriptionApi.receipt(order.id); const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = order.receiptOriginalName || `${order.orderReference}-dekont`; anchor.click(); URL.revokeObjectURL(url) }
     catch { onError('Dekont indirilemedi.') }
   }
-  return <article className="form-card subscription-order-card"><div className="subscription-current-heading"><div><span className="muted">{order.orderReference}</span><h3>{order.productName}</h3></div><strong>{orderStatusLabels[order.status]}</strong></div>
+  return <article className="form-card subscription-order-card"><div className="subscription-current-heading"><div><span className="muted">{order.orderReference}</span><h3>{order.productName}</h3></div><StatusBadge tone={orderStatusTone(order.status)}>{orderStatusLabels[order.status]}</StatusBadge></div>
     <section><h4>Sipariş ve Şirket Bilgileri</h4><div className="subscription-detail-grid"><div><span>Referans</span><strong>{order.orderReference}</strong></div><div><span>Organizasyon</span><strong>{order.organizationCode} · {order.organizationName}</strong></div><div><span>Paket</span><strong>{order.productSku} · {order.productName}</strong></div><div><span>Oluşturma</span><strong>{formatDateTime(order.createdAt)}</strong></div></div></section>
     <section><h4>Tutar Özeti</h4><div className="subscription-price-snapshot"><div><span>Net</span><strong>{subscriptionMoney(order.netAmount)}</strong></div><div><span>KDV (%{order.vatRate})</span><strong>{subscriptionMoney(order.vatAmount)}</strong></div><div><span>Toplam</span><strong>{subscriptionMoney(order.grossAmount)}</strong></div></div></section>
     <section><h4>Ödeme Talimatları</h4><div className="subscription-bank-details"><p><strong>Hesap Sahibi:</strong> {order.accountHolderName}</p><p><strong>Banka:</strong> {order.bankName}</p><p><strong>IBAN:</strong> {order.iban}</p>{order.accountDetails && <p><strong>Hesap / Şube:</strong> {order.accountDetails}</p>}<p><strong>Ödeme Açıklaması:</strong> {order.orderReference}</p><p>{order.instructionText}</p></div></section>
@@ -114,4 +115,11 @@ function OrderPanel({ order, onChanged, onError }: { order: SubscriptionOrder; o
     {order.status === 'REJECTED' && <div className="page-error"><strong>Talep reddedildi.</strong> {order.rejectionReason}</div>}
     {order.receiptAvailable && order.status !== 'PAYMENT_REPORTED' && <button className="secondary-button" onClick={() => void downloadReceipt()}>Dekontu İndir</button>}
   </article>
+}
+
+function orderStatusTone(status: SubscriptionOrder['status']): 'pending'|'approved'|'danger'|'cancelled' {
+  if (status === 'APPROVED') return 'approved'
+  if (status === 'REJECTED') return 'danger'
+  if (status === 'CANCELLED') return 'cancelled'
+  return 'pending'
 }
