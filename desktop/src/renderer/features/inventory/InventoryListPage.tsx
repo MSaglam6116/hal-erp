@@ -28,6 +28,8 @@ export function InventoryListPage(): React.JSX.Element {
     return term ? rows.filter(row => `${row.productCode} ${row.productName}`.toLocaleLowerCase('tr-TR').includes(term)) : rows
   }, [rows, search])
   const unitCount = new Set(rows.map(row => row.unit)).size
+  const positiveCount = rows.filter(row => Number(row.totalQuantity) > 0).length
+  const zeroCount = rows.filter(row => Number(row.totalQuantity) === 0).length
 
   if (!selectedBranch) return <div className="feature-page"><div className="empty-state table-card"><strong>Stok için erişilebilir şube bulunmuyor.</strong><p>Şube erişiminiz olmadan stok görüntülenemez.</p></div></div>
   return <div className="feature-page">
@@ -38,8 +40,7 @@ export function InventoryListPage(): React.JSX.Element {
         {currentUser?.roles.some(role => role === 'ORG_ADMIN' || role === 'MANAGER') &&
           <Link className="primary-link" to="/app/inventory/adjustments/new">Stok Düzelt</Link>}
         <button className="primary-button compact" type="button" disabled={loading} onClick={() => void load()}>{loading ? 'Yenileniyor…' : 'Stoku Yenile'}</button></div></header>
-    <div className="inventory-summary"><div><span>Stok kalemi</span><strong>{rows.length}</strong></div><div><span>Farklı birim</span><strong>{unitCount}</strong></div>
-      <p>Stok miktarları kesinleşmiş mal kabul, satış ve iade hareketlerine göre hesaplanır.</p></div>
+    <section className="inventory-report-summary"><div className="section-heading"><div><p className="eyebrow">Güncel Durum</p><h2>Birim duyarlı stok özeti</h2></div><p>Miktarlar farklı birimler arasında toplanmaz.</p></div><div className="inventory-kpis"><div><span>Stok kalemi</span><strong>{rows.length}</strong></div><div><span>Pozitif stok</span><strong>{positiveCount}</strong></div><div><span>Sıfır bakiye</span><strong>{zeroCount}</strong></div><div><span>Farklı birim</span><strong>{unitCount}</strong></div></div><p>Stok miktarları kesinleşmiş mal kabul, satış ve iade hareketlerine göre hesaplanır.</p></section>
     <section className="inventory-toolbar"><label className="search-field"><span>Ürün ara</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Ürün kodu veya adı" /></label></section>
     {error && <div className="page-error" role="alert">{error}</div>}
     <section className="table-card table-scroll">{loading ? <div className="loading-state">Stok yükleniyor…</div> : filteredRows.length === 0 ?
