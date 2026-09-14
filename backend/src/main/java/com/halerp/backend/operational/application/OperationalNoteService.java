@@ -15,7 +15,8 @@ import java.util.*;
  private void authorizeMutation(OperationalNote n){if(!n.getCreatedBy().getId().equals(current.userId())&&!admin())throw new AccessDeniedException("Access denied");}
  private boolean admin(){return current.hasRole(UserRole.ORG_ADMIN)||current.hasRole(UserRole.MANAGER);}
  private NoteResponse response(OperationalNote n){var u=n.getCreatedBy();return new NoteResponse(n.getId(),n.getEntityType(),n.getEntityId(),n.getTitle(),n.getContent(),u.getId(),u.getFirstName()+" "+u.getLastName(),n.getCreatedAt(),n.getUpdatedAt(),n.getArchivedAt(),n.getArchivedAt()==null&&(u.getId().equals(current.userId())||admin()));}
- private void audit(OperationalNote n,AuditAction action){audit.record(current.organizationId(),n.getBranch()==null?null:n.getBranch().getId(),AuditEntityType.OPERATIONAL_NOTE,n.getId(),action,Map.of("entityType",n.getEntityType(),"entityId",n.getEntityId()));}
+ private void audit(OperationalNote n,AuditAction action){audit.record(current.organizationId(),n.getBranch()==null?null:n.getBranch().getId(),AuditEntityType.OPERATIONAL_NOTE,n.getId(),action,Map.of("entityType",n.getEntityType(),"entityId",n.getEntityId(),"entityLabel",noteLabel(n)));}
+ private static String noteLabel(OperationalNote n){String label=n.getTitle()==null||n.getTitle().isBlank()?n.getContent():n.getTitle();label=label.replaceAll("\\s+"," ").trim();return label.length()>120?label.substring(0,117)+"…":label;}
  private AppUser user(UUID id){return em.getReference(AppUser.class,id);} private Branch branch(UUID id){return id==null?null:em.getReference(Branch.class,id);}
  static String nullable(String s){return s==null||s.trim().isEmpty()?null:s.trim();} static String required(String s){if(s==null||s.trim().isEmpty())throw new InvalidOperationalRequestException("Content is required");return s.trim();}
 }

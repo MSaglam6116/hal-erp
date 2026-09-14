@@ -55,7 +55,7 @@ class SubscriptionOrderMigrationPostgresTests {
     @Test
     void cleanV38InstallContainsHardenedPaymentWorkflowAndDefaultCatalogSeedAndIsRepeatable() throws Exception {
         inDisposableSchema("subscription_order_v36_clean_", schema -> {
-            Flyway flyway = flyway(schema, null);
+            Flyway flyway = flyway(schema, "38");
 
             assertThat(flyway.migrate().migrationsExecuted).isPositive();
 
@@ -125,7 +125,7 @@ class SubscriptionOrderMigrationPostgresTests {
                         "Custom collision", "BAG", true, null);
             }
 
-            Flyway upgraded = flyway(schema, null);
+            Flyway upgraded = flyway(schema, "38");
             assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(4);
 
             try (Connection connection = connection(schema)) {

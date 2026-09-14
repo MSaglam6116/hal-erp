@@ -96,9 +96,10 @@ test('payment report requires acknowledgment, restricts receipt types and expose
 
 test('purchase, payment and review mutations retain duplicate-submit busy guards', () => {
   includesEvery(subscriptionPageSource, [
-    'if (ordering) return',
+    'if (orderingRef.current) return',
+    'orderingRef.current = true',
     'setOrdering(product.id)',
-    'finally { setOrdering(null) }',
+    'finally { orderingRef.current = false; setOrdering(null) }',
     'disabled={ordering !== null || product.currentPrice === null}',
     'if (!acknowledged || busy) return',
     'if (busy) return',

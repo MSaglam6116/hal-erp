@@ -1,3 +1,4 @@
+import { useCreateSubmission } from '../../shared/useCreateSubmission'
 import { useMemo } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
@@ -9,13 +10,14 @@ import type { GoodsReceiptFormValues } from './types'
 export function NewGoodsReceiptPage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
   const navigate = useNavigate()
+  const submission = useCreateSubmission()
   const initialValues = useMemo<GoodsReceiptFormValues>(() => ({ producerId: '', receiptNumber: '',
     receiptDate: todayLocal(), notes: '', items: [emptyReceiptItem()],selectedManualCommercialRuleIds:[] }), [])
 
   if (!selectedBranch) return <Navigate to="/app/receiving" replace />
   return <><GoodsReceiptForm mode="create" branchLabel={`${selectedBranch.code} · ${selectedBranch.name}`}
     organizationId={currentUser!.organizationId} initialValues={initialValues} persistedManualRules={[]} loadingLookups={false}
-    onSubmit={payload => receivingApi.createReceipt(selectedBranch.id, payload)}
+    onSubmit={payload => submission.execute({branchId: selectedBranch.id, payload}, key => receivingApi.createReceipt(selectedBranch.id, payload, key))}
     onSaved={receipt => navigate(`/app/receiving/${receipt.id}`, { replace: true })} /></>
 }
 

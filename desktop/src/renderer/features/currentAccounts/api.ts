@@ -24,8 +24,8 @@ export const currentAccountsApi = {
   producerBalance: (id: string) => apiRequest<PartyBalanceResponse>(`/api/producers/${id}/balance`),
   producerMovements: (id: string) => apiRequest<FinancialMovementResponse[]>(`/api/producers/${id}/financial-movements`),
   producerStatement: (id: string, filters: StatementFilters) => apiRequest<FinancialStatementResponse>(`/api/producers/${id}/statement?${statementQuery(filters)}`),
-  createCollection: (id: string, request: CreateCollectionRequest) => apiRequest<FinancialTransactionResponse>(`/api/customers/${id}/collections`, { method: 'POST', body: JSON.stringify(request) }),
+  createCollection: (id: string, request: CreateCollectionRequest, submissionKey?: string) => apiRequest<FinancialTransactionResponse>(`/api/customers/${id}/collections`, { method: 'POST', headers: submissionKey ? { 'Idempotency-Key': submissionKey } : undefined, body: JSON.stringify(request) }),
   cancelCollection: (id: string) => apiRequest<FinancialTransactionResponse>(`/api/collections/${id}/cancel`, { method: 'POST' }),
-  createPayment: (id: string, request: CreateProducerPaymentRequest) => apiRequest<FinancialTransactionResponse>(`/api/producers/${id}/payments`, { method: 'POST', body: JSON.stringify(request) }),
+  createPayment: (id: string, request: CreateProducerPaymentRequest, submissionKey?: string) => apiRequest<FinancialTransactionResponse>(`/api/producers/${id}/payments`, { method: 'POST', headers: submissionKey ? { 'Idempotency-Key': submissionKey } : undefined, body: JSON.stringify(request) }),
   cancelPayment: (id: string) => apiRequest<FinancialTransactionResponse>(`/api/producer-payments/${id}/cancel`, { method: 'POST' })
 }

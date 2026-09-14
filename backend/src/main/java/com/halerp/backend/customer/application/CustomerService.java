@@ -34,13 +34,17 @@ public class CustomerService {
     }
     @Transactional
     public CustomerResponse create(UUID organizationId, CreateCustomerRequest request) {
+        requireCurrentOrganization(organizationId);
         Organization organization = organizationRepository.findById(organizationId)
                 .orElseThrow(() -> new OrganizationNotFoundException(organizationId));
         Customer customer = new Customer(organization, request.customerType(), request.name().trim(),
                 trimToNull(request.nationalId()), trimToNull(request.taxNumber()), trimToNull(request.taxOffice()),
                 trimToNull(request.phone()), trimToNull(request.email()), trimToNull(request.city()),
                 trimToNull(request.district()), trimToNull(request.address()));
-        return toResponse(customerRepository.saveAndFlush(customer));
+        customer = customerRepository.saveAndFlush(customer);
+        auditService.record(organizationId, null, AuditEntityType.CUSTOMER, customer.getId(),
+                AuditAction.CREATE, Map.of("businessNumber", customer.getBusinessNumber(), "entityLabel", customer.getName()));
+        return toResponse(customer);
     }
     @Transactional(readOnly = true)
     public List<CustomerResponse> findByOrganization(UUID organizationId) {

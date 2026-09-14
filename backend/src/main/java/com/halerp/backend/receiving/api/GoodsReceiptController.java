@@ -1,5 +1,6 @@
 package com.halerp.backend.receiving.api;
 
+import com.halerp.backend.shared.application.CreateSubmissionService;
 import com.halerp.backend.receiving.api.dto.CreateGoodsReceiptRequest;
 import com.halerp.backend.receiving.api.dto.GoodsReceiptResponse;
 import com.halerp.backend.receiving.api.dto.UpdateGoodsReceiptRequest;
@@ -18,15 +19,19 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api")
 public class GoodsReceiptController {
+    private final CreateSubmissionService submissions;
     private final GoodsReceiptService goodsReceiptService;
-    public GoodsReceiptController(GoodsReceiptService goodsReceiptService) {
+    public GoodsReceiptController(GoodsReceiptService goodsReceiptService, CreateSubmissionService submissions) {
+        this.submissions = submissions;
         this.goodsReceiptService = goodsReceiptService;
     }
     @PostMapping("/branches/{branchId}/goods-receipts")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','RECEIVING') and @accessControl.branch(#branchId)")
     public ResponseEntity<GoodsReceiptResponse> create(@PathVariable UUID branchId,
-                                                       @Valid @RequestBody CreateGoodsReceiptRequest request) {
-        GoodsReceiptResponse response = goodsReceiptService.create(branchId, request);
+                                                       @Valid @RequestBody CreateGoodsReceiptRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) UUID submissionKey) {
+        GoodsReceiptResponse response = submissions.execute(submissionKey, "GOODS_RECEIPT:" + branchId, request, GoodsReceiptResponse.class,
+                () -> goodsReceiptService.create(branchId, request));
         return ResponseEntity.created(URI.create("/api/goods-receipts/" + response.id())).body(response);
     }
     @GetMapping("/branches/{branchId}/goods-receipts")

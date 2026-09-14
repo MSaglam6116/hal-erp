@@ -1,3 +1,5 @@
+import { useCreateSubmission } from '../../shared/useCreateSubmission'
+import { useSubmissionLock } from '../../shared/useSubmissionLock'
 import { BusinessNumberField } from '../../shared/BusinessNumberField'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
@@ -20,7 +22,8 @@ export function StockTransferFormPage(): React.JSX.Element {
   const [sourceBranchId, setSource] = useState(selectedBranch?.id ?? ''), [destinationBranchId, setDestination] = useState('')
   const [transferNumber, setNumber] = useState(''), [transferDate, setDate] = useState(new Date().toISOString().slice(0, 10)), [notes, setNotes] = useState('')
   const [items, setItems] = useState<Item[]>([blank()]),[stock,setStock]=useState<BranchInventoryResponse[]>([])
-  const [ready, setReady] = useState(false), [busy, setBusy] = useState(false), [dirty, setDirtyLocal] = useState(false), [immutable, setImmutable] = useState(false), [error, setError] = useState<string | null>(null)
+  const submission = useCreateSubmission()
+  const [ready, setReady] = useState(false), [busy, setBusy] = useSubmissionLock(), [dirty, setDirtyLocal] = useState(false), [immutable, setImmutable] = useState(false), [error, setError] = useState<string | null>(null)
   const productInputs=useRef(new Map<string,HTMLInputElement>()),quantityInputs=useRef(new Map<string,HTMLInputElement>())
   const { setDirty, guardAction } = useUnsavedChanges(dirty)
   const touch = (): void => setDirtyLocal(true)
@@ -28,7 +31,7 @@ export function StockTransferFormPage(): React.JSX.Element {
   useEffect(() => { if (!sourceBranchId) return; void inventoryApi.getBranchInventory(sourceBranchId).then(setStock).catch(() => setStock([])) }, [sourceBranchId])
   const validation = useMemo(() => { if (!sourceBranchId || !destinationBranchId) return 'Kaynak ve hedef şube seçin.'; if (sourceBranchId === destinationBranchId) return 'Kaynak ve hedef şube aynı olamaz.'; if (!items.length) return 'En az bir kalem ekleyin.'; const seen = new Set<string>(); for (const i of items) { if (!i.productId || Number(i.quantity) <= 0) return 'Her kalemde ürün ve pozitif miktar zorunludur.'; if (seen.has(i.productId)) return 'Aynı ürün birden fazla satırda kullanılamaz.'; seen.add(i.productId) } return null }, [sourceBranchId, destinationBranchId, transferNumber, items])
   if (!allowed) return <Navigate to="/app/inventory" replace />
-  const save = async (): Promise<void> => { if (validation) { setError(validation); return } setBusy(true); setError(null); const payload: StockTransferRequest = { sourceBranchId, destinationBranchId, transferDate, notes: notes.trim() || null, items: items.map(({ key: _, ...i }) => ({ ...i, notes: i.notes?.trim() || null })) }; try { const saved = edit && transferId ? await inventoryApi.updateTransfer(transferId, payload) : await inventoryApi.createTransfer(payload); setDirty(false); setDirtyLocal(false); navigate(`/app/inventory/transfers/${saved.id}`, { replace: true }) } catch (e) { setError(msg(e)) } finally { setBusy(false) } }
+  const save = async (): Promise<void> => { if (validation) { setError(validation); return } if (!setBusy(true)) return; setError(null); const payload: StockTransferRequest = { sourceBranchId, destinationBranchId, transferDate, notes: notes.trim() || null, items: items.map(({ key: _, ...i }) => ({ ...i, notes: i.notes?.trim() || null })) }; try { const saved = edit && transferId ? await inventoryApi.updateTransfer(transferId, payload) : await submission.execute(payload, key => inventoryApi.createTransfer(payload, key)); setDirty(false); setDirtyLocal(false); navigate(`/app/inventory/transfers/${saved.id}`, { replace: true }) } catch (e) { setError(msg(e)) } finally { setBusy(false) } }
   const branches = currentUser?.accessibleBranches ?? []
   const sourceBranch = branches.find(branch => branch.id === sourceBranchId)
   const destinationBranch = branches.find(branch => branch.id === destinationBranchId)

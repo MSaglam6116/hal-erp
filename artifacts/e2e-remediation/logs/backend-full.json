@@ -1,0 +1,8 @@
+{
+  "id": "backend-full",
+  "command": "mvn clean test",
+  "cwd": "backend",
+  "exitCode": 1,
+  "durationSeconds": 1187.169,
+  "finishedAt": "2026-09-13T07:49:48.869Z"
+}

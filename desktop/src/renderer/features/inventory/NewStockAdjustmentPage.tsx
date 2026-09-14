@@ -1,3 +1,5 @@
+import { useCreateSubmission } from '../../shared/useCreateSubmission'
+import { useSubmissionLock } from '../../shared/useSubmissionLock'
 import { BusinessNumberField } from '../../shared/BusinessNumberField'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
@@ -19,6 +21,7 @@ const typeLabels: Record<StockAdjustmentType, string> = {
 export function NewStockAdjustmentPage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
   const navigate = useNavigate()
+  const submission = useCreateSubmission()
   const [product,setProduct]=useState<CatalogProduct|null>(null)
   const [inventory, setInventory] = useState<BranchInventoryResponse[]>([])
   const [type, setType] = useState<StockAdjustmentType>('ADJUSTMENT_IN')
@@ -27,7 +30,7 @@ export function NewStockAdjustmentPage(): React.JSX.Element {
   const [reason, setReason] = useState('')
   const [notes, setNotes] = useState('')
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useSubmissionLock()
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const quantityRef=useRef<HTMLInputElement>(null)
@@ -61,9 +64,9 @@ export function NewStockAdjustmentPage(): React.JSX.Element {
     if (!product || validation) { setError(validation); setConfirming(false); return }
     const payload: CreateStockAdjustmentRequest = { productId, type, quantity, unit: product.defaultUnit,
       reason: reason.trim(), notes: notes.trim() || null }
-    setBusy(true); setError(null)
+    if (!setBusy(true)) return; setError(null)
     try {
-      const created = await inventoryApi.createAdjustment(selectedBranch.id, payload)
+      const created = await submission.execute({branchId: selectedBranch.id, payload}, key => inventoryApi.createAdjustment(selectedBranch.id, payload, key))
       setDirty(false); setConfirming(false)
       navigate(`/app/inventory/adjustments/${created.id}`, { replace: true })
     } catch (caught) { setError(message(caught, 'Stok düzeltme kaydedilemedi.')); setConfirming(false) }

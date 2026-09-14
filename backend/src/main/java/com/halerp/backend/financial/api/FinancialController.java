@@ -1,6 +1,7 @@
 package com.halerp.backend.financial.api;
 
 import com.halerp.backend.financial.api.dto.*;
+import com.halerp.backend.shared.application.CreateSubmissionService;
 import com.halerp.backend.financial.application.*;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -15,16 +16,20 @@ import java.util.*;
 @RequestMapping("/api")
 public class FinancialController {
     private final FinancialTransactionService transactionService;
+    private final CreateSubmissionService submissions;
     private final FinancialQueryService queryService;
-    public FinancialController(FinancialTransactionService transactionService, FinancialQueryService queryService) {
+    public FinancialController(FinancialTransactionService transactionService, FinancialQueryService queryService, CreateSubmissionService submissions) {
+        this.submissions = submissions;
         this.transactionService = transactionService; this.queryService = queryService;
     }
 
     @PostMapping("/customers/{customerId}/collections")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','CASHIER') and @accessControl.customer(#customerId) and @accessControl.branch(#request.branchId)")
     public ResponseEntity<CustomerCollectionResponse> createCollection(@PathVariable UUID customerId,
-            @Valid @RequestBody CreateCustomerCollectionRequest request) {
-        CustomerCollectionResponse response = transactionService.createCollection(customerId, request);
+            @Valid @RequestBody CreateCustomerCollectionRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) UUID submissionKey) {
+        CustomerCollectionResponse response = submissions.execute(submissionKey, "COLLECTION:" + customerId, request, CustomerCollectionResponse.class,
+                () -> transactionService.createCollection(customerId, request));
         return ResponseEntity.created(URI.create("/api/collections/" + response.id())).body(response);
     }
     @PostMapping("/collections/{id}/cancel")
@@ -35,8 +40,10 @@ public class FinancialController {
     @PostMapping("/producers/{producerId}/payments")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','CASHIER') and @accessControl.producer(#producerId) and @accessControl.branch(#request.branchId)")
     public ResponseEntity<ProducerPaymentResponse> createPayment(@PathVariable UUID producerId,
-            @Valid @RequestBody CreateProducerPaymentRequest request) {
-        ProducerPaymentResponse response = transactionService.createPayment(producerId, request);
+            @Valid @RequestBody CreateProducerPaymentRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) UUID submissionKey) {
+        ProducerPaymentResponse response = submissions.execute(submissionKey, "PAYMENT:" + producerId, request, ProducerPaymentResponse.class,
+                () -> transactionService.createPayment(producerId, request));
         return ResponseEntity.created(URI.create("/api/producer-payments/" + response.id())).body(response);
     }
     @PostMapping("/producer-payments/{id}/cancel")

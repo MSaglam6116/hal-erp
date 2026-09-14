@@ -1,0 +1,427 @@
+package com.halerp.backend.hardening;
+
+import com.halerp.backend.customer.api.dto.*;
+import com.halerp.backend.customer.application.CustomerService;
+import com.halerp.backend.customer.domain.CustomerType;
+import com.halerp.backend.producer.api.dto.*;
+import com.halerp.backend.producer.application.ProducerService;
+import com.halerp.backend.producer.domain.ProducerType;
+import com.halerp.backend.dashboard.application.DashboardQueryService;
+import com.halerp.backend.financial.api.dto.*;
+import com.halerp.backend.financial.application.FinancialTransactionService;
+import com.halerp.backend.financial.domain.PaymentMethod;
+import com.halerp.backend.inventory.api.dto.*;
+import com.halerp.backend.inventory.application.StockAdjustmentService;
+import com.halerp.backend.inventory.application.StockTransferService;
+import com.halerp.backend.inventory.domain.StockAdjustmentType;
+import com.halerp.backend.organization.domain.Organization;
+import com.halerp.backend.product.domain.Product;
+import com.halerp.backend.receiving.api.dto.*;
+import com.halerp.backend.receiving.application.GoodsReceiptService;
+import com.halerp.backend.receiving.application.InvalidGoodsReceiptStateException;
+import com.halerp.backend.sale.api.dto.*;
+import com.halerp.backend.sale.application.*;
+import com.halerp.backend.shared.domain.UnitOfMeasure;
+import com.halerp.backend.shared.application.CreateSubmissionService;
+import com.halerp.backend.shared.security.AuthenticatedUserPrincipal;
+import com.halerp.backend.treasury.api.dto.*;
+import com.halerp.backend.treasury.application.TreasuryAccountService;
+import com.halerp.backend.treasury.application.TreasuryTransferService;
+import com.halerp.backend.treasury.domain.TreasuryAccountType;
+import com.halerp.backend.user.domain.UserRole;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import javax.sql.DataSource;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import static org.assertj.core.api.Assertions.*;
+
+/** Focused database regressions in a disposable schema; no acceptance data is used. */
+@SpringBootTest
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class PreHksRemediationPostgresTests {
+    @Autowired DataSource source;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager transactionManager;
+    @Autowired CreateSubmissionService submissions;
+    @Autowired CustomerService customers;
+    @Autowired ProducerService producers;
+    @Autowired FinancialTransactionService finance;
+    @Autowired TreasuryAccountService treasury;
+    @Autowired DashboardQueryService dashboard;
+    @Autowired GoodsReceiptService receipts;
+    @Autowired SaleService sales;
+    @Autowired StockAdjustmentService adjustments;
+    @Autowired StockTransferService transfers;
+    @Autowired TreasuryTransferService treasuryTransfers;
+    @Autowired jakarta.persistence.EntityManager entityManager;
+    private static final String schema = "remediation_test_" + UUID.randomUUID().toString().replace("-", "");
+
+    @DynamicPropertySource static void isolatedSchema(DynamicPropertyRegistry properties) {
+        // Flyway creates this schema before Hibernate validates it, including on a fresh database.
+        properties.add("spring.flyway.enabled", () -> true);
+        properties.add("spring.flyway.schemas", () -> schema);
+        properties.add("spring.flyway.default-schema", () -> schema);
+        // Do not leave a disposable session search_path on the external transaction pool.
+        // JPA qualifies its tables; JDBC uses SET LOCAL inside transaction() below.
+        properties.add("spring.datasource.hikari.connection-init-sql", () -> "SET search_path TO public");
+        properties.add("spring.jpa.properties.hibernate.default_schema", () -> schema);
+        properties.add("spring.flyway.target", () -> "38");
+    }
+    @AfterAll void cleanup() {
+        if (!schema.matches("remediation_test_[a-f0-9]{32}")) throw new IllegalStateException("Unsafe test schema");
+        jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+    }
+
+    private Map<String, String> upgradeBefore;
+    private Map<String, String> upgradeAfter;
+
+    @BeforeAll void rehearsePopulatedV38Upgrade() {
+        // Hibernate validates the clean V38 schema before this fixture is populated.
+        Fixture f = fixture();
+        var customer = transaction(f, () -> customers.create(f.org, customer("V38 existing customer")));
+        var producer = transaction(f, () -> producers.create(f.org, producer("V38 existing producer")));
+        UUID product = product(f);
+        transaction(f, () -> {
+            var receipt = receipts.create(f.branch, receipt(producer.id(), product, "100"));
+            receipts.complete(receipt.id());
+            var sale = sales.create(f.branch, sale(customer.id(), product, "10"));
+            sales.complete(sale.id());
+            var cash = treasury.create(new CreateTreasuryAccountRequest("V38-CASH", "V38 cash", TreasuryAccountType.CASH, null));
+            LocalDate today = LocalDate.now();
+            treasury.opening(cash.id(), new TreasuryOpeningBalanceRequest(new BigDecimal("5000"), today, "V38 opening"));
+            finance.createCollection(customer.id(), new CreateCustomerCollectionRequest(f.branch, cash.id(), new BigDecimal("400"), today, PaymentMethod.CASH, null, null));
+            var collection = finance.createCollection(customer.id(), new CreateCustomerCollectionRequest(f.branch, cash.id(), BigDecimal.TEN, today, PaymentMethod.CASH, null, null));
+            finance.cancelCollection(collection.id());
+            finance.createPayment(producer.id(), new CreateProducerPaymentRequest(f.branch, cash.id(), new BigDecimal("1000"), today, PaymentMethod.CASH, null, null));
+            var payment = finance.createPayment(producer.id(), new CreateProducerPaymentRequest(f.branch, cash.id(), BigDecimal.TEN, today, PaymentMethod.CASH, null, null));
+            finance.cancelPayment(payment.id());
+            var actor = new com.halerp.backend.platform.domain.PlatformUser("migration-actor", null, "unused-test-hash", "Migration", "Actor");
+            entityManager.persist(actor); entityManager.flush();
+            var now = java.time.Instant.now();
+            var plan = new com.halerp.backend.platform.domain.PlatformProduct("V38-PLAN", "Existing plan", null, null, 1,
+                    com.halerp.backend.subscription.domain.SubscriptionDurationUnit.MONTHS, 1, true, actor.getId(), now);
+            entityManager.persist(plan); entityManager.flush();
+            var price = new com.halerp.backend.platform.domain.PlatformProductPrice(plan.getId(), new BigDecimal("1000"), new BigDecimal("20"), "TRY", today, null, actor.getId(), now);
+            entityManager.persist(price); entityManager.flush();
+            entityManager.persist(new com.halerp.backend.subscription.domain.OrganizationSubscription(
+                    entityManager.getReference(Organization.class, f.org), plan, price, now, now));
+            entityManager.flush();
+            return null;
+        });
+        upgradeBefore = snapshotBusinessTables();
+        var flyway = Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).target("39").load();
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("38");
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        upgradeAfter = snapshotBusinessTables();
+        assertThat(upgradeAfter).isEqualTo(upgradeBefore);
+        assertThat(jdbc.queryForObject("select count(*) from " + schema + ".create_submissions", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from pg_constraint where conrelid=?::regclass and not convalidated", Long.class, schema + ".create_submissions")).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from pg_constraint where conrelid=?::regclass and contype='f'", Long.class, schema + ".create_submissions")).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from pg_constraint where conrelid=?::regclass and contype='u'", Long.class, schema + ".create_submissions")).isEqualTo(1);
+        flyway.validate();
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
+        System.out.println("V39_UPGRADE: V38 populated -> V39 applied 1; all existing table digests unchanged; receipts empty; FKs/unique valid; validate OK; repeat 0. Tables=" + upgradeBefore);
+    }
+
+    @Test void populatedV38UpgradePreservesEveryExistingBusinessTable() {
+        assertThat(upgradeAfter).isEqualTo(upgradeBefore);
+        for (String table : List.of("customers", "producers", "goods_receipts", "sales", "inventory_movements", "financial_movements", "organization_subscriptions"))
+            assertThat(upgradeBefore.get(table)).as(table).doesNotStartWith("0:");
+    }
+
+    private Map<String, String> snapshotBusinessTables() {
+        Map<String, String> result = new TreeMap<>();
+        var tables = jdbc.queryForList("select table_name from information_schema.tables where table_schema=? and table_type='BASE TABLE' and table_name not in ('flyway_schema_history','create_submissions') order by table_name", String.class, schema);
+        for (String table : tables) {
+            if (!table.matches("[a-z_]+")) throw new IllegalStateException("Unexpected test table");
+            // Only count/hash output is materialized; no credentials or row payloads leave the database.
+            result.put(table, jdbc.queryForObject("select count(*)::text || ':' || md5(coalesce(string_agg(to_jsonb(t)::text, '' order by to_jsonb(t)::text),'')) from " + schema + "." + table + " t", String.class));
+        }
+        return result;
+    }
+
+    @Test void sameKeyRemainsIsolatedBetweenActorsAndChangedPayloadReturns409() {
+        Fixture first = fixture();
+        Fixture second = new Fixture(first.org, UUID.randomUUID(), first.branch);
+        transaction(first, () -> { jdbc.update("insert into app_users(id,organization_id,username,password_hash,first_name,last_name,active,created_at,updated_at) values(?,?,'second-actor','unused','Second','Actor',true,now(),now())", second.actor, first.org); return null; });
+        UUID key = UUID.randomUUID(); var request = customer("Actor scoped request");
+        var a = transaction(first, () -> submissions.execute(key, "CUSTOMER", request, CustomerResponse.class, () -> customers.create(first.org, request)));
+        var b = transaction(second, () -> submissions.execute(key, "CUSTOMER", request, CustomerResponse.class, () -> customers.create(second.org, request)));
+        assertThat(a.id()).isNotEqualTo(b.id());
+        var repeated = transaction(first, () -> submissions.execute(key, "CUSTOMER", request, CustomerResponse.class, () -> { throw new AssertionError("Replay executed"); }));
+        assertThat(repeated.id()).isEqualTo(a.id());
+        assertThatThrownBy(() -> transaction(first, () -> submissions.execute(key, "CUSTOMER", customer("Changed"), CustomerResponse.class, () -> customers.create(first.org, customer("Changed")))))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, error -> assertThat(error.getStatusCode().value()).isEqualTo(409));
+        transaction(first, () -> { assertCreateAudit(first, a.id(), "CUSTOMER", a.businessNumber(), "Actor scoped request"); assertCreateAudit(second, b.id(), "CUSTOMER", b.businessNumber(), "Actor scoped request"); return null; });
+    }
+
+    @Test void concurrentCustomerSubmissionCreatesOneCustomerNumberAndOneAudit() throws Exception {
+        Fixture f = fixture(); UUID key = UUID.randomUUID();
+        var request = customer("Concurrent customer");
+        var entered = new CountDownLatch(1); var release = new CountDownLatch(1);
+        var attempts = new AtomicInteger();
+        Supplier<CustomerResponse> create = () -> {
+            attempts.incrementAndGet(); entered.countDown();
+            try { if (!release.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Test timeout"); }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
+            return customers.create(f.org, request);
+        };
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(() -> transaction(f, () -> submissions.execute(key, "CUSTOMER:" + f.org,
+                    request, CustomerResponse.class, create)));
+            assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+            var secondStarted = new CountDownLatch(1);
+            var second = workers.submit(() -> { secondStarted.countDown(); return transaction(f, () -> submissions.execute(key,
+                    "CUSTOMER:" + f.org, request, CustomerResponse.class, create)); });
+            assertThat(secondStarted.await(10, TimeUnit.SECONDS)).isTrue();
+            release.countDown();
+            var a = first.get(20, TimeUnit.SECONDS); var b = second.get(20, TimeUnit.SECONDS);
+            assertThat(a.id()).isEqualTo(b.id()); assertThat(a.businessNumber()).isEqualTo("MUS-000001");
+            assertThat(attempts).hasValue(1);
+            transaction(f, () -> {
+                assertThat(count("customers", f.org)).isEqualTo(1);
+                assertCreateAudit(f, a.id(), "CUSTOMER", "MUS-000001", "Concurrent customer"); return null;
+            });
+        } finally { release.countDown(); }
+    }
+
+    @Test void rollbackRemovesCustomerProducerAndCreateAuditAndAllowsSameKeyRetry() {
+        Fixture f = fixture(); UUID key = UUID.randomUUID();
+        var request = customer("Rollback customer");
+        assertThatThrownBy(() -> transaction(f, () -> submissions.execute(key, "CUSTOMER", request,
+                CustomerResponse.class, () -> { customers.create(f.org, request); throw new IllegalStateException("forced rollback"); })))
+                .hasMessage("forced rollback");
+        assertThatThrownBy(() -> transaction(f, () -> {
+            producers.create(f.org, producer("Rollback producer")); throw new IllegalStateException("forced rollback");
+        })).hasMessage("forced rollback");
+        transaction(f, () -> {
+            for (String table : List.of("customers", "producers", "audit_events", "create_submissions"))
+                assertThat(count(table, f.org)).as(table).isZero();
+            var c = submissions.execute(key, "CUSTOMER", request, CustomerResponse.class, () -> customers.create(f.org, request));
+            var p = producers.create(f.org, producer("Producer label"));
+            assertCreateAudit(f, c.id(), "CUSTOMER", "MUS-000001", "Rollback customer");
+            assertCreateAudit(f, p.id(), "PRODUCER", "URE-000001", "Producer label");
+            return null;
+        });
+    }
+
+    @Test void keyIsScopedAndCannotBeReusedForChangedInputButSeparateSubmissionsMayHaveSameName() {
+        Fixture f = fixture(), other = fixture(); UUID key = UUID.randomUUID();
+        var request = customer("Same name");
+        var a = transaction(f, () -> submissions.execute(key, "CUSTOMER", request, CustomerResponse.class, () -> customers.create(f.org, request)));
+        var b = transaction(other, () -> submissions.execute(key, "CUSTOMER", request, CustomerResponse.class, () -> customers.create(other.org, request)));
+        assertThat(a.id()).isNotEqualTo(b.id());
+        assertThatThrownBy(() -> transaction(f, () -> submissions.execute(key, "CUSTOMER", customer("Changed"),
+                CustomerResponse.class, () -> customers.create(f.org, customer("Changed")))))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        var legitimate = transaction(f, () -> submissions.execute(UUID.randomUUID(), "CUSTOMER", request,
+                CustomerResponse.class, () -> customers.create(f.org, request)));
+        assertThat(legitimate.id()).isNotEqualTo(a.id());
+        assertThat(legitimate.businessNumber()).isEqualTo("MUS-000002");
+    }
+
+    @Test void dailyDashboardNetsActualCollectionAndPaymentCancellations() {
+        Fixture f = fixture();
+        transaction(f, () -> {
+            var c = customers.create(f.org, customer("Customer"));
+            var p = producers.create(f.org, producer("Producer"));
+            var account = treasury.create(new CreateTreasuryAccountRequest("CASH", "Test cash", TreasuryAccountType.CASH, null));
+            LocalDate today = LocalDate.now();
+            treasury.opening(account.id(), new TreasuryOpeningBalanceRequest(new BigDecimal("5000"), today, "Test opening"));
+            finance.createCollection(c.id(), new CreateCustomerCollectionRequest(f.branch, account.id(), new BigDecimal("400"), today, PaymentMethod.CASH, null, null));
+            var cancelledCollection = finance.createCollection(c.id(), new CreateCustomerCollectionRequest(f.branch, account.id(), BigDecimal.TEN, today, PaymentMethod.CASH, null, null));
+            finance.cancelCollection(cancelledCollection.id());
+            finance.createPayment(p.id(), new CreateProducerPaymentRequest(f.branch, account.id(), new BigDecimal("1000"), today, PaymentMethod.CASH, null, null));
+            var cancelledPayment = finance.createPayment(p.id(), new CreateProducerPaymentRequest(f.branch, account.id(), BigDecimal.TEN, today, PaymentMethod.CASH, null, null));
+            finance.cancelPayment(cancelledPayment.id());
+            var result = dashboard.getDashboard(f.branch);
+            assertThat(result.today().customerCollections()).isEqualByComparingTo("400");
+            assertThat(result.today().producerPayments()).isEqualByComparingTo("1000");
+            return null;
+        });
+    }
+
+    @Test void producerReplayKeepsOneCreateAuditAndOneBusinessNumber() {
+        Fixture f = fixture(); var request = producer("Producer snapshot");
+        var saved = replay(f, "PRODUCER:" + f.org, request, ProducerResponse.class,
+                () -> producers.create(f.org, request));
+        transaction(f, () -> {
+            assertThat(count("producers", f.org)).isEqualTo(1);
+            assertCreateAudit(f, saved.id(), "PRODUCER", "URE-000001", "Producer snapshot");
+            return null;
+        });
+    }
+
+    @Test void commercialCreateReplaysDoNotRepeatLedgerOrInventoryEffects() {
+        Fixture f = fixture(); LocalDate today = LocalDate.now();
+        var customer = transaction(f, () -> customers.create(f.org, customer("Customer")));
+        var producer = transaction(f, () -> producers.create(f.org, producer("Producer")));
+        UUID product = product(f);
+        var receiptRequest = receipt(producer.id(), product, "100");
+        var receipt = replay(f, "GOODS_RECEIPT:" + f.branch, receiptRequest, GoodsReceiptResponse.class,
+                () -> receipts.create(f.branch, receiptRequest));
+        transaction(f, () -> receipts.complete(receipt.id()));
+        assertThatThrownBy(() -> transaction(f, () -> receipts.complete(receipt.id())))
+                .isInstanceOf(InvalidGoodsReceiptStateException.class);
+
+        var saleRequest = sale(customer.id(), product, "10");
+        var sale = replay(f, "SALE:" + f.branch, saleRequest, SaleResponse.class,
+                () -> sales.create(f.branch, saleRequest));
+        transaction(f, () -> sales.complete(sale.id()));
+        assertThatThrownBy(() -> transaction(f, () -> sales.complete(sale.id())))
+                .isInstanceOf(InvalidSaleStateException.class);
+
+        var adjustment = new CreateStockAdjustmentRequest(product, StockAdjustmentType.ADJUSTMENT_OUT,
+                BigDecimal.ONE, UnitOfMeasure.KG, "Test correction", null);
+        replay(f, "STOCK_ADJUSTMENT:" + f.branch, adjustment, StockAdjustmentResponse.class,
+                () -> adjustments.create(f.branch, adjustment));
+        UUID destination = transaction(f, () -> {
+            UUID id = UUID.randomUUID();
+            jdbc.update("insert into branches(id,company_id,name,code,city,active,created_at,updated_at) " +
+                    "select ?,company_id,'Destination','DEST',city,true,now(),now() from branches where id=?", id, f.branch);
+            return id;
+        });
+        var transfer = new StockTransferRequest(f.branch, destination, today, null,
+                List.of(new StockTransferItemRequest(product, BigDecimal.ONE, UnitOfMeasure.KG, null)));
+        var savedTransfer = replay(f, "STOCK_TRANSFER", transfer, StockTransferResponse.class, () -> transfers.create(transfer));
+        transaction(f, () -> transfers.complete(savedTransfer.id()));
+        assertThatThrownBy(() -> transaction(f, () -> transfers.complete(savedTransfer.id())))
+                .isInstanceOf(com.halerp.backend.inventory.application.StockTransferConflictException.class);
+
+        var cash = transaction(f, () -> treasury.create(new CreateTreasuryAccountRequest("CASH", "Cash", TreasuryAccountType.CASH, null)));
+        var bank = transaction(f, () -> treasury.create(new CreateTreasuryAccountRequest("BANK", "Bank", TreasuryAccountType.BANK, null)));
+        transaction(f, () -> treasury.opening(cash.id(), new TreasuryOpeningBalanceRequest(new BigDecimal("5000"), today, "Opening")));
+        var collection = new CreateCustomerCollectionRequest(f.branch, cash.id(), new BigDecimal("400"), today, PaymentMethod.CASH, null, null);
+        replay(f, "COLLECTION:" + customer.id(), collection, CustomerCollectionResponse.class,
+                () -> finance.createCollection(customer.id(), collection));
+        var payment = new CreateProducerPaymentRequest(f.branch, cash.id(), new BigDecimal("1000"), today, PaymentMethod.CASH, null, null);
+        replay(f, "PAYMENT:" + producer.id(), payment, ProducerPaymentResponse.class,
+                () -> finance.createPayment(producer.id(), payment));
+        var treasuryTransfer = new CreateTreasuryTransferRequest(cash.id(), bank.id(), new BigDecimal("100"), today, null);
+        replay(f, "TREASURY_TRANSFER", treasuryTransfer, TreasuryTransferResponse.class,
+                () -> treasuryTransfers.create(treasuryTransfer));
+        transaction(f, () -> {
+            for (String table : List.of("goods_receipts", "sales", "stock_adjustments", "stock_transfers",
+                    "customer_collections", "producer_payments", "treasury_transfers")) {
+                assertThat(jdbc.queryForObject("select count(*) from " + table + " where organization_id=?", Long.class, f.org))
+                        .as(table).isEqualTo(1);
+            }
+            assertThat(jdbc.queryForObject("select sum(quantity) from inventory_movements where organization_id=? and branch_id=?",
+                    BigDecimal.class, f.org, f.branch)).isEqualByComparingTo("88");
+            assertThat(jdbc.queryForObject("select count(*) from financial_movements where organization_id=?", Long.class, f.org)).isEqualTo(4);
+            assertThat(jdbc.queryForObject("select count(*) from treasury_movements where organization_id=?", Long.class, f.org)).isEqualTo(5);
+            assertThat(jdbc.queryForObject("select sum(amount) from treasury_movements where treasury_account_id=?", BigDecimal.class, cash.id()))
+                    .isEqualByComparingTo("4300");
+            return null;
+        });
+    }
+
+    @Test void insufficientStockRollsBackAllSaleEffectsAndCanBeRetriedAfterStockArrives() {
+        Fixture f = fixture(); UUID product = product(f);
+        var customer = transaction(f, () -> customers.create(f.org, customer("Customer")));
+        var producer = transaction(f, () -> producers.create(f.org, producer("Producer")));
+        var saved = transaction(f, () -> sales.create(f.branch, sale(customer.id(), product, "999")));
+        assertThatThrownBy(() -> transaction(f, () -> sales.complete(saved.id())))
+                .isInstanceOfSatisfying(InsufficientStockException.class, failure -> {
+                    assertThat(failure.userMessage()).contains("DOMATES", "Talep edilen: 999 KG", "Kullanılabilir: 0 KG")
+                            .doesNotContain(product.toString(), "Insufficient stock");
+                });
+        transaction(f, () -> {
+            assertThat(jdbc.queryForObject("select status from sales where id=?", String.class, saved.id())).isEqualTo("DRAFT");
+            assertThat(jdbc.queryForObject("select count(*) from inventory_movements where organization_id=?", Long.class, f.org)).isZero();
+            assertThat(jdbc.queryForObject("select count(*) from financial_movements where organization_id=?", Long.class, f.org)).isZero();
+            assertThat(jdbc.queryForObject("select count(*) from audit_events where entity_id=? and action='COMPLETE'", Long.class, saved.id())).isZero();
+            receipts.complete(receipts.create(f.branch, receipt(producer.id(), product, "1000")).id());
+            return null;
+        });
+        transaction(f, () -> sales.complete(saved.id()));
+    }
+
+    @Test void flywayRestartValidatesV39AndDoesNotReapplyIt() {
+        var flyway = Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).load();
+        flyway.validate();
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
+    }
+
+    private <T> T replay(Fixture f, String operation, Object request, Class<T> type, Supplier<T> create) {
+        UUID key = UUID.randomUUID();
+        T saved = transaction(f, () -> submissions.execute(key, operation, request, type, create));
+        T repeated = transaction(f, () -> submissions.execute(key, operation, request, type,
+                () -> { throw new AssertionError("A committed submission must not execute twice: " + operation); }));
+        assertThat(repeated).usingRecursiveComparison().withComparatorForType(BigDecimal::compareTo, BigDecimal.class).isEqualTo(saved);
+        return saved;
+    }
+
+    private UUID product(Fixture f) {
+        return transaction(f, () -> {
+            var product = new Product(entityManager.getReference(Organization.class, f.org), "TOMATO", "DOMATES", null, UnitOfMeasure.KG);
+            entityManager.persist(product); entityManager.flush(); return product.getId();
+        });
+    }
+    private static CreateGoodsReceiptRequest receipt(UUID producer, UUID product, String quantity) {
+        return new CreateGoodsReceiptRequest(producer, LocalDate.now(), null, List.of(new CreateGoodsReceiptItemRequest(
+                product, new BigDecimal(quantity), UnitOfMeasure.KG, null, null, null, null, BigDecimal.TEN, null)), Set.of());
+    }
+    private static CreateSaleRequest sale(UUID customer, UUID product, String quantity) {
+        return new CreateSaleRequest(customer, LocalDate.now(), null, List.of(new CreateSaleItemRequest(
+                product, new BigDecimal(quantity), UnitOfMeasure.KG, BigDecimal.TEN, null)), Set.of());
+    }
+
+    private Fixture fixture() {
+        Fixture f = new Fixture(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+        transaction(f, () -> {
+            UUID company = UUID.randomUUID();
+            jdbc.update("insert into organizations(id,name,code,active,created_at,updated_at) values(?,'Test organization',?,true,now(),now())", f.org, "TEST-" + f.org);
+            jdbc.update("insert into companies(id,organization_id,name,active,created_at,updated_at) values(?,?,'Test company',true,now(),now())", company, f.org);
+            jdbc.update("insert into branches(id,company_id,name,code,city,active,created_at,updated_at) values(?,?,'Test branch','MAIN','Test city',true,now(),now())", f.branch, company);
+            jdbc.update("insert into app_users(id,organization_id,username,password_hash,first_name,last_name,active,created_at,updated_at) values(?,?,'test-actor','unused','Test','Actor',true,now(),now())", f.actor, f.org);
+            return null;
+        });
+        return f;
+    }
+
+    private <T> T transaction(Fixture f, Supplier<T> work) {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                new AuthenticatedUserPrincipal(f.actor, f.org, "test-actor", Set.of(UserRole.ORG_ADMIN)), null, List.of()));
+        try {
+            return new TransactionTemplate(transactionManager).execute(status -> {
+                jdbc.execute("SET LOCAL search_path TO " + schema);
+                return work.get();
+            });
+        } finally { SecurityContextHolder.clearContext(); }
+    }
+    private long count(String table, UUID org) {
+        if (!Set.of("customers", "producers", "audit_events", "create_submissions").contains(table)) throw new IllegalArgumentException();
+        return jdbc.queryForObject("select count(*) from " + table + " where organization_id=?", Long.class, org);
+    }
+    private void assertCreateAudit(Fixture f, UUID entity, String type, String number, String label) {
+        entityManager.flush();
+        var rows = jdbc.queryForList("select * from audit_events where organization_id=? and entity_id=? and action='CREATE'", f.org, entity);
+        assertThat(rows).hasSize(1);
+        var row = rows.getFirst();
+        assertThat(row.get("actor_user_id")).isEqualTo(f.actor);
+        assertThat(row.get("entity_type")).isEqualTo(type);
+        assertThat(row.get("occurred_at")).isNotNull();
+        assertThat(row.get("metadata_json").toString()).contains(number, label);
+    }
+    private static CreateCustomerRequest customer(String name) { return new CreateCustomerRequest(CustomerType.COMPANY, name, null,null,null,null,null,null,null,null); }
+    private static CreateProducerRequest producer(String name) { return new CreateProducerRequest(ProducerType.COMPANY, name, null,null,null,null,null,null,null,null); }
+    private record Fixture(UUID org, UUID actor, UUID branch) {}
+}

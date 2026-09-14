@@ -1,3 +1,5 @@
+import { useCreateSubmission } from '../../../shared/useCreateSubmission'
+import { useSubmissionLock } from '../../../shared/useSubmissionLock'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../../api/client'
@@ -12,6 +14,7 @@ import { TransactionDialog } from './TransactionDialog'
 
 type Party = CustomerResponse | ProducerResponse
 export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Element {
+  const submission = useCreateSubmission()
   const params = useParams(); const partyId = type === 'CUSTOMER' ? params.customerId : params.producerId
   const { currentUser, selectedBranch } = useAuth()
   const [party, setParty] = useState<Party | null>(null)
@@ -25,7 +28,7 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
   const [success, setSuccess] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [dialogError, setDialogError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useSubmissionLock()
   const [treasuryAccounts, setTreasuryAccounts] = useState<TreasuryAccountResponse[]>([])
   const [accountsLoading, setAccountsLoading] = useState(false)
   const [cancelMovement, setCancelMovement] = useState<FinancialMovementResponse | null>(null)
@@ -56,10 +59,10 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
 
   async function submit(values: { amount: string; date: string; paymentMethod: import('../types').PaymentMethod; treasuryAccountId: string; referenceNumber: string; notes: string }): Promise<void> {
     if (!partyId || !selectedBranch) return
-    setBusy(true); setDialogError(null); setSuccess(null)
+    if (!setBusy(true)) return; setDialogError(null); setSuccess(null)
     try {
-      const saved = customer ? await currentAccountsApi.createCollection(partyId, { branchId: selectedBranch.id, treasuryAccountId: values.treasuryAccountId, amount: values.amount, collectionDate: values.date, paymentMethod: values.paymentMethod, referenceNumber: values.referenceNumber.trim() || null, notes: values.notes.trim() || null })
-      : await currentAccountsApi.createPayment(partyId, { branchId: selectedBranch.id, treasuryAccountId: values.treasuryAccountId, amount: values.amount, paymentDate: values.date, paymentMethod: values.paymentMethod, referenceNumber: values.referenceNumber.trim() || null, notes: values.notes.trim() || null })
+      const saved = await submission.execute({partyId, branchId: selectedBranch.id, type, values}, key => customer ? currentAccountsApi.createCollection(partyId, { branchId: selectedBranch.id, treasuryAccountId: values.treasuryAccountId, amount: values.amount, collectionDate: values.date, paymentMethod: values.paymentMethod, referenceNumber: values.referenceNumber.trim() || null, notes: values.notes.trim() || null }, key)
+      : currentAccountsApi.createPayment(partyId, { branchId: selectedBranch.id, treasuryAccountId: values.treasuryAccountId, amount: values.amount, paymentDate: values.date, paymentMethod: values.paymentMethod, referenceNumber: values.referenceNumber.trim() || null, notes: values.notes.trim() || null }, key))
       setDialogOpen(false); setSuccess(`${saved.businessNumber} · ${customer ? 'Tahsilat başarıyla kaydedildi.' : 'Müstahsil ödemesi başarıyla kaydedildi.'}`); await load()
     } catch (caught) { setDialogError(errorMessage(caught)) }
     finally { setBusy(false) }
@@ -67,7 +70,7 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
 
   async function cancel(): Promise<void> {
     if (!cancelMovement) return
-    setBusy(true); setError(null); setSuccess(null)
+    if (!setBusy(true)) return; setError(null); setSuccess(null)
     try {
       if (customer) await currentAccountsApi.cancelCollection(cancelMovement.referenceId)
       else await currentAccountsApi.cancelPayment(cancelMovement.referenceId)

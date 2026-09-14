@@ -22,9 +22,10 @@ const provisioningSource = readFileSync(resolve(rendererRoot, 'features/platform
 
 function loadSubscriptionFixture() {
   const instrumented = pageSource
-    .replace("import { useCallback, useEffect, useState } from 'react'", `
+    .replace("import { useCallback, useEffect, useRef, useState } from 'react'", `
 const useCallback = callback => callback
 const useEffect = () => undefined
+const useRef = initial => ({ current: initial })
 const useState = initial => {
   const states = globalThis.__tenantSubscriptionTestStates
   const value = states && states.length ? states.shift() : initial
@@ -36,6 +37,7 @@ export { CurrentSubscriptionCard, PackageCard }
 export { subscriptionRemainingLabel, subscriptionStatusLabels } from './presentation'
 export { navigationItems, roleAllowed, tenantApplicationRedirect, tenantRoles } from '../../navigation'
 `
+  assert.ok(instrumented.includes('const useState = initial =>'), 'The fixture must replace the React state hooks')
   const output = buildSync({
     stdin: { contents: instrumented, resolveDir: dirname(pagePath), sourcefile: pagePath, loader: 'tsx' },
     bundle: true,

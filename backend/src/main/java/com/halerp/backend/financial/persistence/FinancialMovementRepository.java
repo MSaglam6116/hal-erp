@@ -107,4 +107,11 @@ public interface FinancialMovementRepository extends JpaRepository<FinancialMove
     BigDecimal summarizeMovementType(@Param("organizationId") UUID organizationId,
             @Param("type") FinancialMovementType type, @Param("fromDate") LocalDate from,
             @Param("toDate") LocalDate to);
+
+    @Query("select coalesce(sum(movement.amount), 0) from FinancialMovement movement " +
+            "where movement.organization.id=:organizationId and movement.movementType in :types " +
+            "and movement.movementDate>=:fromDate and movement.movementDate<=:toDate")
+    BigDecimal summarizeEffectiveMovements(@Param("organizationId") UUID organizationId,
+            @Param("types") Collection<FinancialMovementType> types,
+            @Param("fromDate") LocalDate from, @Param("toDate") LocalDate to);
 }

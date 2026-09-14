@@ -1,5 +1,6 @@
 package com.halerp.backend.customer.api;
 
+import com.halerp.backend.shared.application.CreateSubmissionService;
 import com.halerp.backend.customer.api.dto.*;
 import com.halerp.backend.customer.application.CustomerService;
 import com.halerp.backend.organization.api.dto.UpdateActiveRequest;
@@ -15,13 +16,17 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api")
 public class CustomerController {
+    private final CreateSubmissionService submissions;
     private final CustomerService customerService;
-    public CustomerController(CustomerService customerService) { this.customerService = customerService; }
+    public CustomerController(CustomerService customerService, CreateSubmissionService submissions) {
+        this.submissions = submissions; this.customerService = customerService; }
     @PostMapping("/organizations/{organizationId}/customers")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.organization(#organizationId)")
     public ResponseEntity<CustomerResponse> create(@PathVariable UUID organizationId,
-                                                   @Valid @RequestBody CreateCustomerRequest request) {
-        CustomerResponse response = customerService.create(organizationId, request);
+                                                   @Valid @RequestBody CreateCustomerRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) UUID submissionKey) {
+        CustomerResponse response = submissions.execute(submissionKey, "CUSTOMER:" + organizationId, request, CustomerResponse.class,
+                () -> customerService.create(organizationId, request));
         return ResponseEntity.created(URI.create("/api/customers/" + response.id())).body(response);
     }
     @GetMapping("/organizations/{organizationId}/customers")

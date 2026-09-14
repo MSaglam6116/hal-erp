@@ -34,13 +34,17 @@ public class ProducerService {
 
     @Transactional
     public ProducerResponse create(UUID organizationId, CreateProducerRequest request) {
+        requireCurrentOrganization(organizationId);
         Organization organization = organizationRepository.findById(organizationId)
                 .orElseThrow(() -> new OrganizationNotFoundException(organizationId));
         Producer producer = new Producer(organization, request.producerType(), request.name().trim(),
                 trimToNull(request.nationalId()), trimToNull(request.taxNumber()),
                 trimToNull(request.taxOffice()), trimToNull(request.phone()), trimToNull(request.email()),
                 trimToNull(request.city()), trimToNull(request.district()), trimToNull(request.address()));
-        return toResponse(producerRepository.saveAndFlush(producer));
+        producer = producerRepository.saveAndFlush(producer);
+        auditService.record(organizationId, null, AuditEntityType.PRODUCER, producer.getId(),
+                AuditAction.CREATE, Map.of("businessNumber", producer.getBusinessNumber(), "entityLabel", producer.getName()));
+        return toResponse(producer);
     }
 
     @Transactional(readOnly = true)

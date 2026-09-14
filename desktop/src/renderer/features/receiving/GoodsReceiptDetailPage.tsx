@@ -1,3 +1,4 @@
+import { useSubmissionLock } from '../../shared/useSubmissionLock'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
@@ -22,7 +23,7 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<PendingAction>(null)
-  const [acting, setActing] = useState(false)
+  const [acting, setActing] = useSubmissionLock()
   const [success, setSuccess] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -58,7 +59,7 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
 
   async function executeAction(): Promise<void> {
     if (!receipt || !pendingAction || acting) return
-    setActing(true)
+    if (!setActing(true)) return
     setError(null)
     setSuccess(null)
     try {

@@ -1,5 +1,6 @@
 package com.halerp.backend.inventory.api;
 
+import com.halerp.backend.shared.application.CreateSubmissionService;
 import com.halerp.backend.inventory.api.dto.CreateStockAdjustmentRequest;
 import com.halerp.backend.inventory.api.dto.StockAdjustmentResponse;
 import com.halerp.backend.inventory.application.StockAdjustmentService;
@@ -13,9 +14,11 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api")
 public class InventoryAdjustmentController {
+    private final CreateSubmissionService submissions;
     private final StockAdjustmentService service;
 
-    public InventoryAdjustmentController(StockAdjustmentService service) {
+    public InventoryAdjustmentController(StockAdjustmentService service, CreateSubmissionService submissions) {
+        this.submissions = submissions;
         this.service = service;
     }
 
@@ -23,8 +26,10 @@ public class InventoryAdjustmentController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER') and @accessControl.branch(#branchId)")
     public StockAdjustmentResponse create(@PathVariable UUID branchId,
-                                          @Valid @RequestBody CreateStockAdjustmentRequest request) {
-        return service.create(branchId, request);
+                                          @Valid @RequestBody CreateStockAdjustmentRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) UUID submissionKey) {
+        return submissions.execute(submissionKey, "STOCK_ADJUSTMENT:" + branchId, request, StockAdjustmentResponse.class,
+                () -> service.create(branchId, request));
     }
 
     @GetMapping("/inventory-adjustments/{adjustmentId}")

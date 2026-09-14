@@ -57,7 +57,7 @@ class DashboardQueryServiceTests {
         assertThat(response.financials().producerPositiveBalanceCount()).isEqualTo(2);
         verify(financialRepository).summarizeCustomerDashboard(organizationId);
         verify(financialRepository).summarizeProducerDashboard(organizationId);
-        verify(financialRepository, times(2)).summarizeMovementType(eq(organizationId), any(), any(), any());
+        verify(financialRepository, times(2)).summarizeEffectiveMovements(eq(organizationId), any(), any(), any());
     }
 
     @Test
@@ -74,6 +74,32 @@ class DashboardQueryServiceTests {
         assertThat(response.inventory()).isNotNull();
         assertThat(response.financials()).isNull();
         verifyNoInteractions(receiptRepository, financialRepository);
+    }
+
+    @Test
+    void dailyCollectionsAndPaymentsIncludeTheirReversalsInTheSameAggregate() {
+        UUID organizationId = UUID.randomUUID(), branchId = UUID.randomUUID();
+        allow(branchId, organizationId, UserRole.ORG_ADMIN);
+        var inventory = inventory(0,0,0);
+        var zero = financial("0",0);
+        when(inventoryRepository.summarizeDashboardByBranch(branchId)).thenReturn(inventory);
+        when(financialRepository.summarizeCustomerDashboard(organizationId)).thenReturn(zero);
+        when(financialRepository.summarizeProducerDashboard(organizationId)).thenReturn(zero);
+        var today = java.time.LocalDate.now();
+        var collections = java.util.List.of(com.halerp.backend.financial.domain.FinancialMovementType.CUSTOMER_COLLECTION,
+                com.halerp.backend.financial.domain.FinancialMovementType.CUSTOMER_COLLECTION_REVERSAL);
+        var payments = java.util.List.of(com.halerp.backend.financial.domain.FinancialMovementType.PRODUCER_PAYMENT,
+                com.halerp.backend.financial.domain.FinancialMovementType.PRODUCER_PAYMENT_REVERSAL);
+        when(financialRepository.summarizeEffectiveMovements(organizationId, collections, today, today))
+                .thenReturn(new BigDecimal("-400"));
+        when(financialRepository.summarizeEffectiveMovements(organizationId, payments, today, today))
+                .thenReturn(new BigDecimal("-1000"));
+        var result = service.getDashboard(branchId);
+        assertThat(result.today().customerCollections()).isEqualByComparingTo("400");
+        assertThat(result.today().producerPayments()).isEqualByComparingTo("1000");
+        verify(financialRepository).summarizeEffectiveMovements(organizationId, collections, today, today);
+        verify(financialRepository).summarizeEffectiveMovements(organizationId, payments, today, today);
+        verify(financialRepository, never()).summarizeMovementType(any(), any(), any(), any());
     }
 
     @Test

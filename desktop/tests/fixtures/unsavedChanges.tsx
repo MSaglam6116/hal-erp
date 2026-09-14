@@ -9,12 +9,16 @@ import { GoodsReceiptForm } from '../../src/renderer/features/receiving/componen
 import { SaleForm } from '../../src/renderer/features/sales/components/SaleForm'
 import { NewStockAdjustmentPage } from '../../src/renderer/features/inventory/NewStockAdjustmentPage'
 import { PlatformOrganizationCreatePage } from '../../src/renderer/features/platform/PlatformOrganizationCreatePage'
+import { NewPartyPage, EditPartyPage } from '../../src/renderer/features/definitions/PartyPages'
+import { definitionsApi } from '../../src/renderer/features/definitions/api'
 import { NotesSection } from '../../src/renderer/features/operational/NotesSection'
 import { receivingApi } from '../../src/renderer/features/receiving/api'
 import { salesApi } from '../../src/renderer/features/sales/api'
 import { inventoryApi } from '../../src/renderer/features/inventory/api'
 import { platformApi } from '../../src/renderer/features/platform/api'
 import { operationalApi } from '../../src/renderer/features/operational/api'
+import { SubscriptionPage } from '../../src/renderer/features/subscription/SubscriptionPage'
+import { subscriptionApi } from '../../src/renderer/features/subscription/api'
 
 const testWindow = window as any
 testWindow.findTestField = (text: string, root = document) => [...root.querySelectorAll('label')].find(label => {
@@ -27,15 +31,27 @@ testWindow.testAuth = {
   currentUser: { organizationId: 'test-organization', roles: ['ORG_ADMIN'], accessibleBranches: [{id: 'branch-a', code: 'A', name: 'Test şubesi'}] },
   platformUser: { id: 'platform-admin' },
   sessionUser: { roles: ['ORG_ADMIN', 'SUPER_ADMIN'], firstName: 'Test', lastName: 'Kullanıcı' },
-  subscription: { usable: true }, selectedBranch: {id: 'branch-a', code: 'A', name: 'Test şubesi'},
+  subscription: { usable: true, status:'ACTIVE', startsAt:'2026-09-10T10:00:00Z', endsAt:null, durationValue:1, durationUnit:'MONTHS', productSku:'TEST', productName:'Test paketi' }, selectedBranch: {id: 'branch-a', code: 'A', name: 'Test şubesi'},
   logout: () => { testWindow.writes.push('logout') }
 }
 
-async function write(kind: string, payload: unknown) {
-  testWindow.writes.push({kind, payload})
+async function write(kind: string, payload: unknown, submissionKey?: string) {
+  testWindow.writes.push({kind, payload, submissionKey})
   if (testWindow.deferSave) await new Promise(resolve => { testWindow.finishSave = resolve })
   if (testWindow.failSave) throw new Error('Test save failure')
   return {id: 'saved'} as any
+}
+definitionsApi.createCustomer = async (_org, payload, key) => write('customer', payload, key)
+definitionsApi.createProducer = async (_org, payload, key) => write('producer', payload, key)
+definitionsApi.updateCustomer = async (_id, payload) => write('customerUpdate', payload)
+definitionsApi.updateProducer = async (_id, payload) => write('producerUpdate', payload)
+definitionsApi.getCustomer = async () => ({id:'customer-a',businessNumber:'MUS-000001',customerType:'INDIVIDUAL',name:'Kayıtlı müşteri'}) as any
+definitionsApi.getProducer = async () => ({id:'producer-a',businessNumber:'URE-000001',producerType:'INDIVIDUAL',name:'Kayıtlı müstahsil'}) as any
+subscriptionApi.overview = async () => ({ packages: [{id:'package-a',sku:'TEST',name:'Test paketi',durationValue:1,durationUnit:'MONTHS',currentPrice:{netAmount:100,vatRate:20,grossAmount:120}}] }) as any
+subscriptionApi.orders = async () => []
+subscriptionApi.createOrder = async productId => {
+  await write('subscriptionOrder', {productId})
+  return {id:'order-a',orderReference:'HAL-SIP-000001',status:'AWAITING_PAYMENT',productName:'Test paketi',netAmount:100,vatRate:20,vatAmount:20,grossAmount:120,createdAt:'2026-09-10T10:00:00Z'} as any
 }
 for (const api of [receivingApi, salesApi]) {
   api.selectableManualRules = async () => []
@@ -90,6 +106,10 @@ testWindow.mountUnsavedTest = (path: string) => {
   flushSync(() => root.render(<React.StrictMode><MemoryRouter key={++version} initialEntries={['/app/return?from=history#row', path]}>
     <UnsavedChangesProvider><KeyboardShortcutsProvider><Probe /><Routes>
       <Route path="/app" element={<AppShell />}>
+        <Route path="definitions/customers/new" element={<NewPartyPage kind="customer" />} />
+        <Route path="definitions/producers/new" element={<NewPartyPage kind="producer" />} />
+        <Route path="definitions/customers/:customerId/edit" element={<EditPartyPage kind="customer" />} />
+        <Route path="definitions/producers/:producerId/edit" element={<EditPartyPage kind="producer" />} />
         <Route path="receiving/new" element={<Receipt mode="create" />} />
         <Route path="receiving/draft/edit" element={<Receipt mode="edit" />} />
         <Route path="sales/new" element={<Sale mode="create" />} />
@@ -97,6 +117,7 @@ testWindow.mountUnsavedTest = (path: string) => {
         <Route path="inventory/adjustments/new" element={<NewStockAdjustmentPage />} />
         <Route path="platform/organizations/new" element={<PlatformOrganizationCreatePage />} />
         <Route path="notes-test" element={<NotesSection entityType="GOODS_RECEIPT" entityId="receipt-a" />} />
+        <Route path="subscription" element={<SubscriptionPage />} />
         <Route path="*" element={<p>Hedef sayfa</p>} />
       </Route>
     </Routes></KeyboardShortcutsProvider></UnsavedChangesProvider>

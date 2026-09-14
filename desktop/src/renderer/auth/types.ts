@@ -64,4 +64,6 @@ export interface ApiError {
   message: string
   path?: string
   validationErrors?: Record<string, string>
+  code?: string
+  details?: Record<string, string>
 }

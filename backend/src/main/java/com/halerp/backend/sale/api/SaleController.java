@@ -1,5 +1,6 @@
 package com.halerp.backend.sale.api;
 
+import com.halerp.backend.shared.application.CreateSubmissionService;
 import com.halerp.backend.sale.api.dto.*;
 import com.halerp.backend.sale.application.SaleService;
 import com.halerp.backend.shared.api.PageResponse;
@@ -15,13 +16,17 @@ import java.util.*;
 @RestController
 @RequestMapping("/api")
 public class SaleController {
+    private final CreateSubmissionService submissions;
     private final SaleService saleService;
-    public SaleController(SaleService saleService) { this.saleService = saleService; }
+    public SaleController(SaleService saleService, CreateSubmissionService submissions) {
+        this.submissions = submissions; this.saleService = saleService; }
     @PostMapping("/branches/{branchId}/sales")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES') and @accessControl.branch(#branchId)")
     public ResponseEntity<SaleResponse> create(@PathVariable UUID branchId,
-                                               @Valid @RequestBody CreateSaleRequest request) {
-        SaleResponse response = saleService.create(branchId, request);
+                                               @Valid @RequestBody CreateSaleRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) UUID submissionKey) {
+        SaleResponse response = submissions.execute(submissionKey, "SALE:" + branchId, request, SaleResponse.class,
+                () -> saleService.create(branchId, request));
         return ResponseEntity.created(URI.create("/api/sales/" + response.id())).body(response);
     }
     @GetMapping("/branches/{branchId}/sales")

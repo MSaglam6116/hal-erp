@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { formatDateTime } from '../../shared/format'
@@ -17,6 +17,7 @@ export function SubscriptionPage(): React.JSX.Element {
   const [loaded, setLoaded] = useState(false)
   const [loading, setLoading] = useState(commercialAccess)
   const [ordering, setOrdering] = useState<string | null>(null)
+  const orderingRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const load = useCallback(async () => {
     if (!commercialAccess) { setLoaded(true); return }
@@ -39,13 +40,14 @@ export function SubscriptionPage(): React.JSX.Element {
     finally { setLoading(false) }
   }
   async function createOrder(product: TenantSubscriptionProduct): Promise<void> {
-    if (ordering) return
+    if (orderingRef.current) return
+    orderingRef.current = true
     setOrdering(product.id); setError(null)
     try {
       const order = await subscriptionApi.createOrder(product.id, null)
       setOrders(old => [order, ...old.filter(value => value.id !== order.id)]); setSelectedOrder(order)
     } catch { setError('Satın alma talebi oluşturulamadı. Paket fiyatını ve ödeme ayarlarını kontrol edin.') }
-    finally { setOrdering(null) }
+    finally { orderingRef.current = false; setOrdering(null) }
   }
   function replaceOrder(order: SubscriptionOrder): void {
     setOrders(old => old.map(value => value.id === order.id ? order : value)); setSelectedOrder(order)

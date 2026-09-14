@@ -341,7 +341,7 @@ public class SaleService {
         BigDecimal available = lots.stream().map(lot -> positive(remaining.getOrDefault(lot.getId(), ZERO_QUANTITY)))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (available.compareTo(item.getQuantity()) < 0) {
-            throw new InsufficientStockException(product.getId(), product.getCode(), item.getQuantity(), available);
+            throw new InsufficientStockException(product, item.getUnit(), item.getQuantity(), available);
         }
         BigDecimal needed = item.getQuantity();
         List<SaleItemLotAllocation> allocations = new ArrayList<>();

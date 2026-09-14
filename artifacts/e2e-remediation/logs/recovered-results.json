@@ -1,0 +1,976 @@
+{
+  "commands": [
+    {
+      "id": "backend-full",
+      "command": "mvn clean test",
+      "cwd": "backend",
+      "exitCode": 1,
+      "durationSeconds": 1187.169,
+      "finishedAt": "2026-09-13T07:49:48.869Z"
+    },
+    {
+      "id": "build",
+      "command": "npm run build",
+      "cwd": "desktop",
+      "exitCode": 0,
+      "durationSeconds": 5.262,
+      "finishedAt": "2026-09-13T07:31:51.341Z"
+    },
+    {
+      "id": "business-numbering",
+      "command": "npm run test:business-numbering",
+      "cwd": "desktop",
+      "exitCode": 0,
+      "durationSeconds": 1.146,
+      "finishedAt": "2026-09-13T07:31:42.284Z"
+    },
+    {
+      "id": "document-summary",
+      "command": "npm run test:document-summary",
+      "cwd": "desktop",
+      "exitCode": 0,
+      "durationSeconds": 0.729,
+      "finishedAt": "2026-09-13T07:31:35.384Z"
+    },
+    {
+      "id": "official-catalog",
+      "command": "npm run test:official-catalog",
+      "cwd": "desktop",
+      "exitCode": 0,
+      "durationSeconds": 1.032,
+      "finishedAt": "2026-09-13T07:31:43.319Z"
+    },
+    {
+      "id": "p5",
+      "command": "npm run test:p5",
+      "cwd": "desktop",
+      "exitCode": 0,
+      "durationSeconds": 0.768,
+      "finishedAt": "2026-09-13T07:31:41.136Z"
+    },
+    {
+      "id": "pre-hks",
+      "command": "node --test tests/preHksRemediation.test.cjs",
+      "cwd": "desktop",
+      "exitCode": 0,
+      "durationSeconds": 0.81,
+      "finishedAt": "2026-09-13T07:31:46.076Z"
+    },
+    {
+      "id": "receipt-weights",
+      "command": "npm run test:receipt-weights",
+      "cwd": "desktop",
+      "exitCode": 0,
+      "durationSeconds": 1.52,
+      "finishedAt": "2026-09-13T07:31:36.907Z"
+    },
+    {
+      "id": "subscription-purchase",
+      "command": "npm run test:subscription-purchase",
+      "cwd": "desktop",
+      "exitCode": 0,
+      "durationSeconds": 0.803,
+      "finishedAt": "2026-09-13T07:31:45.263Z"
+    },
+    {
+      "id": "tenant-subscription",
+      "command": "npm run test:tenant-subscription",
+      "cwd": "desktop",
+      "exitCode": 1,
+      "durationSeconds": 1.135,
+      "finishedAt": "2026-09-13T07:31:44.457Z"
+    },
+    {
+      "id": "typecheck",
+      "command": "npm run typecheck",
+      "cwd": "desktop",
+      "exitCode": 0,
+      "durationSeconds": 1.107,
+      "finishedAt": "2026-09-13T07:31:34.651Z"
+    },
+    {
+      "id": "unsaved-changes",
+      "command": "npm run test:unsaved-changes",
+      "cwd": "desktop",
+      "exitCode": 0,
+      "durationSeconds": 3.455,
+      "finishedAt": "2026-09-13T07:31:40.365Z"
+    }
+  ],
+  "total": {
+    "tests": 394,
+    "failures": 2,
+    "errors": 3,
+    "skipped": 1,
+    "seconds": 1165.3239999999998
+  },
+  "suites": [
+    {
+      "name": "com.halerp.backend.audit.api.AuditControllerAuthorizationTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.208
+    },
+    {
+      "name": "com.halerp.backend.audit.application.AuditQueryServiceTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1.572
+    },
+    {
+      "name": "com.halerp.backend.audit.application.AuditServiceTests.txt",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.292
+    },
+    {
+      "name": "com.halerp.backend.BackendApplicationTests.txt",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 20.37
+    },
+    {
+      "name": "com.halerp.backend.businessnumber.BusinessNumberHttpPostgresTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 24.49
+    },
+    {
+      "name": "com.halerp.backend.businessnumber.BusinessNumberPostgresTests.txt",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 180.4
+    },
+    {
+      "name": "com.halerp.backend.businessnumber.BusinessReferenceRepositoryTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.124
+    },
+    {
+      "name": "com.halerp.backend.businessnumber.ServerNumberedRequestJsonTests.txt",
+      "tests": 15,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.133
+    },
+    {
+      "name": "com.halerp.backend.commercial.application.CommercialChargeCalculationServiceTests.txt",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.021
+    },
+    {
+      "name": "com.halerp.backend.commercial.application.CommercialRulesV2Tests.txt",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.264
+    },
+    {
+      "name": "com.halerp.backend.commercial.application.ManualCommercialRuleServiceTests.txt",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.305
+    },
+    {
+      "name": "com.halerp.backend.customer.application.CustomerRiskServiceTests.txt",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.193
+    },
+    {
+      "name": "com.halerp.backend.dashboard.application.DashboardQueryServiceTests.txt",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.493
+    },
+    {
+      "name": "com.halerp.backend.financial.application.FinancialQueryServiceBulkBalanceTests.txt",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.228
+    },
+    {
+      "name": "com.halerp.backend.financial.application.FinancialStatementServiceTests.txt",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.115
+    },
+    {
+      "name": "com.halerp.backend.financial.application.FinancialTransactionAuditTests.txt",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.352
+    },
+    {
+      "name": "com.halerp.backend.financial.application.OpeningFinancialLedgerTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.07
+    },
+    {
+      "name": "com.halerp.backend.financial.application.ProducerPurchaseReversalTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.057
+    },
+    {
+      "name": "com.halerp.backend.hardening.P41HardeningPostgresTests.txt",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 80.49
+    },
+    {
+      "name": "com.halerp.backend.hardening.PreHksRemediationPostgresTests.txt",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 106
+    },
+    {
+      "name": "com.halerp.backend.inventory.api.InventoryAdjustmentControllerAuthorizationTests.txt",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.004
+    },
+    {
+      "name": "com.halerp.backend.inventory.api.InventoryMovementControllerAuthorizationTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0
+    },
+    {
+      "name": "com.halerp.backend.inventory.api.StockTransferControllerAuthorizationTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.012
+    },
+    {
+      "name": "com.halerp.backend.inventory.application.InventoryMovementQueryServiceTests.txt",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1.399
+    },
+    {
+      "name": "com.halerp.backend.inventory.application.InventoryOperationSummaryServiceTests.txt",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.116
+    },
+    {
+      "name": "com.halerp.backend.inventory.application.InventoryQueryServiceTests.txt",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.226
+    },
+    {
+      "name": "com.halerp.backend.inventory.application.StockAdjustmentReversalServiceTests.txt",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.258
+    },
+    {
+      "name": "com.halerp.backend.inventory.application.StockAdjustmentServiceTests.txt",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.035
+    },
+    {
+      "name": "com.halerp.backend.inventory.application.StockTransferReversalServiceTests.txt",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.28
+    },
+    {
+      "name": "com.halerp.backend.masterdata.MasterDataCorrectionServiceTests.txt",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.434
+    },
+    {
+      "name": "com.halerp.backend.masterdata.PartyCreateAuditTests.txt",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.016
+    },
+    {
+      "name": "com.halerp.backend.masterdata.PartySelectionAuthorizationTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0
+    },
+    {
+      "name": "com.halerp.backend.masterdata.PartySelectionSearchPostgresTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 2,
+      "skipped": 0,
+      "seconds": 0.336,
+      "details": "-------------------------------------------------------------------------------\r\nTest set: com.halerp.backend.masterdata.PartySelectionSearchPostgresTests\r\n-------------------------------------------------------------------------------\r\nTests run: 2, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 0.336 s <<< FAILURE! -- in com.halerp.backend.masterdata.PartySelectionSearchPostgresTests\r\ncom.halerp.backend.masterdata.PartySelectionSearchPostgresTests.producerSearchFiltersActiveTenantAndSupportsPhoneLookup -- Time elapsed: 0.187 s <<< ERROR!\r\norg.springframework.dao.InvalidDataAccessResourceUsageException: \ncould not execute statement [ERROR: relation \"organizations\" does not exist\n  Position: 13] [insert into organizations (active,code,created_at,name,updated_at,id) values (?,?,?,?,?,?)]; SQL [insert into organizations (active,code,created_at,name,updated_at,id) values (?,?,?,?,?,?)]\r\n\tat org.springframework.orm.jpa.hibernate.HibernateExceptionTranslator.convertHibernateAccessException(HibernateExceptionTranslator.java:156)\r\n\tat org.springframework.orm.jpa.hibernate.HibernateExceptionTranslator.convertHibernateAccessException(HibernateExceptionTranslator.java:131)\r\n\tat org.springframework.orm.jpa.hibernate.HibernateExceptionTranslator.translateExceptionIfPossible(HibernateExceptionTranslator.java:105)\r\n\tat org.springframework.orm.jpa.vendor.HibernateJpaDialect.translateExceptionIfPossible(HibernateJpaDialect.java:223)\r\n\tat org.springframework.orm.jpa.AbstractEntityManagerFactoryBean.translateExceptionIfPossible(AbstractEntityManagerFactoryBean.java:577)\r\n\tat org.springframework.dao.support.ChainedPersistenceExceptionTranslator.translateExceptionIfPossible(ChainedPersistenceExceptionTranslator.java:61)\r\n\tat org.springframework.dao.support.DataAccessUtils.translateIfNecessary(DataAccessUtils.java:346)\r\n\tat org.springframework.dao.support.PersistenceExceptionTranslationInterceptor.invoke(PersistenceExceptionTranslationInterceptor.java:157)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.data.jpa.repository.support.CrudMethodMetadataPostProcessor$CrudMethodMetadataPopulatingMethodInterceptor.invoke(CrudMethodMetadataPostProcessor.java:166)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.aop.framework.JdkDynamicAopProxy.invoke(JdkDynamicAopProxy.java:222)\r\n\tat jdk.proxy2/jdk.proxy2.$Proxy234.flush(Unknown Source)\r\n\tat com.halerp.backend.masterdata.PartySelectionSearchPostgresTests.producerSearchFiltersActiveTenantAndSupportsPhoneLookup(PartySelectionSearchPostgresTests.java:52)\r\nCaused by: org.hibernate.exception.SQLGrammarException: could not execute statement [ERROR: relation \"organizations\" does not exist\n  Position: 13] [insert into organizations (active,code,created_at,name,updated_at,id) values (?,?,?,?,?,?)]\r\n\tat org.hibernate.exception.internal.SQLStateConversionDelegate.convert(SQLStateConversionDelegate.java:63)\r\n\tat org.hibernate.exception.internal.StandardSQLExceptionConverter.convert(StandardSQLExceptionConverter.java:34)\r\n\tat org.hibernate.engine.jdbc.spi.SqlExceptionHelper.convert(SqlExceptionHelper.java:115)\r\n\tat org.hibernate.engine.jdbc.internal.ResultSetReturnImpl.executeUpdate(ResultSetReturnImpl.java:189)\r\n\tat org.hibernate.engine.jdbc.mutation.internal.AbstractMutationExecutor.performNonBatchedMutation(AbstractMutationExecutor.java:145)\r\n\tat org.hibernate.engine.jdbc.mutation.internal.MutationExecutorSingleNonBatched.performNonBatchedOperations(MutationExecutorSingleNonBatched.java:53)\r\n\tat org.hibernate.engine.jdbc.mutation.internal.AbstractMutationExecutor.execute(AbstractMutationExecutor.java:65)\r\n\tat org.hibernate.engine.jdbc.mutation.internal.AbstractMutationExecutor.execute(AbstractMutationExecutor.java:54)\r\n\tat org.hibernate.persister.entity.mutation.InsertCoordinatorStandard.doStaticInserts(InsertCoordinatorStandard.java:183)\r\n\tat org.hibernate.persister.entity.mutation.InsertCoordinatorStandard.coordinateInsert(InsertCoordinatorStandard.java:123)\r\n\tat org.hibernate.persister.entity.mutation.InsertCoordinatorStandard.insert(InsertCoordinatorStandard.java:96)\r\n\tat org.hibernate.action.internal.EntityInsertAction.execute(EntityInsertAction.java:108)\r\n\tat org.hibernate.engine.spi.ActionQueue.executeActions(ActionQueue.java:634)\r\n\tat org.hibernate.engine.spi.ActionQueue.executeActions(ActionQueue.java:505)\r\n\tat org.hibernate.event.internal.AbstractFlushingEventListener.performExecutions(AbstractFlushingEventListener.java:386)\r\n\tat org.hibernate.event.internal.DefaultFlushEventListener.onFlush(DefaultFlushEventListener.java:40)\r\n\tat org.hibernate.event.service.internal.EventListenerGroupImpl.fireEventOnEachListener(EventListenerGroupImpl.java:138)\r\n\tat org.hibernate.internal.SessionImpl.fireFlush(SessionImpl.java:1472)\r\n\tat org.hibernate.internal.SessionImpl.flush(SessionImpl.java:1460)\r\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\r\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\r\n\tat org.springframework.orm.jpa.SharedEntityManagerCreator$SharedEntityHandlerInvocationHandler.invokeMethod(SharedEntityManagerCreator.java:239)\r\n\tat org.springframework.orm.jpa.SharedEntityManagerCreator$SharedEntityManagerInvocationHandler.invoke(SharedEntityManagerCreator.java:392)\r\n\tat jdk.proxy2/jdk.proxy2.$Proxy223.flush(Unknown Source)\r\n\tat org.springframework.data.jpa.repository.support.SimpleJpaRepository.flush(SimpleJpaRepository.java:709)\r\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\r\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\r\n\tat org.springframework.aop.support.AopUtils.invokeJoinpointUsingReflection(AopUtils.java:359)\r\n\tat org.springframework.data.repository.core.support.RepositoryMethodInvoker$RepositoryFragmentMethodInvoker.lambda$new$0(RepositoryMethodInvoker.java:278)\r\n\tat org.springframework.data.repository.core.support.RepositoryMethodInvoker.doInvoke(RepositoryMethodInvoker.java:169)\r\n\tat org.springframework.data.repository.core.support.RepositoryMethodInvoker.invoke(RepositoryMethodInvoker.java:158)\r\n\tat org.springframework.data.repository.core.support.RepositoryComposition$RepositoryFragments.invoke(RepositoryComposition.java:545)\r\n\tat org.springframework.data.repository.core.support.RepositoryComposition.invoke(RepositoryComposition.java:290)\r\n\tat org.springframework.data.repository.core.support.RepositoryFactorySupport$ImplementationMethodExecutionInterceptor.invoke(RepositoryFactorySupport.java:690)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.data.repository.core.support.QueryExecutorMethodInterceptor.doInvoke(QueryExecutorMethodInterceptor.java:171)\r\n\tat org.springframework.data.repository.core.support.QueryExecutorMethodInterceptor.invoke(QueryExecutorMethodInterceptor.java:146)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.data.projection.DefaultMethodInvokingMethodInterceptor.invoke(DefaultMethodInvokingMethodInterceptor.java:69)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.transaction.interceptor.TransactionInterceptor$1.proceedWithInvocation(TransactionInterceptor.java:133)\r\n\tat org.springframework.transaction.interceptor.TransactionAspectSupport.invokeWithinTransaction(TransactionAspectSupport.java:371)\r\n\tat org.springframework.transaction.interceptor.TransactionInterceptor.invoke(TransactionInterceptor.java:130)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.dao.support.PersistenceExceptionTranslationInterceptor.invoke(PersistenceExceptionTranslationInterceptor.java:135)\r\n\t... 6 more\r\nCaused by: org.postgresql.util.PSQLException: ERROR: relation \"organizations\" does not exist\n  Position: 13\r\n\tat org.postgresql.core.v3.QueryExecutorImpl.receiveErrorResponse(QueryExecutorImpl.java:2993)\r\n\tat org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2656)\r\n\tat org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:446)\r\n\tat org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:533)\r\n\tat org.postgresql.jdbc.PgStatement.execute(PgStatement.java:449)\r\n\tat org.postgresql.jdbc.PgPreparedStatement.executeWithFlags(PgPreparedStatement.java:197)\r\n\tat org.postgresql.jdbc.PgPreparedStatement.executeUpdate(PgPreparedStatement.java:158)\r\n\tat com.zaxxer.hikari.pool.ProxyPreparedStatement.executeUpdate(ProxyPreparedStatement.java:61)\r\n\tat com.zaxxer.hikari.pool.HikariProxyPreparedStatement.executeUpdate(HikariProxyPreparedStatement.java)\r\n\tat org.hibernate.engine.jdbc.internal.ResultSetReturnImpl.executeUpdate(ResultSetReturnImpl.java:185)\r\n\t... 47 more\r\n\r\ncom.halerp.backend.masterdata.PartySelectionSearchPostgresTests.customerSearchFiltersActiveTenantMatchesAndKeepsDeterministicOrder -- Time elapsed: 0.117 s <<< ERROR!\r\norg.springframework.dao.InvalidDataAccessResourceUsageException: \ncould not execute statement [ERROR: relation \"organizations\" does not exist\n  Position: 13] [insert into organizations (active,code,created_at,name,updated_at,id) values (?,?,?,?,?,?)]; SQL [insert into organizations (active,code,created_at,name,updated_at,id) values (?,?,?,?,?,?)]\r\n\tat org.springframework.orm.jpa.hibernate.HibernateExceptionTranslator.convertHibernateAccessException(HibernateExceptionTranslator.java:156)\r\n\tat org.springframework.orm.jpa.hibernate.HibernateExceptionTranslator.convertHibernateAccessException(HibernateExceptionTranslator.java:131)\r\n\tat org.springframework.orm.jpa.hibernate.HibernateExceptionTranslator.translateExceptionIfPossible(HibernateExceptionTranslator.java:105)\r\n\tat org.springframework.orm.jpa.vendor.HibernateJpaDialect.translateExceptionIfPossible(HibernateJpaDialect.java:223)\r\n\tat org.springframework.orm.jpa.AbstractEntityManagerFactoryBean.translateExceptionIfPossible(AbstractEntityManagerFactoryBean.java:577)\r\n\tat org.springframework.dao.support.ChainedPersistenceExceptionTranslator.translateExceptionIfPossible(ChainedPersistenceExceptionTranslator.java:61)\r\n\tat org.springframework.dao.support.DataAccessUtils.translateIfNecessary(DataAccessUtils.java:346)\r\n\tat org.springframework.dao.support.PersistenceExceptionTranslationInterceptor.invoke(PersistenceExceptionTranslationInterceptor.java:157)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.data.jpa.repository.support.CrudMethodMetadataPostProcessor$CrudMethodMetadataPopulatingMethodInterceptor.invoke(CrudMethodMetadataPostProcessor.java:166)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.aop.framework.JdkDynamicAopProxy.invoke(JdkDynamicAopProxy.java:222)\r\n\tat jdk.proxy2/jdk.proxy2.$Proxy233.flush(Unknown Source)\r\n\tat com.halerp.backend.masterdata.PartySelectionSearchPostgresTests.customerSearchFiltersActiveTenantMatchesAndKeepsDeterministicOrder(PartySelectionSearchPostgresTests.java:36)\r\nCaused by: org.hibernate.exception.SQLGrammarException: could not execute statement [ERROR: relation \"organizations\" does not exist\n  Position: 13] [insert into organizations (active,code,created_at,name,updated_at,id) values (?,?,?,?,?,?)]\r\n\tat org.hibernate.exception.internal.SQLStateConversionDelegate.convert(SQLStateConversionDelegate.java:63)\r\n\tat org.hibernate.exception.internal.StandardSQLExceptionConverter.convert(StandardSQLExceptionConverter.java:34)\r\n\tat org.hibernate.engine.jdbc.spi.SqlExceptionHelper.convert(SqlExceptionHelper.java:115)\r\n\tat org.hibernate.engine.jdbc.internal.ResultSetReturnImpl.executeUpdate(ResultSetReturnImpl.java:189)\r\n\tat org.hibernate.engine.jdbc.mutation.internal.AbstractMutationExecutor.performNonBatchedMutation(AbstractMutationExecutor.java:145)\r\n\tat org.hibernate.engine.jdbc.mutation.internal.MutationExecutorSingleNonBatched.performNonBatchedOperations(MutationExecutorSingleNonBatched.java:53)\r\n\tat org.hibernate.engine.jdbc.mutation.internal.AbstractMutationExecutor.execute(AbstractMutationExecutor.java:65)\r\n\tat org.hibernate.engine.jdbc.mutation.internal.AbstractMutationExecutor.execute(AbstractMutationExecutor.java:54)\r\n\tat org.hibernate.persister.entity.mutation.InsertCoordinatorStandard.doStaticInserts(InsertCoordinatorStandard.java:183)\r\n\tat org.hibernate.persister.entity.mutation.InsertCoordinatorStandard.coordinateInsert(InsertCoordinatorStandard.java:123)\r\n\tat org.hibernate.persister.entity.mutation.InsertCoordinatorStandard.insert(InsertCoordinatorStandard.java:96)\r\n\tat org.hibernate.action.internal.EntityInsertAction.execute(EntityInsertAction.java:108)\r\n\tat org.hibernate.engine.spi.ActionQueue.executeActions(ActionQueue.java:634)\r\n\tat org.hibernate.engine.spi.ActionQueue.executeActions(ActionQueue.java:505)\r\n\tat org.hibernate.event.internal.AbstractFlushingEventListener.performExecutions(AbstractFlushingEventListener.java:386)\r\n\tat org.hibernate.event.internal.DefaultFlushEventListener.onFlush(DefaultFlushEventListener.java:40)\r\n\tat org.hibernate.event.service.internal.EventListenerGroupImpl.fireEventOnEachListener(EventListenerGroupImpl.java:138)\r\n\tat org.hibernate.internal.SessionImpl.fireFlush(SessionImpl.java:1472)\r\n\tat org.hibernate.internal.SessionImpl.flush(SessionImpl.java:1460)\r\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\r\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\r\n\tat org.springframework.orm.jpa.SharedEntityManagerCreator$SharedEntityHandlerInvocationHandler.invokeMethod(SharedEntityManagerCreator.java:239)\r\n\tat org.springframework.orm.jpa.SharedEntityManagerCreator$SharedEntityManagerInvocationHandler.invoke(SharedEntityManagerCreator.java:392)\r\n\tat jdk.proxy2/jdk.proxy2.$Proxy223.flush(Unknown Source)\r\n\tat org.springframework.data.jpa.repository.support.SimpleJpaRepository.flush(SimpleJpaRepository.java:709)\r\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\r\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\r\n\tat org.springframework.aop.support.AopUtils.invokeJoinpointUsingReflection(AopUtils.java:359)\r\n\tat org.springframework.data.repository.core.support.RepositoryMethodInvoker$RepositoryFragmentMethodInvoker.lambda$new$0(RepositoryMethodInvoker.java:278)\r\n\tat org.springframework.data.repository.core.support.RepositoryMethodInvoker.doInvoke(RepositoryMethodInvoker.java:169)\r\n\tat org.springframework.data.repository.core.support.RepositoryMethodInvoker.invoke(RepositoryMethodInvoker.java:158)\r\n\tat org.springframework.data.repository.core.support.RepositoryComposition$RepositoryFragments.invoke(RepositoryComposition.java:545)\r\n\tat org.springframework.data.repository.core.support.RepositoryComposition.invoke(RepositoryComposition.java:290)\r\n\tat org.springframework.data.repository.core.support.RepositoryFactorySupport$ImplementationMethodExecutionInterceptor.invoke(RepositoryFactorySupport.java:690)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.data.repository.core.support.QueryExecutorMethodInterceptor.doInvoke(QueryExecutorMethodInterceptor.java:171)\r\n\tat org.springframework.data.repository.core.support.QueryExecutorMethodInterceptor.invoke(QueryExecutorMethodInterceptor.java:146)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.data.projection.DefaultMethodInvokingMethodInterceptor.invoke(DefaultMethodInvokingMethodInterceptor.java:69)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.transaction.interceptor.TransactionInterceptor$1.proceedWithInvocation(TransactionInterceptor.java:133)\r\n\tat org.springframework.transaction.interceptor.TransactionAspectSupport.invokeWithinTransaction(TransactionAspectSupport.java:371)\r\n\tat org.springframework.transaction.interceptor.TransactionInterceptor.invoke(TransactionInterceptor.java:130)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.dao.support.PersistenceExceptionTranslationInterceptor.invoke(PersistenceExceptionTranslationInterceptor.java:135)\r\n\t... 6 more\r\nCaused by: org.postgresql.util.PSQLException: ERROR: relation \"organizations\" does not exist\n  Position: 13\r\n\tat org.postgresql.core.v3.QueryExecutorImpl.receiveErrorResponse(QueryExecutorImpl.java:2993)\r\n\tat org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2656)\r\n\tat org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:446)\r\n\tat org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:533)\r\n\tat org.postgresql.jdbc.PgStatement.execute(PgStatement.java:449)\r\n\tat org.postgresql.jdbc.PgPreparedStatement.executeWithFlags(PgPreparedStatement.java:197)\r\n\tat org.postgresql.jdbc.PgPreparedStatement.executeUpdate(PgPreparedStatement.java:158)\r\n\tat com.zaxxer.hikari.pool.ProxyPreparedStatement.executeUpdate(ProxyPreparedStatement.java:61)\r\n\tat com.zaxxer.hikari.pool.HikariProxyPreparedStatement.executeUpdate(HikariProxyPreparedStatement.java)\r\n\tat org.hibernate.engine.jdbc.internal.ResultSetReturnImpl.executeUpdate(ResultSetReturnImpl.java:185)\r\n\t... 47 more\r\n\r\n"
+    },
+    {
+      "name": "com.halerp.backend.masterdata.PartySelectionSearchServiceTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.016
+    },
+    {
+      "name": "com.halerp.backend.onboarding.api.ImportControllerAuthorizationTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0
+    },
+    {
+      "name": "com.halerp.backend.onboarding.application.ImportCoordinatorTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.315
+    },
+    {
+      "name": "com.halerp.backend.onboarding.application.ImportLifecyclePostgresTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 1,
+      "skipped": 0,
+      "seconds": 0.149,
+      "details": "-------------------------------------------------------------------------------\r\nTest set: com.halerp.backend.onboarding.application.ImportLifecyclePostgresTests\r\n-------------------------------------------------------------------------------\r\nTests run: 1, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 0.149 s <<< FAILURE! -- in com.halerp.backend.onboarding.application.ImportLifecyclePostgresTests\r\ncom.halerp.backend.onboarding.application.ImportLifecyclePostgresTests.completedResponseMaterializesInsideTransactionAndRetryIsRejectedAsImportError -- Time elapsed: 0.116 s <<< ERROR!\r\norg.springframework.dao.InvalidDataAccessResourceUsageException: \ncould not execute statement [ERROR: relation \"organizations\" does not exist\n  Position: 13] [insert into organizations (active,code,created_at,name,updated_at,id) values (?,?,?,?,?,?)]; SQL [insert into organizations (active,code,created_at,name,updated_at,id) values (?,?,?,?,?,?)]\r\n\tat org.springframework.orm.jpa.hibernate.HibernateExceptionTranslator.convertHibernateAccessException(HibernateExceptionTranslator.java:156)\r\n\tat org.springframework.orm.jpa.hibernate.HibernateExceptionTranslator.convertHibernateAccessException(HibernateExceptionTranslator.java:131)\r\n\tat org.springframework.orm.jpa.hibernate.HibernateExceptionTranslator.translateExceptionIfPossible(HibernateExceptionTranslator.java:105)\r\n\tat org.springframework.orm.jpa.vendor.HibernateJpaDialect.translateExceptionIfPossible(HibernateJpaDialect.java:223)\r\n\tat org.springframework.orm.jpa.AbstractEntityManagerFactoryBean.translateExceptionIfPossible(AbstractEntityManagerFactoryBean.java:577)\r\n\tat org.springframework.dao.support.ChainedPersistenceExceptionTranslator.translateExceptionIfPossible(ChainedPersistenceExceptionTranslator.java:61)\r\n\tat org.springframework.dao.support.DataAccessUtils.translateIfNecessary(DataAccessUtils.java:346)\r\n\tat org.springframework.dao.support.PersistenceExceptionTranslationInterceptor.invoke(PersistenceExceptionTranslationInterceptor.java:157)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.data.jpa.repository.support.CrudMethodMetadataPostProcessor$CrudMethodMetadataPopulatingMethodInterceptor.invoke(CrudMethodMetadataPostProcessor.java:166)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.aop.framework.JdkDynamicAopProxy.invoke(JdkDynamicAopProxy.java:222)\r\n\tat jdk.proxy2/jdk.proxy2.$Proxy263.saveAndFlush(Unknown Source)\r\n\tat com.halerp.backend.onboarding.application.ImportLifecyclePostgresTests.completedResponseMaterializesInsideTransactionAndRetryIsRejectedAsImportError(ImportLifecyclePostgresTests.java:50)\r\nCaused by: org.hibernate.exception.SQLGrammarException: could not execute statement [ERROR: relation \"organizations\" does not exist\n  Position: 13] [insert into organizations (active,code,created_at,name,updated_at,id) values (?,?,?,?,?,?)]\r\n\tat org.hibernate.exception.internal.SQLStateConversionDelegate.convert(SQLStateConversionDelegate.java:63)\r\n\tat org.hibernate.exception.internal.StandardSQLExceptionConverter.convert(StandardSQLExceptionConverter.java:34)\r\n\tat org.hibernate.engine.jdbc.spi.SqlExceptionHelper.convert(SqlExceptionHelper.java:115)\r\n\tat org.hibernate.engine.jdbc.internal.ResultSetReturnImpl.executeUpdate(ResultSetReturnImpl.java:189)\r\n\tat org.hibernate.engine.jdbc.mutation.internal.AbstractMutationExecutor.performNonBatchedMutation(AbstractMutationExecutor.java:145)\r\n\tat org.hibernate.engine.jdbc.mutation.internal.MutationExecutorSingleNonBatched.performNonBatchedOperations(MutationExecutorSingleNonBatched.java:53)\r\n\tat org.hibernate.engine.jdbc.mutation.internal.AbstractMutationExecutor.execute(AbstractMutationExecutor.java:65)\r\n\tat org.hibernate.engine.jdbc.mutation.internal.AbstractMutationExecutor.execute(AbstractMutationExecutor.java:54)\r\n\tat org.hibernate.persister.entity.mutation.InsertCoordinatorStandard.doStaticInserts(InsertCoordinatorStandard.java:183)\r\n\tat org.hibernate.persister.entity.mutation.InsertCoordinatorStandard.coordinateInsert(InsertCoordinatorStandard.java:123)\r\n\tat org.hibernate.persister.entity.mutation.InsertCoordinatorStandard.insert(InsertCoordinatorStandard.java:96)\r\n\tat org.hibernate.action.internal.EntityInsertAction.execute(EntityInsertAction.java:108)\r\n\tat org.hibernate.engine.spi.ActionQueue.executeActions(ActionQueue.java:634)\r\n\tat org.hibernate.engine.spi.ActionQueue.executeActions(ActionQueue.java:505)\r\n\tat org.hibernate.event.internal.AbstractFlushingEventListener.performExecutions(AbstractFlushingEventListener.java:386)\r\n\tat org.hibernate.event.internal.DefaultFlushEventListener.onFlush(DefaultFlushEventListener.java:40)\r\n\tat org.hibernate.event.service.internal.EventListenerGroupImpl.fireEventOnEachListener(EventListenerGroupImpl.java:138)\r\n\tat org.hibernate.internal.SessionImpl.fireFlush(SessionImpl.java:1472)\r\n\tat org.hibernate.internal.SessionImpl.flush(SessionImpl.java:1460)\r\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\r\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\r\n\tat org.springframework.orm.jpa.SharedEntityManagerCreator$SharedEntityHandlerInvocationHandler.invokeMethod(SharedEntityManagerCreator.java:239)\r\n\tat org.springframework.orm.jpa.SharedEntityManagerCreator$SharedEntityManagerInvocationHandler.invoke(SharedEntityManagerCreator.java:392)\r\n\tat jdk.proxy2/jdk.proxy2.$Proxy223.flush(Unknown Source)\r\n\tat org.springframework.data.jpa.repository.support.SimpleJpaRepository.flush(SimpleJpaRepository.java:709)\r\n\tat org.springframework.data.jpa.repository.support.SimpleJpaRepository.saveAndFlush(SimpleJpaRepository.java:676)\r\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\r\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\r\n\tat org.springframework.aop.support.AopUtils.invokeJoinpointUsingReflection(AopUtils.java:359)\r\n\tat org.springframework.data.repository.core.support.RepositoryMethodInvoker$RepositoryFragmentMethodInvoker.lambda$new$0(RepositoryMethodInvoker.java:278)\r\n\tat org.springframework.data.repository.core.support.RepositoryMethodInvoker.doInvoke(RepositoryMethodInvoker.java:169)\r\n\tat org.springframework.data.repository.core.support.RepositoryMethodInvoker.invoke(RepositoryMethodInvoker.java:158)\r\n\tat org.springframework.data.repository.core.support.RepositoryComposition$RepositoryFragments.invoke(RepositoryComposition.java:545)\r\n\tat org.springframework.data.repository.core.support.RepositoryComposition.invoke(RepositoryComposition.java:290)\r\n\tat org.springframework.data.repository.core.support.RepositoryFactorySupport$ImplementationMethodExecutionInterceptor.invoke(RepositoryFactorySupport.java:690)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.data.repository.core.support.QueryExecutorMethodInterceptor.doInvoke(QueryExecutorMethodInterceptor.java:171)\r\n\tat org.springframework.data.repository.core.support.QueryExecutorMethodInterceptor.invoke(QueryExecutorMethodInterceptor.java:146)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.data.projection.DefaultMethodInvokingMethodInterceptor.invoke(DefaultMethodInvokingMethodInterceptor.java:69)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.transaction.interceptor.TransactionInterceptor$1.proceedWithInvocation(TransactionInterceptor.java:133)\r\n\tat org.springframework.transaction.interceptor.TransactionAspectSupport.invokeWithinTransaction(TransactionAspectSupport.java:371)\r\n\tat org.springframework.transaction.interceptor.TransactionInterceptor.invoke(TransactionInterceptor.java:130)\r\n\tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:179)\r\n\tat org.springframework.dao.support.PersistenceExceptionTranslationInterceptor.invoke(PersistenceExceptionTranslationInterceptor.java:135)\r\n\t... 6 more\r\nCaused by: org.postgresql.util.PSQLException: ERROR: relation \"organizations\" does not exist\n  Position: 13\r\n\tat org.postgresql.core.v3.QueryExecutorImpl.receiveErrorResponse(QueryExecutorImpl.java:2993)\r\n\tat org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2656)\r\n\tat org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:446)\r\n\tat org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:533)\r\n\tat org.postgresql.jdbc.PgStatement.execute(PgStatement.java:449)\r\n\tat org.postgresql.jdbc.PgPreparedStatement.executeWithFlags(PgPreparedStatement.java:197)\r\n\tat org.postgresql.jdbc.PgPreparedStatement.executeUpdate(PgPreparedStatement.java:158)\r\n\tat com.zaxxer.hikari.pool.ProxyPreparedStatement.executeUpdate(ProxyPreparedStatement.java:61)\r\n\tat com.zaxxer.hikari.pool.HikariProxyPreparedStatement.executeUpdate(HikariProxyPreparedStatement.java)\r\n\tat org.hibernate.engine.jdbc.internal.ResultSetReturnImpl.executeUpdate(ResultSetReturnImpl.java:185)\r\n\t... 48 more\r\n\r\n"
+    },
+    {
+      "name": "com.halerp.backend.onboarding.application.ImportRowValidatorTests.txt",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.001
+    },
+    {
+      "name": "com.halerp.backend.onboarding.application.PilotCsvParserTests.txt",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.032
+    },
+    {
+      "name": "com.halerp.backend.onboarding.application.PilotProvisioningServiceTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.9
+    },
+    {
+      "name": "com.halerp.backend.onboarding.domain.ImportBatchLifecycleTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.017
+    },
+    {
+      "name": "com.halerp.backend.onboarding.domain.OpeningInventoryDomainTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.117
+    },
+    {
+      "name": "com.halerp.backend.operational.api.OperationalControllerAuthorizationTests.txt",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 7.4
+    },
+    {
+      "name": "com.halerp.backend.operational.application.OperationalNoteServiceAcceptanceTests.txt",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.254
+    },
+    {
+      "name": "com.halerp.backend.operational.application.OperationalNotificationPostgresTests.txt",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 4.765
+    },
+    {
+      "name": "com.halerp.backend.operational.application.OperationalNotificationServiceAuthorizationTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.101
+    },
+    {
+      "name": "com.halerp.backend.operational.application.OperationalReminderServiceAcceptanceTests.txt",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.14
+    },
+    {
+      "name": "com.halerp.backend.operational.domain.OperationalModelTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.013
+    },
+    {
+      "name": "com.halerp.backend.organization.api.OrganizationStructureControllerAuthorizationTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.002
+    },
+    {
+      "name": "com.halerp.backend.organization.application.OrganizationStructureServiceTests.txt",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.111
+    },
+    {
+      "name": "com.halerp.backend.p5.OrganizationSubscriptionTests.txt",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.094
+    },
+    {
+      "name": "com.halerp.backend.p5.P51BootstrapTests.txt",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.153
+    },
+    {
+      "name": "com.halerp.backend.p5.P51CatalogDomainTests.txt",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.009
+    },
+    {
+      "name": "com.halerp.backend.p5.P51CatalogPostgresTests.txt",
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 31.62
+    },
+    {
+      "name": "com.halerp.backend.p5.P51DesktopSmokeTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "seconds": 0
+    },
+    {
+      "name": "com.halerp.backend.p5.P51MigrationPostgresTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 74.56
+    },
+    {
+      "name": "com.halerp.backend.p5.P51UnifiedLoginTests.txt",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.125
+    },
+    {
+      "name": "com.halerp.backend.p5.P5PlatformPostgresTests.txt",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 9.085
+    },
+    {
+      "name": "com.halerp.backend.p5.P5SecurityHttpPostgresTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 6.37
+    },
+    {
+      "name": "com.halerp.backend.p5.PlatformControllerAuthorizationTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0
+    },
+    {
+      "name": "com.halerp.backend.p5.PlatformProvisioningServiceTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.219
+    },
+    {
+      "name": "com.halerp.backend.p5.SubscriptionEnforcementFilterTests.txt",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.203
+    },
+    {
+      "name": "com.halerp.backend.product.api.OfficialCatalogHttpPostgresTests.txt",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 62.72
+    },
+    {
+      "name": "com.halerp.backend.product.api.ProductCatalogAuthorizationTests.txt",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.005
+    },
+    {
+      "name": "com.halerp.backend.product.application.ProductCatalogDomainTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0
+    },
+    {
+      "name": "com.halerp.backend.product.application.ProductMediaServiceTests.txt",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.058
+    },
+    {
+      "name": "com.halerp.backend.product.materialization.OfficialCatalogMaterializationPostgresTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 4.616
+    },
+    {
+      "name": "com.halerp.backend.product.persistence.OfficialCatalogMigrationPostgresTests.txt",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 135.7
+    },
+    {
+      "name": "com.halerp.backend.product.persistence.ProductCatalogPostgresTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1.292
+    },
+    {
+      "name": "com.halerp.backend.receiving.application.GoodsReceiptReversalServiceTests.txt",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.376
+    },
+    {
+      "name": "com.halerp.backend.receiving.application.GoodsReceiptUpdateServiceTests.txt",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.079
+    },
+    {
+      "name": "com.halerp.backend.report.api.ProfitabilityReportAuthorizationTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0
+    },
+    {
+      "name": "com.halerp.backend.report.api.ProfitabilityReportControllerTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.128
+    },
+    {
+      "name": "com.halerp.backend.report.api.ReportControllerAuthorizationTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0
+    },
+    {
+      "name": "com.halerp.backend.report.api.ReportControllerTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.2
+    },
+    {
+      "name": "com.halerp.backend.report.application.AdvancedReportPostgresResultTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 3.176
+    },
+    {
+      "name": "com.halerp.backend.report.application.AdvancedReportPostgresTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 5.742
+    },
+    {
+      "name": "com.halerp.backend.report.application.AdvancedReportServiceTests.txt",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.006
+    },
+    {
+      "name": "com.halerp.backend.report.application.OperationalReportServiceTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.119
+    },
+    {
+      "name": "com.halerp.backend.report.application.ProfitabilityReportPostgresResultTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 11.08
+    },
+    {
+      "name": "com.halerp.backend.report.application.ProfitabilityReportPostgresTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1.957
+    },
+    {
+      "name": "com.halerp.backend.report.application.ProfitabilityReportServiceTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.016
+    },
+    {
+      "name": "com.halerp.backend.report.application.SafeCsvWriterTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0
+    },
+    {
+      "name": "com.halerp.backend.sale.application.SaleUpdateServiceTests.txt",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.188
+    },
+    {
+      "name": "com.halerp.backend.search.OperationalListSearchPostgresTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 5.066
+    },
+    {
+      "name": "com.halerp.backend.security.BranchScopeSecurityPostgresTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 14.26
+    },
+    {
+      "name": "com.halerp.backend.shared.api.InsufficientStockHttpTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.425
+    },
+    {
+      "name": "com.halerp.backend.shared.api.InvalidDateRangeHttpTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.38
+    },
+    {
+      "name": "com.halerp.backend.shared.api.PageResponseSerializationTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0
+    },
+    {
+      "name": "com.halerp.backend.shared.security.CorsPropertiesTests.txt",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.011
+    },
+    {
+      "name": "com.halerp.backend.shared.security.JwtSecurityVersionTests.txt",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.585
+    },
+    {
+      "name": "com.halerp.backend.shared.security.SecurityConfigSecretTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.006
+    },
+    {
+      "name": "com.halerp.backend.subscription.PlatformProductRequestCompatibilityTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.008
+    },
+    {
+      "name": "com.halerp.backend.subscription.SubscriptionPeriodPhase2Tests.txt",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.019
+    },
+    {
+      "name": "com.halerp.backend.subscription.TenantSubscriptionAuthorizationTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0
+    },
+    {
+      "name": "com.halerp.backend.subscription.TenantSubscriptionPhase2PostgresTests.txt",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 132.6
+    },
+    {
+      "name": "com.halerp.backend.subscriptionorder.PlatformPaymentSettingsServiceTests.txt",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.11
+    },
+    {
+      "name": "com.halerp.backend.subscriptionorder.SubscriptionOrderMigrationPostgresTests.txt",
+      "tests": 3,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 196.4,
+      "details": "-------------------------------------------------------------------------------\r\nTest set: com.halerp.backend.subscriptionorder.SubscriptionOrderMigrationPostgresTests\r\n-------------------------------------------------------------------------------\r\nTests run: 3, Failures: 2, Errors: 0, Skipped: 0, Time elapsed: 196.4 s <<< FAILURE! -- in com.halerp.backend.subscriptionorder.SubscriptionOrderMigrationPostgresTests\r\ncom.halerp.backend.subscriptionorder.SubscriptionOrderMigrationPostgresTests.v34UpgradePreservesLinkedAndCustomRowsAndMaterializesAllVariantsPerTenant -- Time elapsed: 69.62 s <<< FAILURE!\r\norg.opentest4j.AssertionFailedError: \n\r\nexpected: 4\r\n but was: 5\r\n\tat com.halerp.backend.subscriptionorder.SubscriptionOrderMigrationPostgresTests.lambda$v34UpgradePreservesLinkedAndCustomRowsAndMaterializesAllVariantsPerTenant$2(SubscriptionOrderMigrationPostgresTests.java:129)\r\n\tat com.halerp.backend.subscriptionorder.SubscriptionOrderMigrationPostgresTests.inDisposableSchema(SubscriptionOrderMigrationPostgresTests.java:256)\r\n\tat com.halerp.backend.subscriptionorder.SubscriptionOrderMigrationPostgresTests.v34UpgradePreservesLinkedAndCustomRowsAndMaterializesAllVariantsPerTenant(SubscriptionOrderMigrationPostgresTests.java:98)\r\n\r\ncom.halerp.backend.subscriptionorder.SubscriptionOrderMigrationPostgresTests.cleanV38InstallContainsHardenedPaymentWorkflowAndDefaultCatalogSeedAndIsRepeatable -- Time elapsed: 65.26 s <<< FAILURE!\r\norg.opentest4j.AssertionFailedError: \n\r\nexpected: \"38\"\r\n but was: \"39\"\r\n\tat com.halerp.backend.subscriptionorder.SubscriptionOrderMigrationPostgresTests.lambda$cleanV38InstallContainsHardenedPaymentWorkflowAndDefaultCatalogSeedAndIsRepeatable$1(SubscriptionOrderMigrationPostgresTests.java:91)\r\n\tat com.halerp.backend.subscriptionorder.SubscriptionOrderMigrationPostgresTests.inDisposableSchema(SubscriptionOrderMigrationPostgresTests.java:256)\r\n\tat com.halerp.backend.subscriptionorder.SubscriptionOrderMigrationPostgresTests.cleanV38InstallContainsHardenedPaymentWorkflowAndDefaultCatalogSeedAndIsRepeatable(SubscriptionOrderMigrationPostgresTests.java:57)\r\n\r\n"
+    },
+    {
+      "name": "com.halerp.backend.subscriptionorder.SubscriptionOrderServicePostgresTests.txt",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 30.77
+    },
+    {
+      "name": "com.halerp.backend.subscriptionorder.SubscriptionReceiptStorageTests.txt",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.033
+    },
+    {
+      "name": "com.halerp.backend.support.ProductionConfigurationSafetyTests.txt",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0
+    },
+    {
+      "name": "com.halerp.backend.treasury.api.TreasuryControllerAuthorizationTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0
+    },
+    {
+      "name": "com.halerp.backend.treasury.application.TreasuryAccountServiceTests.txt",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.392
+    },
+    {
+      "name": "com.halerp.backend.treasury.application.TreasuryLedgerBusinessPostingTests.txt",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.032
+    },
+    {
+      "name": "com.halerp.backend.treasury.application.TreasuryQueryServiceTests.txt",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.11
+    },
+    {
+      "name": "com.halerp.backend.treasury.application.TreasuryTransferServiceTests.txt",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.141
+    },
+    {
+      "name": "com.halerp.backend.treasury.persistence.TreasuryAccountRepositoryPostgresTests.txt",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.423
+    },
+    {
+      "name": "com.halerp.backend.user.application.UserAccessHardeningTests.txt",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.031
+    }
+  ]
+}

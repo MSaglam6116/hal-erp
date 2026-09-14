@@ -1,0 +1,8 @@
+{
+  "id": "backend-focused",
+  "command": "mvn -Dtest=PreHksRemediationPostgresTests,SubscriptionOrderMigrationPostgresTests,PartySelectionSearchPostgresTests,ImportLifecyclePostgresTests test",
+  "cwd": "backend",
+  "exitCode": 0,
+  "durationSeconds": 378.386,
+  "finishedAt": "2026-09-13T09:16:59.055Z"
+}

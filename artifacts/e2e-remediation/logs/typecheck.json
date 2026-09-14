@@ -1,0 +1,8 @@
+{
+  "id": "typecheck",
+  "command": "npm run typecheck",
+  "cwd": "desktop",
+  "exitCode": 0,
+  "durationSeconds": 1.107,
+  "finishedAt": "2026-09-13T07:31:34.651Z"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "backend-full-rerun",
+  "command": "mvn clean test",
+  "cwd": "backend",
+  "exitCode": 0,
+  "durationSeconds": 1243.959,
+  "finishedAt": "2026-09-13T09:38:23.695Z"
+}

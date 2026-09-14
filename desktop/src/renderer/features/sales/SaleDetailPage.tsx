@@ -1,6 +1,8 @@
+import { useSubmissionLock } from '../../shared/useSubmissionLock'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
+import { stockErrorMessage } from '../../shared/stockError'
 import { useAuth } from '../../auth/AuthContext'
 import { ConfirmDialog } from '../../shared/ConfirmDialog'
 import { formatDate, formatDateTime, formatMoney, formatQuantity, formatUnitPrice } from '../../shared/format'
@@ -19,7 +21,7 @@ export function SaleDetailPage(): React.JSX.Element {
   const [customers, setCustomers] = useState<CustomerResponse[]>([])
   const [products, setProducts] = useState<ProductResponse[]>([])
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useSubmissionLock()
   const [error, setError] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<PendingAction>(null)
 
@@ -43,13 +45,13 @@ export function SaleDetailPage(): React.JSX.Element {
 
   async function runAction(): Promise<void> {
     if (!saleId || !pendingAction) return
-    setBusy(true); setError(null)
+    if (!setBusy(true)) return; setError(null)
     try {
       if (pendingAction === 'complete') await salesApi.completeSale(saleId)
       else await salesApi.cancelSale(saleId)
       setPendingAction(null)
       await load()
-    } catch (caught) { setError(errorMessage(caught, pendingAction === 'complete'
+    } catch (caught) { setPendingAction(null); setError(errorMessage(caught, pendingAction === 'complete'
       ? 'Satış tamamlanamadı. Bilgileri kontrol edip tekrar deneyin.'
       : 'Satış iptal edilemedi. Lütfen tekrar deneyin.')) }
     finally { setBusy(false) }
@@ -70,7 +72,7 @@ export function SaleDetailPage(): React.JSX.Element {
           {sale.status === 'DRAFT' && <button className="primary-button compact" type="button" disabled={saleCustomer?.risk.effectiveStatus==='BLOCKED'} onClick={() => setPendingAction('complete')}>Satışı Tamamla</button>}
         </div>
       </header>
-      {error && <div className="page-error" role="alert">{error}</div>}
+      {error && <div className="page-error" role="alert" style={{ whiteSpace: 'pre-line' }}>{error}</div>}
       {sale.status==='DRAFT'&&saleCustomer?.risk.effectiveStatus==='BLOCKED'&&<div className="customer-risk-banner blocked" role="alert"><strong>⛔ Satış tamamlanamaz: müşteri satış bloklu.</strong>{saleCustomer.risk.reason&&<p>{saleCustomer.risk.reason}</p>}</div>}
       <section className="form-card detail-grid">
         <div className="detail-item"><span>Satış No</span><strong>{sale.saleNumber}</strong></div>
@@ -118,6 +120,8 @@ function CommercialSummary({ sale }: { sale: SaleResponse }): React.JSX.Element 
 
 function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiClientError) {
+    const stockError = stockErrorMessage(error.details)
+    if (stockError) return stockError
     if (error.details.status === 403) return 'Bu işlem için yetkiniz bulunmuyor.'
     if (error.details.status === 404) return 'Satış kaydı bulunamadı.'
     return error.details.message === 'İşlem tamamlanamadı.' ? fallback : error.details.message

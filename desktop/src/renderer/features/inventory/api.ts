@@ -20,9 +20,9 @@ export const inventoryApi = {
     apiRequest<PagedResponse<InventoryMovementResponse>>(`/api/products/${productId}/inventory-movements?${query({ ...filters, branchId })}`),
   getLotMovements: (lotId: string, filters: InventoryMovementFilters) =>
     apiRequest<PagedResponse<InventoryMovementResponse>>(`/api/lots/${lotId}/inventory-movements?${query(filters)}`),
-  createAdjustment: (branchId: string, payload: CreateStockAdjustmentRequest) =>
+  createAdjustment: (branchId: string, payload: CreateStockAdjustmentRequest, submissionKey?: string) =>
     apiRequest<StockAdjustmentResponse>(`/api/branches/${branchId}/inventory-adjustments`, {
-      method: 'POST', body: JSON.stringify(payload)
+      method: 'POST', headers: submissionKey ? { 'Idempotency-Key': submissionKey } : undefined, body: JSON.stringify(payload)
     }),
   getAdjustment: (adjustmentId: string) =>
     apiRequest<StockAdjustmentResponse>(`/api/inventory-adjustments/${adjustmentId}`),
@@ -30,7 +30,7 @@ export const inventoryApi = {
     apiRequest<StockAdjustmentResponse>(`/api/inventory-adjustments/${adjustmentId}/reverse`, { method: 'POST' }),
   listTransfers: (branchId: string, page = 0) => apiRequest<PagedResponse<StockTransferListResponse>>(`/api/stock-transfers?branchId=${branchId}&page=${page}&size=25`),
   getTransfer: (id: string) => apiRequest<StockTransferResponse>(`/api/stock-transfers/${id}`),
-  createTransfer: (payload: StockTransferRequest) => apiRequest<StockTransferResponse>('/api/stock-transfers', { method: 'POST', body: JSON.stringify(payload) }),
+  createTransfer: (payload: StockTransferRequest, submissionKey?: string) => apiRequest<StockTransferResponse>('/api/stock-transfers', { method: 'POST', headers: submissionKey ? { 'Idempotency-Key': submissionKey } : undefined, body: JSON.stringify(payload) }),
   updateTransfer: (id: string, payload: StockTransferRequest) => apiRequest<StockTransferResponse>(`/api/stock-transfers/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   completeTransfer: (id: string) => apiRequest<StockTransferResponse>(`/api/stock-transfers/${id}/complete`, { method: 'POST' }),
   cancelTransfer: (id: string) => apiRequest<StockTransferResponse>(`/api/stock-transfers/${id}/cancel`, { method: 'POST' }),

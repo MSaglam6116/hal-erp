@@ -8,9 +8,9 @@ export const receivingApi = {
     apiRequest<GoodsReceiptResponse[]>(`/api/branches/${branchId}/goods-receipts`),
   searchReceipts: (branchId: string, query: string) =>
     apiRequest<PageResponse<GoodsReceiptResponse>>(`/api/branches/${branchId}/goods-receipts/search?${query}`),
-  createReceipt: (branchId: string, payload: CreateGoodsReceiptRequest) =>
+  createReceipt: (branchId: string, payload: CreateGoodsReceiptRequest, submissionKey?: string) =>
     apiRequest<GoodsReceiptResponse>(`/api/branches/${branchId}/goods-receipts`, {
-      method: 'POST', body: JSON.stringify(payload)
+      method: 'POST', headers: submissionKey ? { 'Idempotency-Key': submissionKey } : undefined, body: JSON.stringify(payload)
     }),
   getReceipt: (receiptId: string) =>
     apiRequest<GoodsReceiptResponse>(`/api/goods-receipts/${receiptId}`),

@@ -5,12 +5,14 @@ const Module = require('node:module')
 const { tmpdir } = require('node:os')
 const { basename, dirname, join, resolve } = require('node:path')
 const desktopRoot = resolve(__dirname, '..')
+const partiesOnly = process.argv.includes('--parties-only')
+const remediationOnly = process.argv.includes('--remediation-only')
 
 if (!process.versions.electron) {
-  nativeTests()
+  if (!partiesOnly && !remediationOnly) nativeTests()
   const profile = mkdtempSync(join(tmpdir(), 'hal-erp-unsaved-'))
   try {
-    const result = require('node:child_process').spawnSync(require('electron'), [__filename, profile], {
+    const result = require('node:child_process').spawnSync(require('electron'), [__filename, profile, ...(partiesOnly ? ['--parties-only'] : []), ...(remediationOnly ? ['--remediation-only'] : [])], {
       stdio: 'inherit', windowsHide: true, timeout: 90000
     })
     if (result.error) throw result.error
@@ -167,6 +169,102 @@ async function browserTests(app, BrowserWindow, protocol) {
   const key = async (key, code, keyCode, text, modifiers = 0) => {
     await win.webContents.debugger.sendCommand('Input.dispatchKeyEvent', {type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode, text, modifiers})
     await win.webContents.debugger.sendCommand('Input.dispatchKeyEvent', {type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode, modifiers})
+  }
+
+  for (const kind of ['customers', 'producers']) {
+    for (const [suffix, actions, target] of [
+      ['new', ['Listeye Dön', 'Vazgeç'], `/app/definitions/${kind}`],
+      [`${kind === 'customers' ? 'customer-a' : 'producer-a'}/edit`, ['Detaya Dön', 'Vazgeç'], `/app/definitions/${kind}/${kind === 'customers' ? 'customer-a' : 'producer-a'}`]
+    ]) {
+      for (const action of actions) {
+        const path = `/app/definitions/${kind}/${suffix}`
+        await mount(path)
+        await until(() => evaluate(() => !!window.findTestField('Ad / Unvan *')))
+        await field('Ad / Unvan *', 'Korunan form değeri')
+        await click(action, '.feature-page'); await checkDialog(); await click('Sayfada Kal')
+        await unchanged(path, 'Ad / Unvan *', 'Korunan form değeri')
+        await click(action, '.feature-page'); await checkDialog(); await click('Kaydetmeden Çık')
+        await until(async () => (await state()).path === target)
+        await noDialog(); assert.equal((await state()).writes.length, 0)
+      }
+    }
+    const path = `/app/definitions/${kind}/new`
+    await mount(path); await field('Ad / Unvan *', 'Tek gönderim')
+    await evaluate(() => {
+      window.deferSave = true
+      const form = document.querySelector('form.definition-form')
+      form.requestSubmit(); form.requestSubmit()
+    })
+    await until(async () => (await state()).writes.length === 1)
+    assert.equal(await evaluate(() => document.querySelector('form.definition-form .primary-button').disabled), true)
+    await evaluate(() => document.querySelector('form.definition-form').requestSubmit())
+    assert.equal((await state()).writes.length, 1)
+    await evaluate(() => window.finishSave())
+    await until(async () => (await state()).path === `/app/definitions/${kind}/saved`)
+    await noDialog(); assert.equal((await state()).nativeDirty, false)
+    await evaluate(target => window.goTo(target), `/app/definitions/${kind}`); await noDialog()
+
+    await mount(path); await field('Ad / Unvan *', 'Yeniden deneme')
+    await evaluate(() => { window.failSave = true })
+    await click('Kaydet', '.feature-page')
+    await until(() => evaluate(() => !!document.querySelector('.page-error')))
+    const firstKey = (await state()).writes[0].submissionKey
+    assert.ok(firstKey)
+    await click('Vazgeç', '.feature-page'); await checkDialog(); await click('Sayfada Kal')
+    assert.equal(await fieldValue('Ad / Unvan *'), 'Yeniden deneme')
+    await evaluate(() => { window.failSave = false })
+    await click('Kaydet', '.feature-page')
+    await until(async () => (await state()).path === `/app/definitions/${kind}/saved`)
+    assert.equal((await state()).writes.length, 2)
+    assert.equal((await state()).writes[1].submissionKey, firstKey)
+    await noDialog(); assert.equal((await state()).nativeDirty, false)
+    console.log(`PASS renderer: ${kind} create/edit navigation, same-tick submission lock, failed retry and save clearing`)
+  }
+  if (partiesOnly) {
+    assert.deepEqual(rendererErrors, [])
+    win.webContents.debugger.detach(); win.destroy(); return
+  }
+
+  for (const path of ['/app/receiving/new', '/app/sales/new']) {
+    await mount(path)
+    await evaluate(() => {
+      window.deferSave = true
+      const form = document.querySelector('form.feature-page')
+      form.requestSubmit(); form.requestSubmit()
+    })
+    await until(async () => (await state()).writes.length === 1)
+    assert.equal(await evaluate(() => document.querySelector('form.feature-page .primary-button').disabled), true)
+    await evaluate(() => document.querySelector('form.feature-page').requestSubmit())
+    assert.equal((await state()).writes.length, 1)
+    await evaluate(() => window.finishSave())
+    await until(async () => (await state()).path === path.replace('/new', '/saved'))
+    await noDialog()
+    console.log(`PASS renderer: ${path} same-tick draft submission remains single`)
+  }
+  await mount('/app/subscription')
+  await until(() => evaluate(() => !!document.querySelector('.subscription-package-card button')))
+  await evaluate(() => {
+    window.deferSave = true
+    const button = document.querySelector('.subscription-package-card button')
+    button.click(); button.click()
+  })
+  await until(async () => (await state()).writes.length === 1)
+  assert.equal(await evaluate(() => document.querySelector('.subscription-package-card button').disabled), true)
+  await evaluate(() => window.finishSave())
+  await until(() => evaluate(() => !!document.querySelector('.subscription-order-card')))
+  await mount('/app/subscription')
+  await until(() => evaluate(() => !!document.querySelector('.subscription-package-card button')))
+  await evaluate(() => { window.failSave = true })
+  await click('Satın Alma Talebi Oluştur')
+  await until(() => evaluate(() => !!document.querySelector('.page-error')))
+  await evaluate(() => { window.failSave = false })
+  await click('Satın Alma Talebi Oluştur')
+  await until(() => evaluate(() => !!document.querySelector('.subscription-order-card')))
+  assert.equal((await state()).writes.length, 2)
+  console.log('PASS renderer: subscription order same-tick lock and failed retry')
+  if (remediationOnly) {
+    assert.deepEqual(rendererErrors, [])
+    win.webContents.debugger.detach(); win.destroy(); return
   }
 
   for (const [path, label, cancel, target] of [

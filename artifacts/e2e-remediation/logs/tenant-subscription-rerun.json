@@ -1,0 +1,8 @@
+{
+  "id": "tenant-subscription-rerun",
+  "command": "npm run test:tenant-subscription",
+  "cwd": "desktop",
+  "exitCode": 0,
+  "durationSeconds": 1.077,
+  "finishedAt": "2026-09-13T09:17:00.145Z"
+}

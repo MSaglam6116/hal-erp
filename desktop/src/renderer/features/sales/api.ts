@@ -4,8 +4,8 @@ import type { BranchInventoryResponse, CommercialRulePreviewResponse, CreateSale
 export const salesApi = {
   listSales: (branchId: string) => apiRequest<SaleResponse[]>(`/api/branches/${branchId}/sales`),
   searchSales: (branchId: string, query: string) => apiRequest<PageResponse<SaleResponse>>(`/api/branches/${branchId}/sales/search?${query}`),
-  createSale: (branchId: string, payload: CreateSaleRequest) =>
-    apiRequest<SaleResponse>(`/api/branches/${branchId}/sales`, { method: 'POST', body: JSON.stringify(payload) }),
+  createSale: (branchId: string, payload: CreateSaleRequest, submissionKey?: string) =>
+    apiRequest<SaleResponse>(`/api/branches/${branchId}/sales`, { method: 'POST', headers: submissionKey ? { 'Idempotency-Key': submissionKey } : undefined, body: JSON.stringify(payload) }),
   getSale: (saleId: string) => apiRequest<SaleResponse>(`/api/sales/${saleId}`),
   updateSale: (saleId: string, payload: UpdateSaleRequest) =>
     apiRequest<SaleResponse>(`/api/sales/${saleId}`, { method: 'PUT', body: JSON.stringify(payload) }),

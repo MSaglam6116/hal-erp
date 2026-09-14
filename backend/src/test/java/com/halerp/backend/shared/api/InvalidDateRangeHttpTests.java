@@ -11,6 +11,7 @@ import com.halerp.backend.report.application.OperationalReportService;
 import com.halerp.backend.sale.api.SaleController;
 import com.halerp.backend.sale.application.SaleService;
 import com.halerp.backend.shared.application.InvalidDateRangeException;
+import com.halerp.backend.shared.application.CreateSubmissionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -44,9 +45,9 @@ class InvalidDateRangeHttpTests {
         doThrow(new InvalidDateRangeException()).when(operational).summary(any(), any(), any());
 
         mvc = standaloneSetup(
-                new SaleController(sales),
-                new GoodsReceiptController(receipts),
-                new FinancialController(mock(FinancialTransactionService.class), financial),
+                new SaleController(sales, mock(CreateSubmissionService.class)),
+                new GoodsReceiptController(receipts, mock(CreateSubmissionService.class)),
+                new FinancialController(mock(FinancialTransactionService.class), financial, mock(CreateSubmissionService.class)),
                 new ReportController(operational, mock(AdvancedReportService.class)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();

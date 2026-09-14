@@ -1,3 +1,4 @@
+import { useCreateSubmission } from '../../shared/useCreateSubmission'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
@@ -10,6 +11,7 @@ import type { BranchInventoryResponse, SaleFormValues } from './types'
 export function NewSalePage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
   const navigate = useNavigate()
+  const submission = useCreateSubmission()
   const [inventory, setInventory] = useState(new Map<string, BranchInventoryResponse>())
   const [pageError, setPageError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -44,7 +46,7 @@ export function NewSalePage(): React.JSX.Element {
   return <><SaleForm mode="create" branchLabel={`${selectedBranch.code} · ${selectedBranch.name}`}
     organizationId={currentUser.organizationId} initialValues={initialValues} persistedManualRules={[]} inventory={inventory}
     loadingLookups={loading} refreshingStock={refreshingStock} onRefreshStock={() => void loadInventory()}
-    onSubmit={payload => salesApi.createSale(selectedBranch.id, payload)}
+    onSubmit={payload => submission.execute({branchId: selectedBranch.id, payload}, key => salesApi.createSale(selectedBranch.id, payload, key))}
     onSaved={created => navigate(`/app/sales/${created.id}`)} />
     {pageError && <div className="page-error" role="alert">{pageError}</div>}</>
 }

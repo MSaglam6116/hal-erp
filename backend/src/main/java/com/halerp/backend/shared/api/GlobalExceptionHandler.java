@@ -63,6 +63,17 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(InsufficientStockException.class)
+    public ResponseEntity<ApiErrorResponse> handleInsufficientStock(InsufficientStockException exception,
+                                                                   HttpServletRequest request) {
+        org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class).debug("{}", exception.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(Instant.now(), 409,
+                "Yetersiz stok", exception.userMessage(), request.getRequestURI(), Map.of(), "INSUFFICIENT_STOCK",
+                Map.of("productLabel", exception.getProductLabel(), "unit", exception.getUnit().name(),
+                        "requested", exception.getRequested().toPlainString(),
+                        "available", exception.getAvailable().toPlainString())));
+    }
+
     @ExceptionHandler(com.halerp.backend.platform.application.PlatformCatalogException.class)
     public ResponseEntity<ApiErrorResponse> handlePlatformCatalog(
             com.halerp.backend.platform.application.PlatformCatalogException exception, HttpServletRequest request) {
@@ -113,7 +124,6 @@ public class GlobalExceptionHandler {
             GoodsReceiptReversalConflictException.class,
             DuplicateSaleNumberException.class,
             InvalidSaleStateException.class,
-            InsufficientStockException.class,
             SaleProductUnitMismatchException.class,
             DuplicateSaleItemException.class,
             InactiveSaleMasterDataException.class,

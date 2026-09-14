@@ -1,0 +1,8 @@
+{
+  "id": "unsaved-changes",
+  "command": "npm run test:unsaved-changes",
+  "cwd": "desktop",
+  "exitCode": 0,
+  "durationSeconds": 3.455,
+  "finishedAt": "2026-09-13T07:31:40.365Z"
+}
