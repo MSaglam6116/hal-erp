@@ -133,7 +133,15 @@ async function browserTests(app, BrowserWindow, protocol) {
     if (!element) throw new Error(`Missing action: ${text}`)
     element.focus(); element.click()
   }, text, scope)
-  const field = (label, value) => evaluate((label, value) => {
+  const field = async (label, value) => {
+    // The optional receipt note sits behind a "+ Not ekle" link until it is needed.
+    if (label === 'Not' || label === 'Notlar') {
+      await evaluate(() => { [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '+ Not ekle')?.click() })
+      await new Promise(resolve => setTimeout(resolve, 60))
+    }
+    return fieldNow(label, value)
+  }
+  const fieldNow = (label, value) => evaluate((label, value) => {
     const root = document.querySelector('[role="dialog"]') || document
     const input = window.findTestField(label, root)
     if (!input || input.disabled || !input.checkVisibility()) throw new Error(`Missing field: ${label}`)
@@ -173,8 +181,8 @@ async function browserTests(app, BrowserWindow, protocol) {
 
   for (const kind of ['customers', 'producers']) {
     for (const [suffix, actions, target] of [
-      ['new', ['Listeye Dön', 'Vazgeç'], `/app/definitions/${kind}`],
-      [`${kind === 'customers' ? 'customer-a' : 'producer-a'}/edit`, ['Detaya Dön', 'Vazgeç'], `/app/definitions/${kind}/${kind === 'customers' ? 'customer-a' : 'producer-a'}`]
+      ['new', ['Vazgeç'], `/app/definitions/${kind}`],
+      [`${kind === 'customers' ? 'customer-a' : 'producer-a'}/edit`, ['Vazgeç'], `/app/definitions/${kind}/${kind === 'customers' ? 'customer-a' : 'producer-a'}`]
     ]) {
       for (const action of actions) {
         const path = `/app/definitions/${kind}/${suffix}`
@@ -243,9 +251,14 @@ async function browserTests(app, BrowserWindow, protocol) {
   }
   await mount('/app/subscription')
   await until(() => evaluate(() => !!document.querySelector('.subscription-package-card button')))
+  await evaluate(() => { document.querySelector('#subscription-packages summary').click() })
+  await until(() => evaluate(() => document.querySelector('.subscription-package-card button').checkVisibility()))
+  // Choosing a package asks for confirmation first; only the confirmation creates the order.
+  await evaluate(() => { document.querySelector('.subscription-package-card button').click() })
+  await until(() => evaluate(() => !!document.querySelector('[role="dialog"]')))
   await evaluate(() => {
     window.deferSave = true
-    const button = document.querySelector('.subscription-package-card button')
+    const button = [...document.querySelectorAll('[role="dialog"] button')].find(item => item.textContent.trim() === 'Siparişi oluştur')
     button.click(); button.click()
   })
   await until(async () => (await state()).writes.length === 1)
@@ -254,11 +267,17 @@ async function browserTests(app, BrowserWindow, protocol) {
   await until(() => evaluate(() => !!document.querySelector('.subscription-order-card')))
   await mount('/app/subscription')
   await until(() => evaluate(() => !!document.querySelector('.subscription-package-card button')))
+  await evaluate(() => { document.querySelector('#subscription-packages summary').click() })
+  await until(() => evaluate(() => document.querySelector('.subscription-package-card button').checkVisibility()))
   await evaluate(() => { window.failSave = true })
-  await click('Satın Alma Talebi Oluştur')
+  await click('Bu paketi seç')
+  await until(() => evaluate(() => !!document.querySelector('[role="dialog"]')))
+  await click('Siparişi oluştur')
   await until(() => evaluate(() => !!document.querySelector('.page-error')))
   await evaluate(() => { window.failSave = false })
-  await click('Satın Alma Talebi Oluştur')
+  await click('Bu paketi seç')
+  await until(() => evaluate(() => !!document.querySelector('[role="dialog"]')))
+  await click('Siparişi oluştur')
   await until(() => evaluate(() => !!document.querySelector('.subscription-order-card')))
   assert.equal((await state()).writes.length, 2)
   console.log('PASS renderer: subscription order same-tick lock and failed retry')

@@ -10,6 +10,8 @@ import { salesApi } from './api'
 import { SaleStatusBadge } from './components/SaleStatusBadge'
 import type { CustomerResponse, ProductResponse, SaleResponse } from './types'
 import { NotesSection } from '../operational/NotesSection'
+import { useNotify } from '../../shared/notifications'
+import { InfoTip } from '../../shared/InfoTip'
 
 type PendingAction = 'complete' | 'cancel' | null
 
@@ -43,12 +45,14 @@ export function SaleDetailPage(): React.JSX.Element {
   const saleCustomer=customers.find(row=>row.id===sale?.customerId)
   const productNames = useMemo(() => new Map(products.map(row => [row.id, `${row.code} · ${row.name}`])), [products])
 
+  const notify = useNotify()
   async function runAction(): Promise<void> {
     if (!saleId || !pendingAction) return
     if (!setBusy(true)) return; setError(null)
     try {
       if (pendingAction === 'complete') await salesApi.completeSale(saleId)
       else await salesApi.cancelSale(saleId)
+      notify.success(pendingAction === 'complete' ? 'Satış tamamlandı. Stok ve cari hareketleri işlendi.' : 'Satış iptal edildi. Stok ve cari etkileri ters kayıtlarla geri alındı.')
       setPendingAction(null)
       await load()
     } catch (caught) { setPendingAction(null); setError(errorMessage(caught, pendingAction === 'complete'
@@ -59,13 +63,13 @@ export function SaleDetailPage(): React.JSX.Element {
 
   if (!selectedBranch) return <div className="feature-page"><div className="empty-state table-card"><strong>Satış için erişilebilir şube bulunmuyor.</strong></div></div>
   if (loading && !sale) return <div className="feature-page"><div className="loading-state page-loading">Satış yükleniyor…</div></div>
-  if (!sale) return <div className="feature-page"><header className="page-header"><div><h1>Satış</h1></div><Link className="secondary-link" to="/app/sales">Listeye Dön</Link></header>{error && <div className="page-error">{error}</div>}</div>
+  if (!sale) return <div className="feature-page"><header className="page-header"><div><h1>Satış</h1></div></header>{error && <div className="page-error">{error}</div>}</div>
 
   return (
     <div className="feature-page">
       <header className="page-header">
         <div><p className="eyebrow">Satış Detayı</p><div className="title-with-status"><h1>{sale.saleNumber}</h1><SaleStatusBadge status={sale.status} /></div></div>
-        <div className="toolbar-actions"><Link className="secondary-link" to="/app/sales">Listeye Dön</Link><Link className="secondary-link" to={`/app/reminders/new?entityType=SALE&entityId=${sale.id}`}>Hatırlatma Oluştur</Link><button className="secondary-button" onClick={()=>window.print()}>Dahili Belgeyi Yazdır / PDF</button>
+        <div className="toolbar-actions"><Link className="secondary-link" to={`/app/reminders/new?entityType=SALE&entityId=${sale.id}`}>Hatırlatma Oluştur</Link><button className="secondary-button" onClick={()=>window.print()}>Dahili Belgeyi Yazdır / PDF</button>
           {sale.status === 'DRAFT' && <Link className="secondary-link" to={`/app/sales/${sale.id}/edit`}>Taslağı Düzenle</Link>}
           {sale.status === 'DRAFT' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Taslağı İptal Et</button>}
           {sale.status === 'COMPLETED' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Satışı İptal Et</button>}
@@ -83,7 +87,7 @@ export function SaleDetailPage(): React.JSX.Element {
         <div className="detail-item"><span>Son Güncelleme</span><strong>{formatDateTime(sale.updatedAt)}</strong></div>
         <div className="detail-item detail-wide"><span>Notlar</span><strong>{sale.notes || '—'}</strong></div>
       </section>
-      <section className="table-card detail-section"><div className="section-heading"><div><h2>Satış kalemleri</h2><p>Kalem toplamları kaydedilen miktar ve fiyatlara göre hesaplanmıştır.</p></div></div>
+      <section className="table-card detail-section"><div className="section-heading"><div><h2>Satış kalemleri<InfoTip text="Kalem toplamları kaydedilen miktar ve fiyatlara göre hesaplanmıştır." /></h2></div></div>
         <div className="table-scroll"><table className="data-table"><thead><tr><th>Ürün</th><th>Miktar</th><th>Birim Fiyat</th><th>Satır Toplamı</th><th>Not</th></tr></thead>
           <tbody>{sale.items.map(item => <ItemWithAllocations key={item.id} item={item} productName={productNames.get(item.productId) ?? 'Bilinmeyen ürün'} completed={sale.status !== 'DRAFT'} />)}</tbody></table></div>
       </section>

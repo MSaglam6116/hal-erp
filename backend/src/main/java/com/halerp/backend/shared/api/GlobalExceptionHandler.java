@@ -48,6 +48,18 @@ import com.halerp.backend.report.application.ReportExportLimitException;
 import com.halerp.backend.report.application.InvalidReportRequestException;
 import com.halerp.backend.user.application.*;
 import com.halerp.backend.treasury.application.*;
+import jakarta.servlet.ServletException;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.ErrorResponse;
+import tools.jackson.core.JacksonException;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -62,6 +74,7 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(InsufficientStockException.class)
     public ResponseEntity<ApiErrorResponse> handleInsufficientStock(InsufficientStockException exception,
@@ -243,13 +256,83 @@ public class GlobalExceptionHandler {
         return response(HttpStatus.FORBIDDEN, exception.getMessage(), request, Map.of());
     }
 
+    @ExceptionHandler(com.halerp.backend.auth.application.TooManyLoginAttemptsException.class)
+    public ResponseEntity<ApiErrorResponse> handleTooManyLogins(
+            com.halerp.backend.auth.application.TooManyLoginAttemptsException exception, HttpServletRequest request) {
+        long seconds = exception.retryAfterSeconds();
+        String wait = seconds < 90 ? seconds + " saniye" : ((seconds + 59) / 60) + " dakika";
+        HttpStatus status = HttpStatus.TOO_MANY_REQUESTS;
+        return ResponseEntity.status(status).header("Retry-After", String.valueOf(seconds))
+                .body(new ApiErrorResponse(Instant.now(), status.value(), status.getReasonPhrase(),
+                        "Çok fazla hatalı giriş denemesi yapıldı. Lütfen " + wait + " sonra tekrar deneyin.",
+                        request.getRequestURI(), Map.of(), "TOO_MANY_LOGIN_ATTEMPTS",
+                        Map.of("retryAfterSeconds", String.valueOf(seconds))));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiErrorResponse> handleValidation(MethodArgumentNotValidException exception,
                                                               HttpServletRequest request) {
         Map<String, String> errors = new LinkedHashMap<>();
         exception.getBindingResult().getFieldErrors().forEach(error ->
                 errors.putIfAbsent(error.getField(), error.getDefaultMessage()));
-        return response(HttpStatus.BAD_REQUEST, "Request validation failed", request, errors);
+        exception.getBindingResult().getGlobalErrors().forEach(error ->
+                errors.putIfAbsent(error.getObjectName(), error.getDefaultMessage()));
+        return validationResponse(request, errors);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnreadableBody(HttpMessageNotReadableException exception,
+                                                                  HttpServletRequest request) {
+        String field = null;
+        for (Throwable cause = exception; cause != null && field == null; cause = cause.getCause()) {
+            if (cause instanceof JacksonException jackson && !jackson.getPath().isEmpty()) {
+                field = jackson.getPath().getLast().getPropertyName();
+            }
+            if (cause.getCause() == cause) break;
+        }
+        if (field == null) {
+            return validationResponse(request, Map.of(),
+                    "Gönderilen veri okunamadı. Lütfen bilgileri kontrol edip tekrar deneyin.");
+        }
+        return validationResponse(request, Map.of(field, "Bu alan için geçerli bir değer seçin veya girin."));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleDataIntegrity(DataIntegrityViolationException exception,
+                                                                 HttpServletRequest request) {
+        LOG.warn("Data integrity violation on {} {}: {}", request.getMethod(), request.getRequestURI(),
+                exception.getMostSpecificCause().getMessage());
+        String constraint = null;
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException hibernate) {
+                constraint = hibernate.getConstraintName();
+                break;
+            }
+            if (cause.getCause() == cause) break;
+        }
+        UniqueFieldMessages.Entry known = UniqueFieldMessages.find(constraint);
+        if (known != null) return conflict(request, known.field(), known.message());
+        if (exception instanceof DuplicateKeyException || (constraint != null && constraint.startsWith("uk_"))) {
+            return conflict(request, null, "Bu kayıt zaten mevcut.");
+        }
+        return conflict(request, null,
+                "İşlem mevcut kayıtlarla çakıştığı için tamamlanamadı. Sayfayı yenileyip tekrar deneyin.");
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception exception, HttpServletRequest request)
+            throws Exception {
+        // Security and Spring MVC exceptions keep their standard status mapping (401/403/404/405/415 ...).
+        if (exception instanceof AccessDeniedException || exception instanceof AuthenticationException
+                || exception instanceof ServletException || exception instanceof ErrorResponse) throw exception;
+        String reference = UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        LOG.error("Unhandled error [{}] on {} {}", reference, request.getMethod(), request.getRequestURI(), exception);
+        HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
+        return ResponseEntity.status(status).body(new ApiErrorResponse(Instant.now(), status.value(),
+                status.getReasonPhrase(),
+                "İşlem sırasında beklenmeyen bir hata oluştu. Lütfen tekrar deneyin. Sorun devam ederse destek ekibine "
+                        + reference + " referansını iletin.",
+                request.getRequestURI(), Map.of(), "UNEXPECTED_ERROR", Map.of("referenceId", reference)));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
@@ -257,6 +340,32 @@ public class GlobalExceptionHandler {
                                                                 HttpServletRequest request) {
         return response(HttpStatus.BAD_REQUEST,
                 "Invalid value for " + exception.getName(), request, Map.of());
+    }
+
+    private static ResponseEntity<ApiErrorResponse> validationResponse(HttpServletRequest request,
+                                                                        Map<String, String> errors) {
+        return validationResponse(request, errors, "Lütfen işaretli alanları kontrol edip tekrar deneyin.");
+    }
+
+    private static ResponseEntity<ApiErrorResponse> validationResponse(HttpServletRequest request,
+                                                                        Map<String, String> errors, String message) {
+        List<ApiErrorResponse.FieldError> fieldErrors = errors.entrySet().stream()
+                .map(entry -> new ApiErrorResponse.FieldError("VALIDATION_ERROR", entry.getKey(), entry.getValue()))
+                .toList();
+        HttpStatus status = HttpStatus.BAD_REQUEST;
+        return ResponseEntity.status(status).body(new ApiErrorResponse(Instant.now(), status.value(),
+                status.getReasonPhrase(), message, request.getRequestURI(), errors, "VALIDATION_ERROR", Map.of(),
+                fieldErrors));
+    }
+
+    private static ResponseEntity<ApiErrorResponse> conflict(HttpServletRequest request, String field, String message) {
+        HttpStatus status = HttpStatus.CONFLICT;
+        Map<String, String> errors = field == null ? Map.of() : Map.of(field, message);
+        List<ApiErrorResponse.FieldError> fieldErrors = field == null ? List.of()
+                : List.of(new ApiErrorResponse.FieldError("DUPLICATE_VALUE", field, message));
+        return ResponseEntity.status(status).body(new ApiErrorResponse(Instant.now(), status.value(),
+                status.getReasonPhrase(), message, request.getRequestURI(), errors, "DUPLICATE_VALUE", Map.of(),
+                fieldErrors));
     }
 
     private static ResponseEntity<ApiErrorResponse> response(HttpStatus status, String message,

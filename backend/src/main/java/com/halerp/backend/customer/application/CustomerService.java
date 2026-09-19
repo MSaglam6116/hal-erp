@@ -1,5 +1,7 @@
 package com.halerp.backend.customer.application;
 
+import com.halerp.backend.shared.validation.InputRules;
+
 import com.halerp.backend.customer.api.dto.*;
 import com.halerp.backend.customer.domain.Customer;
 import com.halerp.backend.customer.persistence.CustomerRepository;
@@ -39,7 +41,7 @@ public class CustomerService {
                 .orElseThrow(() -> new OrganizationNotFoundException(organizationId));
         Customer customer = new Customer(organization, request.customerType(), request.name().trim(),
                 trimToNull(request.nationalId()), trimToNull(request.taxNumber()), trimToNull(request.taxOffice()),
-                trimToNull(request.phone()), trimToNull(request.email()), trimToNull(request.city()),
+                InputRules.normalizePhone(request.phone()), InputRules.normalizeEmail(request.email()), trimToNull(request.city()),
                 trimToNull(request.district()), trimToNull(request.address()));
         customer = customerRepository.saveAndFlush(customer);
         auditService.record(organizationId, null, AuditEntityType.CUSTOMER, customer.getId(),
@@ -77,7 +79,7 @@ public class CustomerService {
                 .orElseThrow(() -> new CustomerNotFoundException(id));
         requireCurrentOrganization(customer.getOrganization().getId());
         String name = request.name().trim();
-        String taxOffice = trimToNull(request.taxOffice()); String phone = trimToNull(request.phone());
+        String taxOffice = trimToNull(request.taxOffice()); String phone = InputRules.normalizePhone(request.phone());
         String email = normalizeEmail(request.email()); String city = trimToNull(request.city());
         String district = trimToNull(request.district()); String address = trimToNull(request.address());
         List<String> changed = new ArrayList<>();

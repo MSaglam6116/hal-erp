@@ -10,6 +10,7 @@ import { formatDate, formatDateTime, formatMoney, formatQuantity, formatUnitCost
 import type { GoodsReceiptResponse, ProducerResponse, ProductResponse } from './types'
 import { NotesSection } from '../operational/NotesSection'
 import { lineMoney } from '../../shared/documentMath'
+import { useNotify } from '../../shared/notifications'
 
 type PendingAction = 'complete' | 'cancel' | 'reverse' | null
 
@@ -24,7 +25,7 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<PendingAction>(null)
   const [acting, setActing] = useSubmissionLock()
-  const [success, setSuccess] = useState<string | null>(null)
+  const notify = useNotify(); const setSuccess = (message: string | null): void => { if (message) notify.success(message) }
 
   const load = useCallback(async () => {
     if (!receiptId || !currentUser) return
@@ -66,6 +67,8 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
       if (pendingAction === 'complete') await receivingApi.completeReceipt(receipt.id)
       else if (pendingAction === 'cancel') await receivingApi.cancelReceipt(receipt.id)
       else await receivingApi.reverseReceipt(receipt.id)
+      if (pendingAction === 'complete') notify.success('Mal kabul tamamlandı. Lotlar ve stok hareketleri oluşturuldu.')
+      else if (pendingAction === 'cancel') notify.success('Mal kabul iptal edildi.')
       if (pendingAction === 'reverse') {
         setSuccess('Tersine alındı. Orijinal işlem geçmişi korunmuştur; stok ve cari etkileri ters kayıtlarla dengelenmiştir.')
       }
@@ -97,7 +100,7 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
         </div>
       </header>
       {error && <div className="page-error" role="alert">{error}</div>}
-      {success && <div className="success-message" role="status">{success}</div>}
+      
       {receipt && <>
         <section className="detail-grid form-card">
           <Detail label="Üretici" value={producerName ?? 'Üretici kaydı'} />

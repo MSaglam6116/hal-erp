@@ -7,7 +7,7 @@ export function StatusBadge({ active }: { active: boolean }): React.JSX.Element 
 }
 export function OrganizationNotice(): React.JSX.Element { return <div className="organization-notice">Tanımlar organizasyon genelinde kullanılır; şube seçimi bu listeyi değiştirmez.</div> }
 export function Field({ label, error, wide, children }: PropsWithChildren<{ label: string; error?: string; wide?: boolean }>): React.JSX.Element {
-  return <label className={`field${wide ? ' field-wide' : ''}`}><span>{label}</span>{children}{error && <span className="field-error">{error}</span>}</label>
+  return <label className={`field${wide ? ' field-wide' : ''}`}><span>{label}</span>{children}{error && <span className="field-error" role="alert">{error}</span>}</label>
 }
 export function canMutate(roles: string[]): boolean { return roles.includes('ORG_ADMIN') || roles.includes('MANAGER') }
 export function useCanMutate(): boolean { return canMutate(useAuth().currentUser?.roles ?? []) }

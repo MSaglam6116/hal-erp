@@ -140,3 +140,5 @@ export interface SaleFormValues {
   selectedManualCommercialRuleIds: string[]
 }
 export interface PageResponse<T> { content: T[]; number: number; totalElements: number; totalPages: number; first: boolean; last: boolean }
+
+export interface LastPrice { productId: string; unit: string; unitPrice: string | number; saleDate: string; saleNumber: string }

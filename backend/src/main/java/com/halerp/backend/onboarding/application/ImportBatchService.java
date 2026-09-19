@@ -1,5 +1,7 @@
 package com.halerp.backend.onboarding.application;
 
+import com.halerp.backend.shared.validation.InputRules;
+
 import com.halerp.backend.audit.application.AuditService;
 import com.halerp.backend.audit.domain.*;
 import com.halerp.backend.onboarding.api.dto.*;
@@ -107,7 +109,7 @@ public class ImportBatchService {
             String normalized = value == null ? "" : value.trim();
             if (Set.of("code","product_code","branch_code","unit","type").contains(key)) normalized = normalized.toUpperCase(Locale.ROOT);
             if (key.equals("email")) normalized = normalized.toLowerCase(Locale.ROOT);
-            if (key.equals("phone")) normalized = normalized.replaceAll("[ ()-]", ""); result.put(key, normalized);
+            if (key.equals("phone")) { String phone = InputRules.normalizePhone(normalized); if (phone != null) normalized = phone; } result.put(key, normalized);
         }); return result;
     }
     private static String duplicateKey(ImportType type, Map<String,String> d) {

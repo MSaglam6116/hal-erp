@@ -156,7 +156,7 @@ test('Aboneliğim renders its two commercial sections and the immutable current 
 
   assert.ok((html.match(/<section\b/g) ?? []).length >= 3)
   for (const text of [
-    'Aboneliğim', 'Mevcut Aboneliğim', 'Abonelik Durumu', 'Kullanıma Açık Paketler', 'Satın Alma Taleplerim',
+    'Aboneliğim', 'Mevcut paket', 'Abonelik Durumu', 'Aboneliği uzat veya paket seç', 'Siparişlerim',
     currentSubscription.productSku, currentSubscription.productName, 'Aktif', '45 gün', '17 gün kaldı',
     'Net Ücret', 'KDV Dahil', '1.234,50', '1.481,40',
     'Abonelik oluşturulurken kaydedilen fiyat koşullarıdır; güncel paket fiyatından yeniden hesaplanmaz.'
@@ -221,7 +221,7 @@ test('only active-visible packages supplied by the overview are rendered', () =>
 
 test('package cards are data-driven and the renderer contains no hardcoded package SKU', () => {
   const tree = parseTsx(pageSource, { sourceType: 'module', plugins: ['typescript', 'jsx'] })
-  const domainEnums = new Set(['ORG_ADMIN', 'MANAGER', 'AWAITING_PAYMENT', 'PAYMENT_REPORTED', 'APPROVED', 'REJECTED', 'CANCELLED'])
+  const domainEnums = new Set(['ORG_ADMIN', 'MANAGER', 'AWAITING_PAYMENT', 'PAYMENT_REPORTED', 'APPROVED', 'REJECTED', 'CANCELLED', 'ACTIVE', 'EXPIRED', 'SUSPENDED', 'CRITICAL', 'EXPIRING_SOON'])
   const possibleSkuLiterals = []
   visit(tree, node => {
     if (node.type === 'StringLiteral' && /^[A-Z0-9][A-Z0-9_-]{2,}$/.test(node.value) && !domainEnums.has(node.value)) {
@@ -273,7 +273,23 @@ test('non-commercial tenant roles retain recovery status but cannot see package 
 
   assert.equal((html.match(/<section\b/g) ?? []).length, 1)
   assert.ok(html.includes('Abonelik Durumu'))
-  assert.ok(!html.includes('Kullanıma Açık Paketler'))
+  assert.ok(!html.includes('Aboneliği uzat veya paket seç'))
   assert.ok(!html.includes('subscription-price-snapshot'))
   assert.ok(!html.includes(pricedPackage.name))
+})
+
+test('the package the organization already owns is marked and offers an extension', () => {
+  const owned = { ...pricedPackage, id: 'historic-product' }
+  const html = renderPage({ overview: { currentSubscription, packages: [owned, noPricePackage] } })
+
+  assert.equal((html.match(/Şu an bu pakete sahipsiniz/g) ?? []).length, 1)
+  assert.ok(html.includes('Süreyi uzat'))
+  assert.equal((html.match(/Bu paketi seç/g) ?? []).length, 1)
+})
+
+test('without a matching package nothing is marked as owned', () => {
+  const html = renderPage({ overview: { currentSubscription, packages: [pricedPackage] } })
+
+  assert.ok(!html.includes('Şu an bu pakete sahipsiniz'))
+  assert.ok(!html.includes('Süreyi uzat'))
 })

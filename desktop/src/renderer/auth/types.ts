@@ -38,6 +38,8 @@ export interface CurrentUser {
   accessibleBranches: AccessibleBranch[]
   createdAt: string
   updatedAt: string
+  organizationCode?: string | null
+  organizationName?: string | null
 }
 
 export interface PlatformCurrentUser {
@@ -64,6 +66,7 @@ export interface ApiError {
   message: string
   path?: string
   validationErrors?: Record<string, string>
+  fieldErrors?: { code?: string; field: string; message: string }[]
   code?: string
   details?: Record<string, string>
 }

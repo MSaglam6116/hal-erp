@@ -20,8 +20,8 @@ public interface GoodsReceiptRepository extends JpaRepository<GoodsReceipt, UUID
     boolean existsByBranchIdAndReceiptNumber(UUID branchId, String receiptNumber);
     boolean existsByBranchIdAndReceiptNumberAndIdNot(UUID branchId, String receiptNumber, UUID id);
     List<GoodsReceipt> findAllByBranchIdOrderByReceiptDateDescCreatedAtDesc(UUID branchId);
-    @Query(value="select count(*) as \"transactionCount\", coalesce(sum(purchase_subtotal),0) as subtotal, coalesce(sum(charge_total),0) as \"chargeTotal\", coalesce(sum(producer_payable_amount),0) as \"totalAmount\" from goods_receipts where branch_id=:branchId and status='COMPLETED' and receipt_date>=coalesce(cast(:fromDate as date),receipt_date) and receipt_date<=coalesce(cast(:toDate as date),receipt_date)", nativeQuery=true)
-    TransactionReportProjection summarizeCompleted(@Param("branchId") UUID branchId,
+    @Query(value="select count(*) as \"transactionCount\", coalesce(sum(purchase_subtotal),0) as subtotal, coalesce(sum(charge_total),0) as \"chargeTotal\", coalesce(sum(producer_payable_amount),0) as \"totalAmount\" from goods_receipts where organization_id=:organizationId and branch_id=:branchId and status='COMPLETED' and receipt_date>=coalesce(cast(:fromDate as date),receipt_date) and receipt_date<=coalesce(cast(:toDate as date),receipt_date)", nativeQuery=true)
+    TransactionReportProjection summarizeCompleted(@Param("organizationId") UUID organizationId, @Param("branchId") UUID branchId,
             @Param("fromDate") LocalDate from, @Param("toDate") LocalDate to);
     long countByBranchIdAndStatus(UUID branchId, GoodsReceiptStatus status);
     boolean existsByBranchIdAndStatus(UUID branchId, GoodsReceiptStatus status);

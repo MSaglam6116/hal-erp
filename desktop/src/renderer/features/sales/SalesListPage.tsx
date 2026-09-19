@@ -1,3 +1,4 @@
+import { RefreshButton } from '../../shared/RefreshButton'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
@@ -8,6 +9,7 @@ import { SaleStatusBadge } from './components/SaleStatusBadge'
 import type { CustomerResponse, SaleResponse } from './types'
 import { useShortcutActions } from '../../shortcuts/KeyboardShortcutsContext'
 import { EmptyState } from '../../shared/EmptyState'
+import { useRememberedState } from '../../shared/rememberedState'
 
 export function SalesListPage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
@@ -15,9 +17,9 @@ export function SalesListPage(): React.JSX.Element {
   const [customers, setCustomers] = useState<CustomerResponse[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [filters, setFilters] = useState({ saleNumber: '', status: '', from: '', to: '', customerId: '' })
-  const [applied, setApplied] = useState(filters)
-  const [page, setPage] = useState(0)
+  const [filters, setFilters] = useRememberedState('sales.filters', { saleNumber: '', status: '', from: '', to: '', customerId: '' })
+  const [applied, setApplied] = useRememberedState('sales.applied', filters)
+  const [page, setPage] = useRememberedState('sales.page', 0)
   const [totalPages, setTotalPages] = useState(0)
   const [totalElements, setTotalElements] = useState(0)
   const pageRef = useRef<HTMLDivElement>(null)
@@ -44,9 +46,8 @@ export function SalesListPage(): React.JSX.Element {
   return (
     <div ref={pageRef} className="feature-page">
       <header className="page-header">
-        <div><p className="eyebrow">Satış</p><h1>Satışlar</h1><p>{selectedBranch.code} · {selectedBranch.name}</p></div>
-        <div className="toolbar-actions">
-          <button className="secondary-button" type="button" disabled={loading} onClick={() => void load()}>Yenile</button>
+        <div><p className="eyebrow">Satış</p><div className="title-row"><h1>Satışlar</h1><RefreshButton onClick={() => void load()} loading={loading} /></div><p>{selectedBranch.code} · {selectedBranch.name}</p></div>
+<div className="toolbar-actions">
           <Link className="primary-link" to="/app/sales/new">Yeni Satış</Link>
         </div>
       </header>

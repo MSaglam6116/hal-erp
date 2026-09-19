@@ -17,7 +17,7 @@ public class PlatformAuthController {
     public PlatformAuthController(AuthService authService) { this.authService = authService; }
 
     @PostMapping("/login")
-    public LoginResponse login(@Valid @RequestBody PlatformLoginRequest request) {
-        return authService.platformLogin(request);
+    public LoginResponse login(@Valid @RequestBody PlatformLoginRequest request, jakarta.servlet.http.HttpServletRequest http) {
+        return authService.platformLogin(request, http.getRemoteAddr());
     }
 }

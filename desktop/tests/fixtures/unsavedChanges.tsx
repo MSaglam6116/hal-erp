@@ -2,6 +2,7 @@ import React, { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { NotificationProvider } from '../../src/renderer/shared/notifications'
 import { UnsavedChangesProvider, useUnsavedChanges } from '../../src/renderer/shared/UnsavedChangesContext'
 import { KeyboardShortcutsProvider } from '../../src/renderer/shortcuts/KeyboardShortcutsContext'
 import { AppShell } from '../../src/renderer/routes/AppShell'
@@ -104,7 +105,7 @@ const root = createRoot(document.getElementById('root')!)
 testWindow.mountUnsavedTest = (path: string) => {
   testWindow.writes = []; testWindow.failSave = false; testWindow.deferSave = false
   flushSync(() => root.render(<React.StrictMode><MemoryRouter key={++version} initialEntries={['/app/return?from=history#row', path]}>
-    <UnsavedChangesProvider><KeyboardShortcutsProvider><Probe /><Routes>
+    <NotificationProvider><UnsavedChangesProvider><KeyboardShortcutsProvider><Probe /><Routes>
       <Route path="/app" element={<AppShell />}>
         <Route path="definitions/customers/new" element={<NewPartyPage kind="customer" />} />
         <Route path="definitions/producers/new" element={<NewPartyPage kind="producer" />} />
@@ -120,6 +121,6 @@ testWindow.mountUnsavedTest = (path: string) => {
         <Route path="subscription" element={<SubscriptionPage />} />
         <Route path="*" element={<p>Hedef sayfa</p>} />
       </Route>
-    </Routes></KeyboardShortcutsProvider></UnsavedChangesProvider>
+    </Routes></KeyboardShortcutsProvider></UnsavedChangesProvider></NotificationProvider>
   </MemoryRouter></React.StrictMode>))
 }

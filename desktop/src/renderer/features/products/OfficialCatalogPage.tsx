@@ -1,3 +1,4 @@
+import { RefreshButton } from '../../shared/RefreshButton'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
@@ -50,7 +51,7 @@ export function OfficialCatalogPage(): React.JSX.Element {
       <label className="field"><span>İşletmedeki durum</span><select value={active} onChange={e => { setActive(e.target.value); setPage(0) }}>
         <option value="">Tüm resmi ürünler</option><option value="true">Aktif</option><option value="false">Pasif</option>
       </select></label>
-      <button className="secondary-button" disabled={loading} onClick={() => setRevision(value => value + 1)}>Yenile</button>
+      <RefreshButton onClick={() => setRevision(value => value + 1)} loading={loading} />
     </section>
     <p className="muted">Aktif ürünler Mal Kabul ve Satış ürün seçiminde kullanılabilir. Durum değişiklikleri yalnızca bu işletmeyi etkiler.</p>
     {error && <div className="page-error" role="alert">{error}</div>}

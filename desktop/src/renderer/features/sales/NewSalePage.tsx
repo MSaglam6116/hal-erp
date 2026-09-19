@@ -43,7 +43,7 @@ export function NewSalePage(): React.JSX.Element {
   }, [currentUser, selectedBranch])
 
   if (!selectedBranch || !currentUser) return <div className="feature-page"><div className="empty-state table-card"><strong>Satış için erişilebilir şube bulunmuyor.</strong></div></div>
-  return <><SaleForm mode="create" branchLabel={`${selectedBranch.code} · ${selectedBranch.name}`}
+  return <><SaleForm mode="create" branchId={selectedBranch.id} branchLabel={`${selectedBranch.code} · ${selectedBranch.name}`}
     organizationId={currentUser.organizationId} initialValues={initialValues} persistedManualRules={[]} inventory={inventory}
     loadingLookups={loading} refreshingStock={refreshingStock} onRefreshStock={() => void loadInventory()}
     onSubmit={payload => submission.execute({branchId: selectedBranch.id, payload}, key => salesApi.createSale(selectedBranch.id, payload, key))}

@@ -6,13 +6,14 @@ import { formatMoney } from '../../../shared/format'
 import { currentAccountsApi } from '../api'
 import { balanceLabel, decimalSign } from '../format'
 import type { CustomerResponse, PartyBalanceResponse, PartyType, ProducerResponse } from '../types'
+import { useRememberedState } from '../../../shared/rememberedState'
 
 type Party = CustomerResponse | ProducerResponse
 export function AccountsListPage({ type }: { type: PartyType }): React.JSX.Element {
   const { currentUser } = useAuth()
   const [parties, setParties] = useState<Party[]>([])
   const [balances, setBalances] = useState<PartyBalanceResponse[]>([])
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useRememberedState(`accounts.${type}.search`, '')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const load = useCallback(async () => {

@@ -7,6 +7,7 @@ import { datetimeLocal, platformError, toIso } from './shared'
 import { subscriptionDurationLabel } from '../subscription/presentation'
 import { dateLabel, money, priceLabel } from './presentation'
 import type { AssignmentPreview, PlatformProduct, PlatformProvisioningResponse } from './types'
+import { passwordViolation, rules, validateFields } from '../../shared/validation'
 
 function createEmptyForm() {
   return {
@@ -52,7 +53,27 @@ export function PlatformOrganizationCreatePage(): React.JSX.Element {
   if (!platformUser) return <Navigate to="/app" replace />
   const assignableProducts = products.filter(product => product.currentPrice !== null)
   const field = (name: keyof typeof form) => ({ value: form[name], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm(old => ({ ...old, [name]: event.target.value })) })
+  function formProblems(): string | null {
+    const labels: Record<string, string> = {
+      organizationName: 'Organizasyon adı', companyName: 'Şirket adı', companyLegalName: 'Şirket unvanı', companyTaxNumber: 'Şirket vergi no',
+      companyPhone: 'Şirket telefonu', companyEmail: 'Şirket e-postası', branchName: 'Şube adı', branchCity: 'Şube şehri',
+      branchDistrict: 'Şube ilçesi', branchAddress: 'Şube adresi', branchPhone: 'Şube telefonu', adminEmail: 'Yönetici e-postası',
+      adminFirstName: 'Yönetici adı', adminLastName: 'Yönetici soyadı', adminPassword: 'İlk giriş parolası'
+    }
+    const problems = validateFields(form as unknown as Record<string, string>, {
+      organizationName: [rules.text], companyName: [rules.text], companyLegalName: [rules.text], companyTaxNumber: [rules.taxNumber],
+      companyPhone: [rules.phone], companyEmail: [rules.email], branchName: [rules.text], branchCity: [rules.text],
+      branchDistrict: [rules.text], branchAddress: [rules.text], branchPhone: [rules.phone], adminEmail: [rules.email],
+      adminFirstName: [rules.text], adminLastName: [rules.text]
+    })
+    const weak = form.adminPassword ? passwordViolation(form.adminPassword, form.adminUsername.trim()) : null
+    if (weak) problems.adminPassword = weak
+    const entries = Object.entries(problems)
+    return entries.length ? entries.map(([key, message]) => `${labels[key] ?? key}: ${message}`).join(' ') : null
+  }
   async function submit(): Promise<void> {
+    const problems = formProblems()
+    if (problems) { setError(problems); return }
     if (step < 4) {
       if (step === 3 && (!preview || previewLoading)) return
       setStep(old => old + 1); setError(null); return
@@ -93,7 +114,7 @@ export function PlatformOrganizationCreatePage(): React.JSX.Element {
         {step === 2 && <div className="form-grid">
           <label>Kullanıcı Adı<input maxLength={100} {...field('adminUsername')} required /></label><label>E-posta<input type="email" maxLength={150} {...field('adminEmail')} /></label>
           <label>Ad<input maxLength={100} {...field('adminFirstName')} required /></label><label>Soyad<input maxLength={100} {...field('adminLastName')} required /></label>
-          <label>İlk Giriş Parolası<input type="password" minLength={8} maxLength={64} autoComplete="new-password" {...field('adminPassword')} required /></label>
+          <label>İlk Giriş Parolası<input type="password" minLength={10} maxLength={64} autoComplete="new-password" {...field('adminPassword')} required /></label>
         </div>}
         {step === 3 && <div className="platform-summary">
           {catalogLoading ? <p role="status">Paketler yükleniyor…</p> : !assignableProducts.length ? <div className="empty-state"><strong>Atanabilecek aktif paket bulunamadı.</strong><p>Önce Paketler ekranından bir paket ve geçerli fiyat oluşturup aktifleştirin.</p><Link className="secondary-link" to="/app/platform/subscriptions">Paketlere Git</Link></div> : <>

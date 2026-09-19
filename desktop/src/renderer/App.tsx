@@ -41,7 +41,9 @@ import { DashboardPage } from './features/dashboard/DashboardPage'
 import { AuditPage } from './features/audit/AuditPage'
 import { ReportsPage } from './features/reports/ReportsPage'
 import { ReportTablePage } from './features/reports/ReportTablePage'
-import { DiagnosticsPage } from './features/support/DiagnosticsPage'
+import { CalendarPage } from './features/calendar/CalendarPage'
+import { SupportPage } from './features/support/SupportPage'
+import { SupportFaqPage } from './features/support/SupportFaqPage'
 import { NewTreasuryAccountPage, TreasuryAccountDetailPage, TreasuryListPage } from './features/treasury/TreasuryPages'
 import { NewTreasuryTransferPage, TreasuryTransferDetailPage, TreasuryTransferListPage } from './features/treasury/TreasuryTransferPages'
 import { ReminderDetailPage, ReminderFormPage, ReminderListPage } from './features/operational/ReminderPages'
@@ -139,7 +141,9 @@ export default function App(): React.JSX.Element {
         <Route path="reports/profitability/sales" element={<ReportTablePage kind="profitability/sales" />} />
         <Route path="reports/profitability/products" element={<ReportTablePage kind="profitability/products" />} />
         <Route path="reports/profitability/customers" element={<ReportTablePage kind="profitability/customers" />} />
-        <Route path="support" element={<DiagnosticsPage />} />
+        <Route path="calendar" element={<CalendarPage />} />
+        <Route path="support" element={<SupportPage />} />
+        <Route path="support/faq" element={<SupportFaqPage />} />
         <Route path="admin/onboarding" element={<OnboardingPage />} />
         </Route>
         <Route path="profile/security" element={<PasswordChangePage />} />

@@ -2,6 +2,7 @@ package com.halerp.backend.sale.api;
 
 import com.halerp.backend.shared.application.CreateSubmissionService;
 import com.halerp.backend.sale.api.dto.*;
+import com.halerp.backend.sale.application.SaleLastPriceService;
 import com.halerp.backend.sale.application.SaleService;
 import com.halerp.backend.shared.api.PageResponse;
 import jakarta.validation.Valid;
@@ -18,8 +19,11 @@ import java.util.*;
 public class SaleController {
     private final CreateSubmissionService submissions;
     private final SaleService saleService;
-    public SaleController(SaleService saleService, CreateSubmissionService submissions) {
-        this.submissions = submissions; this.saleService = saleService; }
+    private final SaleLastPriceService lastPriceService;
+    public SaleController(SaleService saleService, CreateSubmissionService submissions) { this(saleService, submissions, null); }
+    @org.springframework.beans.factory.annotation.Autowired
+    public SaleController(SaleService saleService, CreateSubmissionService submissions, SaleLastPriceService lastPriceService) {
+        this.submissions = submissions; this.saleService = saleService; this.lastPriceService = lastPriceService; }
     @PostMapping("/branches/{branchId}/sales")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES') and @accessControl.branch(#branchId)")
     public ResponseEntity<SaleResponse> create(@PathVariable UUID branchId,
@@ -28,6 +32,12 @@ public class SaleController {
         SaleResponse response = submissions.execute(submissionKey, "SALE:" + branchId, request, SaleResponse.class,
                 () -> saleService.create(branchId, request));
         return ResponseEntity.created(URI.create("/api/sales/" + response.id())).body(response);
+    }
+    @GetMapping("/branches/{branchId}/sales/last-prices")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES') and @accessControl.branch(#branchId) and @accessControl.customer(#customerId)")
+    public List<LastPriceResponse> lastPrices(@PathVariable UUID branchId, @RequestParam UUID customerId,
+                                              @RequestParam List<UUID> productIds) {
+        return lastPriceService.lastPrices(branchId, customerId, productIds);
     }
     @GetMapping("/branches/{branchId}/sales")
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES') and @accessControl.branch(#branchId)")

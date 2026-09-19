@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import App from './App'
 import { AuthProvider } from './auth/AuthContext'
+import { ErrorBoundary } from './shared/ErrorBoundary'
+import { NotificationProvider } from './shared/notifications'
 import { UnsavedChangesProvider } from './shared/UnsavedChangesContext'
 import { KeyboardShortcutsProvider } from './shortcuts/KeyboardShortcutsContext'
 import './styles/app.css'
@@ -18,11 +20,15 @@ async function start(): Promise<void> {
   configureApiBaseUrl(configuration.apiBaseUrl)
   root.render(
     <StrictMode>
-      <MemoryRouter>
-        <AuthProvider>
-          <UnsavedChangesProvider><KeyboardShortcutsProvider><App /></KeyboardShortcutsProvider></UnsavedChangesProvider>
-        </AuthProvider>
-      </MemoryRouter>
+      <ErrorBoundary>
+        <NotificationProvider>
+          <MemoryRouter>
+            <AuthProvider>
+              <UnsavedChangesProvider><KeyboardShortcutsProvider><App /></KeyboardShortcutsProvider></UnsavedChangesProvider>
+            </AuthProvider>
+          </MemoryRouter>
+        </NotificationProvider>
+      </ErrorBoundary>
     </StrictMode>
   )
 }

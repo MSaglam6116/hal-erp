@@ -1,3 +1,4 @@
+import { RefreshButton } from '../../shared/RefreshButton'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
@@ -16,7 +17,7 @@ export function PlatformDashboardPage(): React.JSX.Element {
   useEffect(() => { if (platformUser) void load() }, [platformUser, load])
   if (!platformUser) return <Navigate to="/app" replace />
   return <div className="feature-page platform-page">
-    <header className="page-header"><div><p className="eyebrow">HAL ERP Platform</p><h1>Ana Sayfa</h1><p>Organizasyonların ve aboneliklerin güncel durumu.</p></div><div className="toolbar-actions"><button className="secondary-button" disabled={loading} onClick={() => void load()}>Yenile</button><Link className="primary-link" to="/app/platform/organizations/new">+ Organizasyon Oluştur</Link></div></header>
+    <header className="page-header"><div><p className="eyebrow">HAL ERP Platform</p><div className="title-row"><h1>Ana Sayfa</h1><RefreshButton onClick={() => void load()} loading={loading} /></div><p>Organizasyonların ve aboneliklerin güncel durumu.</p></div><div className="toolbar-actions"><Link className="primary-link" to="/app/platform/organizations/new">+ Organizasyon Oluştur</Link></div></header>
     {error && <div className="page-error" role="alert">{error}</div>}
     {!data ? <div className="loading-state">{loading ? 'Platform özeti yükleniyor…' : 'Özet şu anda gösterilemiyor.'}</div> : <>
       <div className="platform-metrics">{[

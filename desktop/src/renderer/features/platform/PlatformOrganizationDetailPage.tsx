@@ -15,7 +15,7 @@ export function PlatformOrganizationDetailPage(): React.JSX.Element {
   useEffect(() => { if (!platformUser || !id) return; let live = true; platformApi.detail(id).then(result => { if (live) setData(result) }).catch(caught => { if (live) setError(platformError(caught, 'Organizasyon bilgileri yüklenemedi.')) }); return () => { live = false } }, [platformUser, id])
   if (!platformUser) return <Navigate to="/app" replace />
   const o = data?.organization, s = o?.subscription
-  return <div className="feature-page platform-page"><header className="page-header"><div><p className="eyebrow">Organizasyon</p><h1>{o?.name ?? 'Organizasyon Detayı'}</h1><p>{o?.code}</p></div><Link className="secondary-link" to="/app/platform/organizations">Listeye Dön</Link></header>
+  return <div className="feature-page platform-page"><header className="page-header"><div><p className="eyebrow">Organizasyon</p><h1>{o?.name ?? 'Organizasyon Detayı'}</h1><p>{o?.code}</p></div></header>
     {error && <div className="page-error" role="alert">{error}</div>}
     {!data || !o ? !error && <div className="loading-state">Organizasyon yükleniyor…</div> : <>
       <section className="form-card platform-summary"><dl className="platform-details"><div><dt>Organizasyon Durumu</dt><dd><span className={`status-badge ${o.active ? 'status-active' : 'status-inactive'}`}>{o.active ? 'Aktif' : 'Pasif'}</span></dd></div><div><dt>Oluşturulma</dt><dd>{dateLabel(o.createdAt)}</dd></div><div><dt>Kullanıcılar</dt><dd>{o.userCount} kullanıcı · {data.activeAdministrators} aktif yönetici</dd></div><div><dt>Aktif Şubeler</dt><dd>{o.branchCount}</dd></div></dl></section>

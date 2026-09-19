@@ -50,8 +50,8 @@ class BackendApplicationTests {
         UUID missingScope = UUID.randomUUID();
         LocalDate date = LocalDate.of(2026, 8, 29);
 
-        assertThat(sales.summarizeCompleted(missingScope, date, date).getTransactionCount()).isZero();
-        assertThat(receipts.summarizeCompleted(missingScope, date, date).getTransactionCount()).isZero();
+        assertThat(sales.summarizeCompleted(missingScope, missingScope, date, date).getTransactionCount()).isZero();
+        assertThat(receipts.summarizeCompleted(missingScope, missingScope, date, date).getTransactionCount()).isZero();
         assertThat(movements.summarizeMovementType(missingScope,
                 FinancialMovementType.CUSTOMER_COLLECTION, date, date)).isEqualByComparingTo("0");
     }

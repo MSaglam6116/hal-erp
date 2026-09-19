@@ -1,3 +1,5 @@
+import { RefreshButton } from '../../shared/RefreshButton'
+import { InfoTip } from '../../shared/InfoTip'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
@@ -6,11 +8,12 @@ import { formatQuantity, unitLabel } from '../../shared/format'
 import { inventoryApi } from './api'
 import { StockLevelBadge } from './components/StockLevelBadge'
 import type { BranchInventoryResponse } from './types'
+import { useRememberedState } from '../../shared/rememberedState'
 
 export function InventoryListPage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
   const [rows, setRows] = useState<BranchInventoryResponse[]>([])
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useRememberedState('inventory.search', '')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -33,14 +36,17 @@ export function InventoryListPage(): React.JSX.Element {
 
   if (!selectedBranch) return <div className="feature-page"><div className="empty-state table-card"><strong>Stok için erişilebilir şube bulunmuyor.</strong><p>Şube erişiminiz olmadan stok görüntülenemez.</p></div></div>
   return <div className="feature-page">
-    <header className="page-header"><div><p className="eyebrow">Envanter</p><h1>Stok</h1><p>{selectedBranch.code} · {selectedBranch.name}</p></div>
-      <div className="toolbar-actions"><Link className="secondary-link" to="/app/inventory/movements">Stok Hareketleri</Link>
+    <header className="page-header">
+      <div className="title-row"><h1>Stok<InfoTip align="start" text="Stok miktarları kesinleşmiş mal kabul, satış ve iade hareketlerine göre hesaplanır. Miktarlar farklı birimler arasında toplanmaz." /></h1><RefreshButton onClick={() => void load()} loading={loading} label="Stoku yenile" /></div>
+<div className="toolbar-actions">
+        <Link className="secondary-link" to="/app/inventory/movements">Stok Hareketleri</Link>
         <Link className="secondary-link" to="/app/inventory/summary">Satış / Stok Özeti</Link>
         <Link className="secondary-link" to="/app/inventory/transfers">Şube Transferleri</Link>
         {currentUser?.roles.some(role => role === 'ORG_ADMIN' || role === 'MANAGER') &&
           <Link className="primary-link" to="/app/inventory/adjustments/new">Stok Düzelt</Link>}
-        <button className="primary-button compact" type="button" disabled={loading} onClick={() => void load()}>{loading ? 'Yenileniyor…' : 'Stoku Yenile'}</button></div></header>
-    <section className="inventory-report-summary"><div className="section-heading"><div><p className="eyebrow">Güncel Durum</p><h2>Birim duyarlı stok özeti</h2></div><p>Miktarlar farklı birimler arasında toplanmaz.</p></div><div className="inventory-kpis"><div><span>Stok kalemi</span><strong>{rows.length}</strong></div><div><span>Pozitif stok</span><strong>{positiveCount}</strong></div><div><span>Sıfır bakiye</span><strong>{zeroCount}</strong></div><div><span>Farklı birim</span><strong>{unitCount}</strong></div></div><p>Stok miktarları kesinleşmiş mal kabul, satış ve iade hareketlerine göre hesaplanır.</p></section>
+      </div>
+    </header>
+    <section className="inventory-report-summary" aria-label="Stok özeti"><div className="inventory-kpis"><div><span>Stok kalemi</span><strong>{rows.length}</strong></div><div><span>Pozitif stok</span><strong>{positiveCount}</strong></div><div><span>Sıfır bakiye</span><strong>{zeroCount}</strong></div><div><span>Farklı birim</span><strong>{unitCount}</strong></div></div></section>
     <section className="inventory-toolbar"><label className="search-field"><span>Ürün ara</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Ürün kodu veya adı" /></label></section>
     {error && <div className="page-error" role="alert">{error}</div>}
     <section className="table-card table-scroll">{loading ? <div className="loading-state">Stok yükleniyor…</div> : filteredRows.length === 0 ?

@@ -46,7 +46,7 @@ export function InventoryOperationSummaryPage(): React.JSX.Element {
   return <div className="feature-page">
     <header className="page-header"><div><p className="eyebrow">Envanter · Operasyonel Görünüm</p><h1>Satış / Stok Özeti</h1>
       <p>{branch ? `${branch.code} · ${branch.name}` : 'Şube seçin'} · Değerler kesinleşmiş stok hareketlerine göre hesaplanır.</p></div>
-      <div className="toolbar-actions"><Link className="secondary-link" to="/app/inventory">Stoka Dön</Link>
+      <div className="toolbar-actions">
         <button className="secondary-button" type="button" disabled={loading} onClick={() => void load()}>{loading ? 'Yenileniyor…' : 'Yenile'}</button></div></header>
     <form className="audit-filters form-card" onSubmit={event => { event.preventDefault(); setPage(0); setApplied(draft) }}>
       <label className="field">Şube<select value={draft.branchId} onChange={event => setDraft(value => ({ ...value, branchId: event.target.value }))}>

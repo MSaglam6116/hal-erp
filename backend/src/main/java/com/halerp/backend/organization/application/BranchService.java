@@ -1,5 +1,7 @@
 package com.halerp.backend.organization.application;
 
+import com.halerp.backend.shared.validation.InputRules;
+
 import com.halerp.backend.organization.api.dto.BranchResponse;
 import com.halerp.backend.organization.api.dto.CreateBranchRequest;
 import com.halerp.backend.organization.domain.Branch;
@@ -65,7 +67,7 @@ public class BranchService {
                 request.city().trim(),
                 trimToNull(request.district()),
                 trimToNull(request.address()),
-                trimToNull(request.phone()));
+                InputRules.normalizePhone(request.phone()));
         try {
             branch = branchRepository.saveAndFlush(branch);
             auditService.record(company.getOrganization().getId(), branch.getId(), AuditEntityType.BRANCH,

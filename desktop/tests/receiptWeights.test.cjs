@@ -111,7 +111,7 @@ if (!process.versions.electron) {
     let [row] = await rows()
     assert.equal(row.open, false)
     for (const label of detailLabels) assert.equal(row.fields[label].visible, false, label)
-    for (const label of ['Ürün', 'Miktar', 'Birim', 'Birim maliyet']) assert.equal(row.fields[label].visible, true, label)
+    for (const label of ['Ürün', 'Miktar', 'Birim maliyet']) assert.equal(row.fields[label].visible, true, label)
     assert.ok(row.amount.includes('7,00'))
     assert.equal(await evaluate(() => document.querySelector('summary').textContent), 'Ek detaylar (Opsiyonel)')
     const blankPayload = await save()

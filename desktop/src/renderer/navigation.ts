@@ -13,7 +13,7 @@ export const navigationItems: NavigationItem[] = [
   { label: 'Ödeme Talepleri', path: '/app/platform/subscription-orders', roles: ['SUPER_ADMIN'], subscriptionRequired: false },
   { label: 'Banka Ayarları', path: '/app/platform/payment-settings', roles: ['SUPER_ADMIN'], subscriptionRequired: false },
   { label: 'Platform Denetimi', path: '/app/platform/audit', roles: ['SUPER_ADMIN'], subscriptionRequired: false },
-  { label: 'Dashboard', path: '/app', roles: tenantRoles, shortcut: 'F8' },
+  { label: 'Ana Sayfa', path: '/app', roles: tenantRoles, shortcut: 'F8' },
   { label: 'Mal Kabul', path: '/app/receiving', roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING'], shortcut: 'F4' },
   { label: 'Satış', path: '/app/sales', roles: ['ORG_ADMIN', 'MANAGER', 'SALES'], shortcut: 'F5' },
   { label: 'Stok', path: '/app/inventory', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING'], shortcut: 'F6' },
@@ -62,4 +62,36 @@ export function activeNavigationPath(pathname: string, items: NavigationItem[] =
   return items
     .filter(item => pathname === item.path || (item.path !== '/app' && pathname.startsWith(`${item.path}/`)))
     .sort((left, right) => right.path.length - left.path.length)[0]?.path ?? null
+}
+
+export const navigationGroupLabels: Record<NavigationGroup, string> = {
+  PLATFORM: 'Platform', ANA: 'Ana', 'TİCARET': 'Ticaret', STOK: 'Stok', 'CARİ': 'Cari', 'FİNANS': 'Finans',
+  'İŞ TAKİBİ': 'İş Takibi', ANALİZ: 'Analiz', 'YÖNETİM': 'Yönetim', DESTEK: 'Destek'
+}
+
+/** Groups that are never collapsible: the home link and the platform-administration list. */
+const flatGroups = new Set<NavigationGroup>(['ANA', 'PLATFORM'])
+
+export type NavigationSection =
+  | { kind: 'link'; item: NavigationItem }
+  | { kind: 'group'; group: NavigationGroup; label: string; items: NavigationItem[] }
+
+/**
+ * Turns the visible items into sidebar sections. A group with two or more visible items becomes a collapsible
+ * heading; a group with a single visible item is shown as a plain link so no heading hides a lone entry.
+ */
+export function navigationSections(items: NavigationItem[]): NavigationSection[] {
+  const sections: NavigationSection[] = []
+  const pending = new Map<NavigationGroup, NavigationItem[]>()
+  for (const item of items) {
+    const group = navigationGroup(item.path)
+    if (flatGroups.has(group)) { sections.push({ kind: 'link', item }); continue }
+    const members = pending.get(group)
+    if (members) { members.push(item); continue }
+    const created = [item]
+    pending.set(group, created)
+    sections.push({ kind: 'group', group, label: navigationGroupLabels[group], items: created })
+  }
+  return sections.map(section =>
+    section.kind === 'group' && section.items.length === 1 ? { kind: 'link', item: section.items[0] } : section)
 }

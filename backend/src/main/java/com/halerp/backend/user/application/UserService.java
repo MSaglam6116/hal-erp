@@ -1,5 +1,7 @@
 package com.halerp.backend.user.application;
 
+import com.halerp.backend.shared.validation.InputRules;
+
 import com.halerp.backend.audit.application.AuditService;
 import com.halerp.backend.audit.domain.AuditAction;
 import com.halerp.backend.audit.domain.AuditEntityType;
@@ -52,12 +54,12 @@ public class UserService {
         validateOrganizationRoles(request.roles());
         UUID organizationId = currentUser.organizationId();
         String username = normalize(request.username());
-        validatePassword(request.password());
+        validatePassword(request.password(), username);
         if (userRepository.existsByOrganizationIdAndUsername(organizationId, username)) {
             throw new DuplicateUsernameException(username);
         }
         Map<UUID, Branch> branches = loadBranches(request.branchIds(), organizationId, Set.of());
-        AppUser user = new AppUser(currentUser.organization(), username, trimToNull(request.email()),
+        AppUser user = new AppUser(currentUser.organization(), username, InputRules.normalizeEmail(request.email()),
                 passwordEncoder.encode(request.password()), request.firstName().trim(), request.lastName().trim(),
                 request.roles());
         try {
@@ -146,7 +148,7 @@ public class UserService {
         requireOrganizationAdministrator();
         lockOrganization();
         AppUser user = requireOwnOrganizationForUpdate(id);
-        String email = trimToNull(request.email());
+        String email = InputRules.normalizeEmail(request.email());
         String firstName = request.firstName().trim();
         String lastName = request.lastName().trim();
         List<String> changedFields = new ArrayList<>();
@@ -238,11 +240,11 @@ public class UserService {
         }
     }
 
-    public static void validatePassword(String password) {
-        if (password == null || password.length() < 8 || password.length() > 64
-                || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new InvalidPasswordException("Password must be 8-64 characters and fit BCrypt's supported length");
-        }
+    public static void validatePassword(String password) { validatePassword(password, null); }
+
+    public static void validatePassword(String password, String username) {
+        String violation = com.halerp.backend.shared.validation.PasswordPolicy.violation(password, username);
+        if (violation != null) throw new InvalidPasswordException(violation);
     }
 
     public static String normalize(String value) { return value.trim().toUpperCase(Locale.ROOT); }

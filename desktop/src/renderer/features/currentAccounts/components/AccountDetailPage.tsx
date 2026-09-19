@@ -1,7 +1,8 @@
+import { RefreshButton } from '../../../shared/RefreshButton'
 import { useCreateSubmission } from '../../../shared/useCreateSubmission'
 import { useSubmissionLock } from '../../../shared/useSubmissionLock'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { ApiClientError } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
 import { ConfirmDialog } from '../../../shared/ConfirmDialog'
@@ -11,6 +12,8 @@ import { formatMoney } from '../../../shared/format'
 import { BalanceCard } from './BalanceCard'
 import { FinancialMovementTable } from './FinancialMovementTable'
 import { TransactionDialog } from './TransactionDialog'
+import { useNotify } from '../../../shared/notifications'
+import { InfoTip } from '../../../shared/InfoTip'
 
 type Party = CustomerResponse | ProducerResponse
 export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Element {
@@ -25,7 +28,7 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
   const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
+  const notify = useNotify(); const setSuccess = (message: string | null): void => { if (message) notify.success(message) }
   const [dialogOpen, setDialogOpen] = useState(false)
   const [dialogError, setDialogError] = useState<string | null>(null)
   const [busy, setBusy] = useSubmissionLock()
@@ -79,16 +82,15 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
     finally { setBusy(false) }
   }
 
-  const listPath = `/app/current-accounts/${customer ? 'customers' : 'producers'}`
   if (loading && !party) return <div className="feature-page"><div className="loading-state page-loading">Cari hesap yükleniyor…</div></div>
-  if (!party || !balance) return <div className="feature-page"><header className="page-header"><h1>Cari Hesap</h1><Link className="secondary-link" to={listPath}>Listeye Dön</Link></header>{error && <div className="page-error">{error}</div>}</div>
-  return <div className="feature-page account-detail-page"><header className="page-header"><div><p className="eyebrow">{customer ? 'Müşteri Carisi' : 'Müstahsil Carisi'}</p><h1>{party.businessNumber} · {party.name}</h1><p>{partyType(party)} · {[party.city,party.district].filter(Boolean).join(' / ') || 'Konum belirtilmemiş'}</p></div>
-    <div className="toolbar-actions"><Link className="secondary-link" to={listPath}>Listeye Dön</Link><button className="secondary-button" disabled={loading} onClick={() => void load()}>Yenile</button>{canMutate && <button className="primary-button compact" disabled={!selectedBranch || !party.active} title={!party.active ? 'Pasif cari taraf için yeni işlem oluşturulamaz.' : !selectedBranch ? 'İşlem için şube gereklidir.' : undefined} onClick={() => void openTransactionDialog()}>{customer ? 'Tahsilat Al' : 'Müstahsile Ödeme Yap'}</button>}</div></header>
-    {error && <div className="page-error" role="alert">{error}</div>}{success && <div className="success-message" role="status">{success}</div>}
+  if (!party || !balance) return <div className="feature-page"><header className="page-header"><h1>Cari Hesap</h1></header>{error && <div className="page-error">{error}</div>}</div>
+  return <div className="feature-page account-detail-page"><header className="page-header"><div><p className="eyebrow">{customer ? 'Müşteri Carisi' : 'Müstahsil Carisi'}</p><div className="title-row"><h1>{party.businessNumber} · {party.name}</h1><RefreshButton onClick={() => void load()} loading={loading} /></div><p>{partyType(party)} · {[party.city,party.district].filter(Boolean).join(' / ') || 'Konum belirtilmemiş'}</p></div>
+    <div className="toolbar-actions">{canMutate && <button className="primary-button compact" disabled={!selectedBranch || !party.active} title={!party.active ? 'Pasif cari taraf için yeni işlem oluşturulamaz.' : !selectedBranch ? 'İşlem için şube gereklidir.' : undefined} onClick={() => void openTransactionDialog()}>{customer ? 'Tahsilat Al' : 'Müstahsile Ödeme Yap'}</button>}</div></header>
+    {error && <div className="page-error" role="alert">{error}</div>}
     {customer&&(party as CustomerResponse).risk.effectiveStatus!=='NORMAL'&&<div className={`customer-risk-banner ${(party as CustomerResponse).risk.effectiveStatus==='BLOCKED'?'blocked':'warning'}`} role="alert"><strong>{(party as CustomerResponse).risk.effectiveStatus==='BLOCKED'?'⛔ Müşteri satış bloklu.':'⚠ Müşteri risk uyarısında.'}</strong>{(party as CustomerResponse).risk.reason&&<p>{(party as CustomerResponse).risk.reason}</p>}</div>}
     <BalanceCard type={type} balance={balance.balance} />
     <div className="organization-notice">Cari bakiye organizasyon genelindeki hareketlerden hesaplanır. Yeni işlemler seçili şube üzerinden kaydedilir.</div>
-    <section className="detail-section"><div className="section-heading"><div><h2>Ekstre</h2><p>Devir ve kapanış bakiyeleri bütün dönem hareketlerinden sunucu tarafından hesaplanır.</p></div><button className="secondary-button" onClick={()=>window.print()}>Ekstreyi Yazdır / PDF</button></div>
+    <section className="detail-section"><div className="section-heading"><div><h2>Ekstre<InfoTip text="Devir ve kapanış bakiyeleri bütün dönem hareketlerinden sunucu tarafından hesaplanır." /></h2></div><button className="secondary-button" onClick={()=>window.print()}>Ekstreyi Yazdır / PDF</button></div>
       <div className="filter-bar"><label className="field"><span>Başlangıç</span><input type="date" value={filters.from} onChange={event => setFilters({ ...filters, from: event.target.value })} /></label>
         <label className="field"><span>Bitiş</span><input type="date" value={filters.to} onChange={event => setFilters({ ...filters, to: event.target.value })} /></label>
         <label className="field"><span>Hareket Türü</span><select value={filters.movementType} onChange={event => setFilters({ ...filters, movementType: event.target.value as FinancialMovementType | '' })}><option value="">Tümü</option>{movementOptions(type).map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>

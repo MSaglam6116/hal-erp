@@ -1,3 +1,4 @@
+import { RefreshButton } from '../../shared/RefreshButton'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
@@ -107,8 +108,8 @@ export function AuditPage(): React.JSX.Element {
   if (!allowed) return <Navigate to="/app" replace />
 
   return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Yönetim</p>
-    <h1>Denetim Kaydı</h1><p>Önemli iş olaylarının organizasyon kapsamlı, değiştirilemez işlem geçmişi.</p></div>
-    <button className="secondary-button" disabled={loading} onClick={() => void load()}>Yenile</button></header>
+    <div className="title-row"><h1>Denetim Kaydı</h1><RefreshButton onClick={() => void load()} loading={loading} /></div><p>Önemli iş olaylarının organizasyon kapsamlı, değiştirilemez işlem geçmişi.</p></div>
+    </header>
     <section className="audit-filters form-card">
       <label className="field"><span>Başlangıç</span><input type="date" value={from} onChange={event => { setFrom(event.target.value); setPage(0) }} /></label>
       <label className="field"><span>Bitiş</span><input type="date" value={to} onChange={event => { setTo(event.target.value); setPage(0) }} /></label>

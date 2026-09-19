@@ -1,5 +1,7 @@
 package com.halerp.backend.platform.application;
 
+import com.halerp.backend.shared.validation.InputRules;
+
 import com.halerp.backend.audit.application.AuditService;
 import com.halerp.backend.audit.domain.*;
 import com.halerp.backend.organization.domain.*;
@@ -66,11 +68,11 @@ public class PlatformProvisioningService {
                     request.organizationName().trim(), organizationCode));
             Company company = companies.saveAndFlush(new Company(organization, request.companyName().trim(),
                     text(request.companyLegalName()), text(request.companyTaxNumber()),
-                    text(request.companyTaxOffice()), text(request.companyPhone()), text(request.companyEmail())));
+                    text(request.companyTaxOffice()), InputRules.normalizePhone(request.companyPhone()), InputRules.normalizeEmail(request.companyEmail())));
             Branch branch = branches.saveAndFlush(new Branch(company, request.branchName().trim(), branchCode,
                     request.branchCity().trim(), text(request.branchDistrict()), text(request.branchAddress()),
-                    text(request.branchPhone())));
-            AppUser admin = users.saveAndFlush(new AppUser(organization, adminUsername, text(request.adminEmail()),
+                    InputRules.normalizePhone(request.branchPhone())));
+            AppUser admin = users.saveAndFlush(new AppUser(organization, adminUsername, InputRules.normalizeEmail(request.adminEmail()),
                     passwordEncoder.encode(request.adminPassword()), request.adminFirstName().trim(),
                     request.adminLastName().trim(), Set.of(UserRole.ORG_ADMIN)));
             branchAccesses.saveAndFlush(new UserBranchAccess(admin, branch));

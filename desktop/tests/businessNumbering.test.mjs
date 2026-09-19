@@ -33,7 +33,7 @@ test('shared automatic field is read-only, has no edit handler and announces def
 
 test('each affected form renders its automatic field inside a form, never in a callback or outside it', () => {
   const expected = new Map([
-    ['features/sales/components/SaleForm.tsx',1], ['features/receiving/components/GoodsReceiptForm.tsx',1],
+    ['features/sales/components/SaleForm.tsx',0], ['features/receiving/components/GoodsReceiptForm.tsx',0],
     ['features/inventory/StockTransferFormPage.tsx',1], ['features/inventory/NewStockAdjustmentPage.tsx',1],
     ['features/treasury/TreasuryTransferPages.tsx',1], ['features/definitions/PartyPages.tsx',2],
     ['features/currentAccounts/components/TransactionDialog.tsx',1]

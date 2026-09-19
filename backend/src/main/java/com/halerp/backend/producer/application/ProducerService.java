@@ -1,5 +1,7 @@
 package com.halerp.backend.producer.application;
 
+import com.halerp.backend.shared.validation.InputRules;
+
 import com.halerp.backend.organization.domain.Organization;
 import com.halerp.backend.organization.persistence.OrganizationRepository;
 import com.halerp.backend.organization.application.OrganizationNotFoundException;
@@ -39,7 +41,7 @@ public class ProducerService {
                 .orElseThrow(() -> new OrganizationNotFoundException(organizationId));
         Producer producer = new Producer(organization, request.producerType(), request.name().trim(),
                 trimToNull(request.nationalId()), trimToNull(request.taxNumber()),
-                trimToNull(request.taxOffice()), trimToNull(request.phone()), trimToNull(request.email()),
+                trimToNull(request.taxOffice()), InputRules.normalizePhone(request.phone()), InputRules.normalizeEmail(request.email()),
                 trimToNull(request.city()), trimToNull(request.district()), trimToNull(request.address()));
         producer = producerRepository.saveAndFlush(producer);
         auditService.record(organizationId, null, AuditEntityType.PRODUCER, producer.getId(),
@@ -76,7 +78,7 @@ public class ProducerService {
         Producer producer = producerRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ProducerNotFoundException(id));
         requireCurrentOrganization(producer.getOrganization().getId());
-        String name=request.name().trim(), taxOffice=trimToNull(request.taxOffice()), phone=trimToNull(request.phone()),
+        String name=request.name().trim(), taxOffice=trimToNull(request.taxOffice()), phone=InputRules.normalizePhone(request.phone()),
                 email=normalizeEmail(request.email()), city=trimToNull(request.city()), district=trimToNull(request.district()),
                 address=trimToNull(request.address());
         List<String> changed=new ArrayList<>();

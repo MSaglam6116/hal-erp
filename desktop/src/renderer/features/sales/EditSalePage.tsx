@@ -55,7 +55,7 @@ export function EditSalePage(): React.JSX.Element {
     message={`Yalnızca Taslak satışlar düzenlenebilir. Bu kaydın durumu: ${loaded.sale.status === 'COMPLETED' ? 'Tamamlandı' : 'İptal'}.`}
     saleId={saleId} onReload={() => void load()} />
 
-  return <SaleForm key={`${loaded.sale.id}:${loaded.sale.updatedAt}`} mode="edit"
+  return <SaleForm key={`${loaded.sale.id}:${loaded.sale.updatedAt}`} mode="edit" branchId={loaded.sale.branchId}
     branchLabel={`${selectedBranch.code} · ${selectedBranch.name}`} organizationId={currentUser!.organizationId} initialValues={loaded.values} persistedManualRules={loaded.sale.selectedManualCommercialRules}
     inventory={inventory} loadingLookups={loading}
     refreshingStock={refreshingStock} onRefreshStock={() => void refreshInventory()}

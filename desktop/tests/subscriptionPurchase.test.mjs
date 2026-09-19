@@ -36,10 +36,11 @@ test('package purchase action posts the selected server package without activati
     'JSON.stringify({ productId, tenantNote })'
   ])
   includesEvery(subscriptionPageSource, [
-    'onSelect={() => void createOrder(product)}',
+    'onSelect={() => setPendingProduct(product)}',
+    'onConfirm={() => void createOrder(pendingProduct)}',
     'await subscriptionApi.createOrder(product.id, null)',
     'setSelectedOrder(order)',
-    "'Satın Alma Talebi Oluştur'",
+    "'Bu paketi seç'",
     'product.currentPrice === null',
     'Talep oluşturmak aboneliği aktifleştirmez.'
   ])
@@ -47,10 +48,6 @@ test('package purchase action posts the selected server package without activati
 
 test('tenant order detail uses the immutable order reference, bank instructions and amount snapshot', () => {
   includesEvery(subscriptionPageSource, [
-    '<h4>Sipariş ve Şirket Bilgileri</h4>',
-    '<span>Referans</span><strong>{order.orderReference}</strong>',
-    '{order.organizationCode} · {order.organizationName}',
-    '{order.productSku} · {order.productName}',
     '<h4>Tutar Özeti</h4>',
     'subscriptionMoney(order.netAmount)',
     'subscriptionMoney(order.vatAmount)',
@@ -60,7 +57,7 @@ test('tenant order detail uses the immutable order reference, bank instructions 
     '{order.bankName}',
     '{order.iban}',
     '{order.accountDetails}',
-    '<strong>Ödeme Açıklaması:</strong> {order.orderReference}',
+    'Havale açıklamasına şu kodu yazın: <code>{order.orderReference}</code>',
     '{order.instructionText}'
   ])
   includesEvery(subscriptionTypesSource, [

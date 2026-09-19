@@ -1,11 +1,13 @@
 import { apiRequest } from '../../api/client'
-import type { BranchInventoryResponse, CommercialRulePreviewResponse, CreateSaleRequest, CustomerResponse, ManualCommercialRuleSummary, PageResponse, ProductResponse, SaleResponse, UpdateSaleRequest } from './types'
+import type { LastPrice, BranchInventoryResponse, CommercialRulePreviewResponse, CreateSaleRequest, CustomerResponse, ManualCommercialRuleSummary, PageResponse, ProductResponse, SaleResponse, UpdateSaleRequest } from './types'
 
 export const salesApi = {
   listSales: (branchId: string) => apiRequest<SaleResponse[]>(`/api/branches/${branchId}/sales`),
   searchSales: (branchId: string, query: string) => apiRequest<PageResponse<SaleResponse>>(`/api/branches/${branchId}/sales/search?${query}`),
   createSale: (branchId: string, payload: CreateSaleRequest, submissionKey?: string) =>
     apiRequest<SaleResponse>(`/api/branches/${branchId}/sales`, { method: 'POST', headers: submissionKey ? { 'Idempotency-Key': submissionKey } : undefined, body: JSON.stringify(payload) }),
+  lastPrices: (branchId: string, customerId: string, productIds: string[]) => apiRequest<LastPrice[]>(
+    `/api/branches/${branchId}/sales/last-prices?customerId=${customerId}&${productIds.map(id => `productIds=${id}`).join('&')}`),
   getSale: (saleId: string) => apiRequest<SaleResponse>(`/api/sales/${saleId}`),
   updateSale: (saleId: string, payload: UpdateSaleRequest) =>
     apiRequest<SaleResponse>(`/api/sales/${saleId}`, { method: 'PUT', body: JSON.stringify(payload) }),

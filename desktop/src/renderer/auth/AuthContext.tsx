@@ -4,6 +4,7 @@ import { ApiClientError, authApi, setAccessToken, setForbiddenHandler, setUnauth
 import { subscriptionApi } from '../features/subscription/api'
 import type { SubscriptionResponse } from '../features/subscription/types'
 import type { AccessibleBranch, CurrentUser, LoginRequest, PlatformCurrentUser, SessionUser } from './types'
+import { clearRememberedState } from '../shared/rememberedState'
 
 interface AuthState {
   accessToken: string | null
@@ -33,6 +34,7 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
 
   const logout = useCallback(() => {
     setAccessToken(null)
+    clearRememberedState()
     setToken(null)
     setCurrentUser(null)
     setPlatformUser(null)

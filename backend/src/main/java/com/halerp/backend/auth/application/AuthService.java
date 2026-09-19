@@ -20,6 +20,7 @@ import java.util.*;
 
 @Service
 public class AuthService {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(AuthService.class);
     private final OrganizationRepository organizationRepository;
     private final BranchRepository branchRepository;
     private final AppUserRepository userRepository;
@@ -31,10 +32,23 @@ public class AuthService {
     private final AuditService auditService;
     private final String dummyPasswordHash;
 
+    private final LoginAttemptLimiter limiter;
+
     public AuthService(OrganizationRepository organizationRepository, BranchRepository branchRepository,
                        AppUserRepository userRepository, PlatformUserRepository platformUserRepository,
                        UserBranchAccessRepository branchAccessRepository, PasswordEncoder passwordEncoder,
                        JwtTokenService tokenService, CurrentUser currentUser, AuditService auditService) {
+        this(organizationRepository, branchRepository, userRepository, platformUserRepository,
+                branchAccessRepository, passwordEncoder, tokenService, currentUser, auditService,
+                new LoginAttemptLimiter(java.time.Clock.systemUTC()));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AuthService(OrganizationRepository organizationRepository, BranchRepository branchRepository,
+                       AppUserRepository userRepository, PlatformUserRepository platformUserRepository,
+                       UserBranchAccessRepository branchAccessRepository, PasswordEncoder passwordEncoder,
+                       JwtTokenService tokenService, CurrentUser currentUser, AuditService auditService,
+                       LoginAttemptLimiter limiter) {
         this.organizationRepository = organizationRepository;
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
@@ -44,7 +58,35 @@ public class AuthService {
         this.tokenService = tokenService;
         this.currentUser = currentUser;
         this.auditService = auditService;
+        this.limiter = limiter;
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
+    }
+
+    /** Login entry point used by the HTTP layer: throttles repeated failures per account and client address. */
+    public LoginResponse login(LoginRequest request, String clientAddress) {
+        boolean platform = request.organizationCode() == null || request.organizationCode().isBlank();
+        String realm = platform ? "PLATFORM" : normalize(request.organizationCode());
+        return throttled(realm, request.username(), clientAddress, () -> login(request));
+    }
+
+    public LoginResponse platformLogin(PlatformLoginRequest request, String clientAddress) {
+        return throttled("PLATFORM", request.username(), clientAddress, () -> platformLogin(request));
+    }
+
+    private LoginResponse throttled(String realm, String rawUsername, String address,
+                                    java.util.function.Supplier<LoginResponse> attempt) {
+        String username = UserService.normalize(rawUsername);
+        java.time.Duration locked = limiter.remainingLock(realm, username, address);
+        if (!locked.isZero()) throw new TooManyLoginAttemptsException(locked);
+        try {
+            LoginResponse response = attempt.get();
+            limiter.recordSuccess(realm, username);
+            return response;
+        } catch (InvalidCredentialsException exception) {
+            limiter.recordFailure(realm, username, address);
+            LOG.warn("Failed login for realm={} address={}", realm, address);
+            throw exception;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -98,7 +140,7 @@ public class AuthService {
         if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
             throw new InvalidCredentialsException();
         }
-        UserService.validatePassword(request.newPassword());
+        UserService.validatePassword(request.newPassword(), user.getUsername());
         user.changePassword(passwordEncoder.encode(request.newPassword()));
         userRepository.saveAndFlush(user);
         auditService.record(user.getOrganization().getId(), null, AuditEntityType.USER, user.getId(),
@@ -112,7 +154,7 @@ public class AuthService {
                     .orElseThrow(InvalidCredentialsException::new);
             return new SessionUserResponse(AccountType.PLATFORM, user.getId(), null, user.getUsername(),
                     user.getEmail(), user.getFirstName(), user.getLastName(), user.isActive(),
-                    Set.of(UserRole.SUPER_ADMIN), List.of(), user.getCreatedAt(), user.getUpdatedAt());
+                    Set.of(UserRole.SUPER_ADMIN), List.of(), user.getCreatedAt(), user.getUpdatedAt(), null, null);
         }
         AppUser user = userRepository.findById(currentUser.userId())
                 .orElseThrow(InvalidCredentialsException::new);
@@ -126,7 +168,8 @@ public class AuthService {
                 .map(branch -> new UserBranchResponse(branch.getId(), branch.getCode(), branch.getName())).toList();
         return new SessionUserResponse(AccountType.ORGANIZATION, user.getId(), user.getOrganization().getId(),
                 user.getUsername(), user.getEmail(), user.getFirstName(), user.getLastName(), user.isActive(),
-                Set.copyOf(user.getRoles()), branchResponses, user.getCreatedAt(), user.getUpdatedAt());
+                Set.copyOf(user.getRoles()), branchResponses, user.getCreatedAt(), user.getUpdatedAt(),
+                user.getOrganization().getCode(), user.getOrganization().getName());
     }
 
     private static String normalize(String value) { return value.trim().toUpperCase(Locale.ROOT); }

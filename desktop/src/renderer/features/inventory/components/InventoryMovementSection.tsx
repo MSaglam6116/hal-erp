@@ -1,3 +1,4 @@
+import { RefreshButton } from '../../../shared/RefreshButton'
 import { useCallback, useEffect, useState } from 'react'
 import { ApiClientError } from '../../../api/client'
 import { inventoryApi } from '../api'
@@ -29,7 +30,7 @@ export function InventoryMovementSection({ scope, branchId, productId, lotId }: 
     <p>Kesinleşmiş stok hareketleri değiştirilemez ve izlenebilir biçimde saklanır.</p></div><div className="toolbar-actions">
       <label className="compact-filter">Hareket<select value={movementType} onChange={event => { setMovementType(event.target.value as InventoryMovementType | ''); setPage(0) }}>
         <option value="">Tümü</option>{movementTypes.map(type => <option key={type} value={type}>{movementTypeLabels[type]}</option>)}</select></label>
-      <button type="button" className="secondary-button" disabled={loading} onClick={() => void load()}>Yenile</button></div></div>
+      <RefreshButton onClick={() => void load()} loading={loading} /></div></div>
     {error && <div className="page-error" role="alert">{error}</div>}
     {loading && !data ? <div className="loading-state">Stok hareketleri yükleniyor…</div> : <InventoryMovementTable rows={data?.content ?? []} showProduct={scope === 'lot'} />}
     {data && data.totalPages > 0 && <footer className="pagination"><span>Toplam {data.totalElements} hareket · Sayfa {data.number + 1}/{data.totalPages}</span><div>

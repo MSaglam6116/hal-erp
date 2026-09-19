@@ -1,8 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, net, protocol } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { hostname, release, type } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { buildMailtoUrl } from '../shared/mailto'
 import { unsavedChangesCopy } from '../shared/unsavedChanges'
 
 const isDevelopment = !app.isPackaged
@@ -14,7 +15,7 @@ protocol.registerSchemesAsPrivileged([{
 
 async function registerApplicationProtocol(): Promise<void> {
   const rendererRoot = resolve(__dirname, '../renderer')
-  await protocol.handle('halerp', request => {
+  await protocol.handle('halerp', async request => {
     const url = new URL(request.url)
     if (url.host !== 'app') return new Response('Not found', { status: 404 })
     let requestedPath: string
@@ -25,8 +26,24 @@ async function registerApplicationProtocol(): Promise<void> {
     if (!relativePath || relativePath.startsWith('..') || isAbsolute(relativePath)) {
       return new Response('Bad request', { status: 400 })
     }
+    if (relativePath === 'index.html') return serveIndexWithScopedCsp(filePath)
     return net.fetch(pathToFileURL(filePath).toString())
   })
+}
+
+/**
+ * The renderer may only talk to its own origin and the configured backend. The static meta tag keeps a permissive
+ * connect-src for the development server; the packaged app narrows it to the exact API origin here.
+ */
+async function serveIndexWithScopedCsp(filePath: string): Promise<Response> {
+  const html = await readFile(filePath, 'utf8')
+  let apiOrigin = ''
+  try {
+    const configuration = await runtimeConfiguration()
+    if (configuration.apiBaseUrl) apiOrigin = new URL(configuration.apiBaseUrl).origin
+  } catch { /* An invalid configuration is reported by the startup page; connect stays restricted to 'self'. */ }
+  const connect = `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ''};`
+  return new Response(html.replace(/connect-src [^;]*;/, connect), { headers: { 'content-type': 'text/html; charset=utf-8' } })
 }
 
 interface RuntimeConfiguration {
@@ -153,6 +170,11 @@ function createWindow(): void {
 app.whenReady().then(async () => {
   if (!isDevelopment) await registerApplicationProtocol()
   ipcMain.handle('app:version', () => app.getVersion())
+  ipcMain.handle('support:compose-mail', async (_event, address: unknown, subject: unknown, body: unknown) => {
+    const url = buildMailtoUrl(address, subject, body)
+    if (!url) return false
+    try { await shell.openExternal(url); return true } catch { return false }
+  })
   ipcMain.handle('app:runtime-config', () => runtimeConfiguration())
   ipcMain.handle('support:export', async (_event, diagnostics: Record<string, unknown>) => {
     const result = await dialog.showSaveDialog({

@@ -1,5 +1,6 @@
+import { RefreshButton } from '../../shared/RefreshButton'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { inventoryApi } from './api'
@@ -47,9 +48,8 @@ export function InventoryMovementsPage(): React.JSX.Element {
   if (!branchId) return <div className="feature-page"><div className="empty-state table-card"><strong>Stok için erişilebilir şube bulunmuyor.</strong></div></div>
   const effectiveBranch = currentUser?.accessibleBranches.find(branch => branch.id === branchId)
   const uniqueProducts = [...new Map(products.map(product => [product.productId, product])).values()]
-  return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Envanter</p><h1>Stok Hareketleri</h1>
-    <p>{effectiveBranch?.code} · {effectiveBranch?.name}</p></div><div className="toolbar-actions"><Link className="secondary-link" to="/app/inventory">Stok Listesine Dön</Link>
-      <button className="secondary-button" disabled={loading} onClick={() => void load()}>Yenile</button></div></header>
+  return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Envanter</p><div className="title-row"><h1>Stok Hareketleri</h1><RefreshButton onClick={() => void load()} loading={loading} /></div>
+    <p>{effectiveBranch?.code} · {effectiveBranch?.name}</p></div></header>
     <form className="audit-filters form-card" onSubmit={event => { event.preventDefault(); setPage(0); setApplied(draft) }}>
       <label className="field">Lot / Stok Düzeltme No<input type="search" maxLength={100} value={draft.search} onChange={event => setDraft(value => ({ ...value, search: event.target.value }))} placeholder="LOT-000001 veya SDZ-000001" /></label>
       <label className="field">Başlangıç tarihi<input type="date" value={draft.from} onChange={event => setDraft(value => ({ ...value, from: event.target.value }))} /></label>

@@ -1,5 +1,7 @@
 package com.halerp.backend.onboarding.application;
 
+import com.halerp.backend.shared.validation.InputRules;
+
 import com.halerp.backend.customer.domain.*;
 import com.halerp.backend.customer.persistence.CustomerRepository;
 import com.halerp.backend.onboarding.domain.*;
@@ -60,7 +62,9 @@ public class ImportRowValidator {
             boundedRequired(d.get("name"), "name", 200); bounded(d.get("tax_office"), "tax_office", 100);
             bounded(d.get("phone"), "phone", 30); bounded(d.get("city"), "city", 100);
             bounded(d.get("district"), "district", 100); bounded(d.get("address"), "address", 500);
-            String email = empty(d.get("email")); if (email != null && (email.length() > 150 || !EMAIL.matcher(email).matches())) throw invalid("email geçersiz.");
+            String email = empty(d.get("email")); if (email != null && !InputRules.isValidEmail(email)) throw invalid("email geçersiz.");
+            String phone = empty(d.get("phone")); if (phone != null && !InputRules.isValidPhone(phone)) throw invalid("phone geçersiz.");
+            for (String key : List.of("name", "tax_office", "city", "district", "address")) if (!InputRules.isSafeText(d.get(key))) throw invalid(key + " geçersiz karakterler içeriyor.");
             if (customer) CustomerType.valueOf(required(d.get("type"), "type").toUpperCase(Locale.ROOT));
             else ProducerType.valueOf(required(d.get("type"), "type").toUpperCase(Locale.ROOT));
         }
@@ -133,8 +137,8 @@ public class ImportRowValidator {
         if (national != null && !validTckn(national)) throw invalid("national_id geçerli bir 11 haneli TCKN olmalıdır.");
         if (tax != null && !validVkn(tax)) throw invalid("tax_number geçerli bir 10 haneli VKN olmalıdır.");
     }
-    static boolean validTckn(String value){if(value.length()!=11||!DIGITS.matcher(value).matches()||value.charAt(0)=='0')return false;int[]d=value.chars().map(x->x-'0').toArray();int odd=d[0]+d[2]+d[4]+d[6]+d[8],even=d[1]+d[3]+d[5]+d[7];return Math.floorMod(odd*7-even,10)==d[9]&&java.util.Arrays.stream(d,0,10).sum()%10==d[10];}
-    static boolean validVkn(String value){if(value.length()!=10||!DIGITS.matcher(value).matches())return false;int total=0;for(int i=0;i<9;i++){int shifted=(value.charAt(i)-'0'+9-i)%10;if(shifted!=0){shifted=(shifted*(1<<(9-i)))%9;if(shifted==0)shifted=9;}total+=shifted;}return (total+(value.charAt(9)-'0'))%10==0;}
+    static boolean validTckn(String value){return InputRules.isValidTcKn(value);}
+    static boolean validVkn(String value){return InputRules.isValidVkn(value);}
     private static void rejectFormulaText(Map<String, String> d, ImportType type) {
         Set<String> numeric = type == ImportType.OPENING_INVENTORY ? Set.of("quantity", "unit_cost")
                 : type.requiresAdoptionDate() ? Set.of("amount") : Set.of();

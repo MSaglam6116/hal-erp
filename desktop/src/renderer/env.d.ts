@@ -6,6 +6,7 @@ interface Window {
     version: () => Promise<string>
     runtimeConfig: () => Promise<RuntimeConfiguration>
     exportSupportInfo: (diagnostics: Record<string, unknown>) => Promise<boolean>
+    composeMail: (address: string, subject: string, body: string) => Promise<boolean>
     setUnsavedChanges: (dirty: boolean) => void
   }>
 }

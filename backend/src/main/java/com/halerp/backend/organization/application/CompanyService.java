@@ -1,5 +1,7 @@
 package com.halerp.backend.organization.application;
 
+import com.halerp.backend.shared.validation.InputRules;
+
 import com.halerp.backend.organization.api.dto.CompanyResponse;
 import com.halerp.backend.organization.api.dto.CreateCompanyRequest;
 import com.halerp.backend.organization.domain.Company;
@@ -40,8 +42,8 @@ public class CompanyService {
                 trimToNull(request.legalName()),
                 trimToNull(request.taxNumber()),
                 trimToNull(request.taxOffice()),
-                trimToNull(request.phone()),
-                trimToNull(request.email()));
+                InputRules.normalizePhone(request.phone()),
+                InputRules.normalizeEmail(request.email()));
         company = companyRepository.saveAndFlush(company);
         auditService.record(organizationId, null, AuditEntityType.COMPANY, company.getId(),
                 AuditAction.CREATE, java.util.Map.of());

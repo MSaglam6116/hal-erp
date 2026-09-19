@@ -26,7 +26,7 @@ public class OperationalReportService {
         if(from!=null&&to!=null&&from.isAfter(to))throw new InvalidDateRangeException();
         var branch=branches.findById(branchId).orElseThrow(()->new BranchNotFoundException(branchId));
         UUID org=branch.getCompany().getOrganization().getId(); if(!org.equals(current.organizationId()))throw new org.springframework.security.access.AccessDeniedException("Access denied");
-        TransactionReportProjection sale=sales.summarizeCompleted(branchId,from,to), receipt=receipts.summarizeCompleted(branchId,from,to);
+        TransactionReportProjection sale=sales.summarizeCompleted(org,branchId,from,to), receipt=receipts.summarizeCompleted(org,branchId,from,to);
         DashboardFinancialProjection customer=movements.summarizeCustomerDashboard(org), producer=movements.summarizeProducerDashboard(org);
         BigDecimal collections=movements.summarizeMovementType(org,FinancialMovementType.CUSTOMER_COLLECTION,from,to).negate();
         BigDecimal payments=movements.summarizeMovementType(org,FinancialMovementType.PRODUCER_PAYMENT,from,to).negate();

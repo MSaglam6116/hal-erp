@@ -12,5 +12,6 @@ import java.util.UUID;
 public record SessionUserResponse(
         AccountType accountType, UUID id, UUID organizationId, String username, String email,
         String firstName, String lastName, boolean active, Set<UserRole> roles,
-        List<UserBranchResponse> accessibleBranches, Instant createdAt, Instant updatedAt
+        List<UserBranchResponse> accessibleBranches, Instant createdAt, Instant updatedAt,
+        String organizationCode, String organizationName
 ) {}

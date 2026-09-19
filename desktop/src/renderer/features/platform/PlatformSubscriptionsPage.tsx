@@ -1,3 +1,4 @@
+import { RefreshButton } from '../../shared/RefreshButton'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
@@ -56,7 +57,7 @@ function OrganizationSubscriptionsPanel({ organizationId }: { organizationId: st
       <div className="platform-filters"><label>Organizasyon ara<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Kod veya ad" /></label>
         <label>Abonelik Durumu<select value={expiration} onChange={e => setExpiration(e.target.value)}><option value="">Tümü</option>{Object.entries(expirationLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         {organizationId && <Link className="secondary-link" to="/app/platform/subscriptions?tab=subscriptions">Tüm Organizasyonlar</Link>}
-      </div><button className="secondary-button" disabled={loading} onClick={() => void load()}>Yenile</button>
+      </div><RefreshButton onClick={() => void load()} loading={loading} />
     </div>
     {error && <div className="page-error" role="alert">{error}</div>}
     <section className="table-card table-scroll">
