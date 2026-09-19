@@ -1,12 +1,15 @@
 import { RefreshButton } from '../../shared/RefreshButton'
 import { InfoTip } from '../../shared/InfoTip'
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { EmptyState } from '../../shared/EmptyState'
 import { formatDateTime } from '../../shared/format'
 import { StatusBadge } from '../../shared/StatusBadge'
+import { KeyFigures } from '../../shared/KeyFigures'
+import { usePopover } from '../../shared/usePopover'
+import { localDateString } from '../../shared/dateRanges'
 import { auditApi } from './api'
 import { auditActionPresentation, auditEntityLabel } from './presentation'
 import type { AuditAction, AuditEntityType, AuditEvent, AuditPageResponse } from './types'
@@ -43,7 +46,7 @@ function sourcePath(event: AuditEvent, canViewUsers: boolean): string | null {
   return paths[event.entityType] || null
 }
 
-function metadataSummary(event: AuditEvent): React.JSX.Element {
+function metadataSummary(event: AuditEvent): React.JSX.Element | null {
   const metadata = event.metadata
   if(event.action==='RISK_UPDATE')return <span>Risk: {statusLabel(metadata.fromRiskStatus)} → {statusLabel(metadata.toRiskStatus)}{metadata.validFrom||metadata.validTo?` · ${metadata.validFrom??'Başlangıçsız'} – ${metadata.validTo??'Süresiz'}`:''}</span>
   if (event.action === 'ACCESS_UPDATE') {
@@ -62,9 +65,24 @@ function metadataSummary(event: AuditEvent): React.JSX.Element {
   if (metadata.itemCount != null) parts.push(`${metadata.itemCount} kalem`)
   if (metadata.amount != null) parts.push(`${metadata.amount} TL`)
   if (parts.length) return <span>{parts.join(' · ')}</span>
-  const entries = Object.entries(metadata)
-  return entries.length ? <details className="audit-metadata"><summary>Teknik ayrıntı</summary>{entries.map(([key, value]) =>
-    <span key={key}>{key}: {String(value)}</span>)}</details> : <span>—</span>
+  return null
+}
+
+const verbs: Record<AuditAction, string> = {
+  CREATE: 'oluşturuldu', UPDATE: 'güncellendi', COMPLETE: 'tamamlandı', CANCEL: 'iptal edildi', REVERSE: 'ters kayıtla geri alındı',
+  ACTIVATE: 'aktifleştirildi', DEACTIVATE: 'pasifleştirildi', ACCESS_UPDATE: 'erişimi güncellendi', PASSWORD_RESET: 'parolası sıfırlandı',
+  PASSWORD_CHANGE: 'parolası değiştirildi', RISK_UPDATE: 'risk durumu güncellendi'
+}
+
+/** "Bugün 23:11", "Dün 22:31", otherwise the full date: the log is read newest-first, so recency matters most. */
+function whenLabel(iso: string): string {
+  const date = new Date(iso)
+  const time = date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+  const key = (value: Date): string => `${value.getFullYear()}-${value.getMonth()}-${value.getDate()}`
+  const today = new Date(); const yesterday = new Date(); yesterday.setDate(today.getDate() - 1)
+  if (key(date) === key(today)) return `Bugün ${time}`
+  if (key(date) === key(yesterday)) return `Dün ${time}`
+  return formatDateTime(iso)
 }
 
 function statusLabel(value: unknown): string {
@@ -89,6 +107,9 @@ export function AuditPage(): React.JSX.Element {
   const [entityType, setEntityType] = useState<AuditEntityType | ''>('')
   const [action, setAction] = useState<AuditAction | ''>('')
   const [page, setPage] = useState(0)
+  const [actorText, setActorText] = useState('')
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const filterPopover = usePopover()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -106,32 +127,99 @@ export function AuditPage(): React.JSX.Element {
   }, [allowed, page, actor, branchId, entityType, action, from, to])
 
   useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    if (actorText === actor) return
+    const timer = window.setTimeout(() => { setActor(actorText); setPage(0) }, 350)
+    return () => window.clearTimeout(timer)
+  }, [actorText, actor])
+  const busiest = useMemo(() => {
+    const counts = new Map<string, number>()
+    data?.content.forEach(event => counts.set(event.actorUsername ?? 'Sistem', (counts.get(event.actorUsername ?? 'Sistem') ?? 0) + 1))
+    return [...counts.entries()].sort((left, right) => right[1] - left[1])[0] ?? null
+  }, [data])
   if (!allowed) return <Navigate to="/app" replace />
+  const advancedCount = (from || to ? 1 : 0) + (branchId ? 1 : 0) + (entityType ? 1 : 0) + (action ? 1 : 0)
+  const anyFilter = advancedCount > 0 || actor !== ''
+  function clearAll(): void { setFrom(''); setTo(''); setActor(''); setActorText(''); setBranchId(''); setEntityType(''); setAction(''); setPage(0) }
+  const branchName = (id: string): string => { const branch = currentUser?.accessibleBranches.find(item => item.id === id); return branch ? `${branch.code} · ${branch.name}` : 'Şube' }
 
-  return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Yönetim</p>
-    <div className="title-row"><h1>Denetim Kaydı</h1><RefreshButton onClick={() => void load()} loading={loading} /><InfoTip align="start" text="Önemli iş olaylarının organizasyon kapsamlı, değiştirilemez işlem geçmişi." /></div></div>
-    </header>
-    <div className="quick-ranges" role="group" aria-label="Hızlı tarih aralığı">
-      <span>Hızlı aralık</span>
-      {([['Bugün', 0], ['Son 7 gün', 6], ['Son 30 gün', 29]] as const).map(([label, back]) => <button key={label} type="button" className={from === localDate(back) && to === localDate(0) ? 'on' : ''} onClick={() => { setFrom(localDate(back)); setTo(localDate(0)); setPage(0) }}>{label}</button>)}
-      <button type="button" className={!from && !to ? 'on' : ''} onClick={() => { setFrom(''); setTo(''); setPage(0) }}>Tümü</button>
+  return <div className="feature-page audit-page">
+    <header className="page-header"><div><p className="eyebrow">Yönetim</p>
+      <div className="title-row"><h1>Denetim Kaydı</h1><RefreshButton onClick={() => void load()} loading={loading} /><InfoTip align="start" text="Sistemde kimin, ne zaman, neyi oluşturduğunu, değiştirdiğini veya iptal ettiğini gösteren, silinemeyen işlem geçmişi. Bir kaydın nasıl değiştiğini veya bir işlemi kimin yaptığını öğrenmek için kullanılır." /></div>
+      <p>Kim, ne zaman, neyi değiştirdi. Kayıtlar silinemez.</p></div></header>
+
+    {data && <KeyFigures items={[
+      { label: 'Toplam kayıt', value: String(data.totalElements), emphasis: true },
+      { label: 'Son işlem', value: data.content[0] ? whenLabel(data.content[0].occurredAt) : '—' },
+      { label: 'Bu sayfada en aktif', value: busiest ? `${busiest[0]} · ${busiest[1]} işlem` : '—' }
+    ]} />}
+
+    <div className="list-filters">
+      <div className="quick-ranges" role="group" aria-label="Hızlı tarih aralığı">
+        {([['Bugün', 0], ['Son 7 gün', 6], ['Son 30 gün', 29]] as const).map(([label, back]) => <button key={label} type="button" className={from === localDateString(back) && to === localDateString(0) ? 'on' : ''} onClick={() => { setFrom(localDateString(back)); setTo(localDateString(0)); setPage(0) }}>{label}</button>)}
+        <button type="button" className={!from && !to ? 'on' : ''} onClick={() => { setFrom(''); setTo(''); setPage(0) }}>Tümü</button>
+      </div>
+      <label className="receipt-search"><span className="sr-only">Kullanıcı ara</span>
+        <input type="search" value={actorText} maxLength={100} placeholder="Kullanıcı adı ara" onChange={event => setActorText(event.target.value)} /></label>
+      <div className="topbar-menu" ref={filterPopover.ref}>
+        <button type="button" className={`filter-button${advancedCount > 0 ? ' active' : ''}`} aria-haspopup="dialog" aria-expanded={filterPopover.open} aria-controls="audit-filter-panel" onClick={() => filterPopover.setOpen(value => !value)}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6 8v5l-4 2v-7L4 5Z" /></svg>
+          Filtre{advancedCount > 0 && <span className="filter-count" aria-label={`${advancedCount} filtre etkin`}>{advancedCount}</span>}
+        </button>
+        {filterPopover.open && <div className="menu-panel filter-panel" id="audit-filter-panel" role="dialog" aria-label="Filtreler">
+          <p className="menu-caption">Tarih aralığı</p>
+          <div className="filter-date-row">
+            <label>Başlangıç<input type="date" value={from} max={to || undefined} onChange={event => { setFrom(event.target.value); setPage(0) }} /></label>
+            <label>Bitiş<input type="date" value={to} min={from || undefined} onChange={event => { setTo(event.target.value); setPage(0) }} /></label>
+          </div>
+          <p className="menu-caption">Şube</p>
+          <select value={branchId} aria-label="Şube" onChange={event => { setBranchId(event.target.value); setPage(0) }}><option value="">Tüm şubeler</option>{currentUser?.accessibleBranches.map(branch => <option key={branch.id} value={branch.id}>{branch.code} · {branch.name}</option>)}</select>
+          <p className="menu-caption">Neyi (varlık türü)</p>
+          <select value={entityType} aria-label="Varlık türü" onChange={event => { setEntityType(event.target.value as AuditEntityType | ''); setPage(0) }}><option value="">Tümü</option>{entities.map(value => <option key={value} value={value}>{entityLabels[value]}</option>)}</select>
+          <p className="menu-caption">Ne yapıldı (eylem)</p>
+          <select value={action} aria-label="Eylem" onChange={event => { setAction(event.target.value as AuditAction | ''); setPage(0) }}><option value="">Tümü</option>{actions.map(value => <option key={value} value={value}>{auditActionPresentation(value).label}</option>)}</select>
+          <div className="filter-panel-footer">
+            <button type="button" className="link-button" disabled={advancedCount === 0} onClick={() => { setFrom(''); setTo(''); setBranchId(''); setEntityType(''); setAction(''); setPage(0) }}>Filtreleri temizle</button>
+            <button type="button" className="secondary-button" onClick={() => filterPopover.setOpen(false)}>Tamam</button>
+          </div>
+        </div>}
+      </div>
+      {anyFilter && <button type="button" className="link-button" onClick={clearAll}>Tümünü temizle</button>}
     </div>
-    <section className="audit-filters form-card">
-      <label className="field"><span>Başlangıç</span><input type="date" value={from} onChange={event => { setFrom(event.target.value); setPage(0) }} /></label>
-      <label className="field"><span>Bitiş</span><input type="date" value={to} onChange={event => { setTo(event.target.value); setPage(0) }} /></label>
-      <label className="field"><span>Kullanıcı</span><input value={actor} onChange={event => { setActor(event.target.value); setPage(0) }} placeholder="Kullanıcı adı" /></label>
-      <label className="field"><span>Şube</span><select value={branchId} onChange={event => { setBranchId(event.target.value); setPage(0) }}><option value="">Tümü</option>{currentUser?.accessibleBranches.map(branch => <option key={branch.id} value={branch.id}>{branch.code} · {branch.name}</option>)}</select></label>
-      <label className="field"><span>Varlık</span><select value={entityType} onChange={event => { setEntityType(event.target.value as AuditEntityType | ''); setPage(0) }}><option value="">Tümü</option>{entities.map(value => <option key={value} value={value}>{entityLabels[value]}</option>)}</select></label>
-      <label className="field"><span>Eylem</span><select value={action} onChange={event => { setAction(event.target.value as AuditAction | ''); setPage(0) }}><option value="">Tümü</option>{actions.map(value => <option key={value} value={value}>{auditActionPresentation(value).label}</option>)}</select></label>
-    </section>
+    {advancedCount > 0 && <div className="active-filters" aria-label="Etkin filtreler">
+      {(from || to) && <span className="active-chip">{from || '…'} – {to || '…'}<button type="button" aria-label="Tarih filtresini kaldır" onClick={() => { setFrom(''); setTo(''); setPage(0) }}>×</button></span>}
+      {branchId && <span className="active-chip">{branchName(branchId)}<button type="button" aria-label="Şube filtresini kaldır" onClick={() => { setBranchId(''); setPage(0) }}>×</button></span>}
+      {entityType && <span className="active-chip">{entityLabels[entityType]}<button type="button" aria-label="Varlık filtresini kaldır" onClick={() => { setEntityType(''); setPage(0) }}>×</button></span>}
+      {action && <span className="active-chip">{auditActionPresentation(action).label}<button type="button" aria-label="Eylem filtresini kaldır" onClick={() => { setAction(''); setPage(0) }}>×</button></span>}
+    </div>}
+
     {error && <div className="page-error" role="alert">{error}</div>}
-    <section className="table-card table-scroll">{loading && !data ? <div className="loading-state">Denetim kayıtları yükleniyor…</div> : !data?.content.length ? <EmptyState title="Kayıt bulunamadı" description="Seçili filtrelerde denetim olayı yok. Tarih veya işlem filtrelerini değiştirerek yeniden deneyebilirsiniz." /> : <table className="data-table audit-table"><thead><tr><th>Tarih / Saat</th><th>Kullanıcı</th><th>Eylem</th><th>Varlık</th><th>Şube</th><th>Özet</th><th></th></tr></thead><tbody>{data.content.map(event => { const path = sourcePath(event, currentUser?.roles.includes('ORG_ADMIN') ?? false), actionView = auditActionPresentation(event.action); return <tr key={event.id}><td className="audit-time">{formatDateTime(event.occurredAt)}</td><td className="audit-actor">{event.actorUsername ?? 'Sistem'}</td><td><StatusBadge tone={actionView.tone}>{actionView.label}</StatusBadge></td><td className="audit-entity"><strong>{entityLabels[event.entityType] ?? 'İşlem'}</strong><small className="cell-secondary">{auditEntityLabel(event) || 'Etiket kaydedilmemiş'}</small><details className="audit-metadata"><summary>Teknik kimlik</summary><span>{event.entityId}</span></details></td><td>{event.branchCode ? `${event.branchCode} · ${event.branchName}` : 'Organizasyon geneli'}</td><td className="audit-summary">{metadataSummary(event)}</td><td>{path && <Link className="table-link" to={path}>Kaynağı aç</Link>}</td></tr> })}</tbody></table>}</section>
+    <section className="table-card table-scroll">{loading && !data ? <div className="loading-state">Denetim kayıtları yükleniyor…</div> : !data?.content.length ? <EmptyState title="Kayıt bulunamadı" description="Seçili filtrelerde denetim olayı yok. Tarih veya işlem filtrelerini değiştirerek yeniden deneyebilirsiniz." /> : <table className="data-table audit-table"><thead><tr><th>Zaman</th><th>Kullanıcı</th><th>Ne yapıldı</th><th aria-label="Ayrıntı"></th></tr></thead><tbody>{data.content.map(event => {
+      const path = sourcePath(event, currentUser?.roles.includes('ORG_ADMIN') ?? false)
+      const view = auditActionPresentation(event.action)
+      const label = auditEntityLabel(event)
+      const subject = `${entityLabels[event.entityType] ?? 'Kayıt'}${label ? ` ${label}` : ''}`
+      const line = metadataSummary(event)
+      const open = expanded === event.id
+      const details = Object.entries(event.metadata).filter(([, value]) => value !== null && value !== '')
+      return <Fragment key={event.id}>
+        <tr className={open ? 'audit-open' : undefined}>
+          <td className="audit-time" title={formatDateTime(event.occurredAt)}>{whenLabel(event.occurredAt)}</td>
+          <td className="audit-actor">{event.actorUsername ?? 'Sistem'}</td>
+          <td className="audit-what">
+            <div className="audit-sentence">{path ? <Link className="table-link" to={path}>{subject}</Link> : <strong>{subject}</strong>} {verbs[event.action]}<StatusBadge tone={view.tone}>{view.label}</StatusBadge></div>
+            {(line || event.branchCode) && <div className="audit-detail-line">{line}{event.branchCode && <span className="audit-branch-tag">{event.branchCode} · {event.branchName}</span>}</div>}
+          </td>
+          <td className="audit-toggle"><button type="button" className="row-icon" aria-expanded={open} aria-label={open ? 'Teknik ayrıntıyı gizle' : 'Teknik ayrıntıyı göster'} onClick={() => setExpanded(open ? null : event.id)}>{open ? '⌄' : '›'}</button></td>
+        </tr>
+        {open && <tr className="audit-expanded"><td colSpan={4}><dl className="audit-tech">
+          <div><dt>Kayıt kimliği</dt><dd>{event.entityId}</dd></div>
+          <div><dt>Şube</dt><dd>{event.branchCode ? `${event.branchCode} · ${event.branchName}` : 'Organizasyon geneli'}</dd></div>
+          <div><dt>Tam zaman</dt><dd>{formatDateTime(event.occurredAt)}</dd></div>
+          {details.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{Array.isArray(value) ? value.join(', ') : String(value)}</dd></div>)}
+        </dl></td></tr>}
+      </Fragment>
+    })}</tbody></table>}</section>
     {data && data.totalPages > 0 && <footer className="pagination"><span>Toplam {data.totalElements} kayıt · Sayfa {data.number + 1}/{data.totalPages}</span><div><button className="secondary-button" disabled={data.first || loading} onClick={() => setPage(value => value - 1)}>Önceki</button><button className="secondary-button" disabled={data.last || loading} onClick={() => setPage(value => value + 1)}>Sonraki</button></div></footer>}
   </div>
-}
-
-/** Local calendar date `daysBack` days ago as yyyy-MM-dd, matching what a date input holds. */
-function localDate(daysBack: number): string {
-  const date = new Date(); date.setDate(date.getDate() - daysBack)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }

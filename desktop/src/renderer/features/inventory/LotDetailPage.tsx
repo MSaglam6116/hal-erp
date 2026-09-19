@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { RefreshButton } from '../../shared/RefreshButton'
+import { InfoTip } from '../../shared/InfoTip'
+import { KeyFigures } from '../../shared/KeyFigures'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
@@ -33,15 +36,14 @@ export function LotDetailPage(): React.JSX.Element {
   useEffect(() => { void load() }, [load])
   if (!selectedBranch) return <div className="feature-page"><div className="empty-state table-card"><strong>Stok için erişilebilir şube bulunmuyor.</strong></div></div>
   return <div className="feature-page">
-    <header className="page-header"><div><p className="eyebrow">Lot Detayı</p><h1>{lot?.lotNumber ?? 'Lot'}</h1><p>{selectedBranch.code} · {selectedBranch.name}</p></div>
-      <div className="toolbar-actions"><Link className="secondary-link" to={product ? `/app/inventory/products/${product.productId}?unit=${product.unit}` : '/app/inventory'}>{product ? 'Ürün Stoğuna Dön' : 'Stok Listesine Dön'}</Link><button className="primary-button compact" disabled={loading} onClick={() => void load()}>{loading ? 'Yenileniyor…' : 'Yenile'}</button></div></header>
+    <header className="page-header"><div><p className="eyebrow">Lot Detayı</p><div className="title-row"><h1>{lot?.lotNumber ?? 'Lot'}</h1><RefreshButton onClick={() => void load()} loading={loading} /><InfoTip align="start" text="Lot bakiyesi mal kabul, satış ve iade hareketlerine göre hesaplanır. Bu ekrandan miktar, durum veya FIFO sırası değiştirilemez." /></div><p>{selectedBranch.code} · {selectedBranch.name}</p></div>
+      <div className="toolbar-actions"><Link className="secondary-link" to={product ? `/app/inventory/products/${product.productId}?unit=${product.unit}` : '/app/inventory'}>{product ? 'Ürün Stoğuna Dön' : 'Stok Listesine Dön'}</Link></div></header>
     {error && <div className="page-error" role="alert">{error}</div>}
     {loading ? <div className="loading-state page-loading">Lot bakiyesi yükleniyor…</div> : lot && <>
       <section className="form-card lot-detail-grid"><div className="detail-item"><span>Lot Numarası</span><strong>{lot.lotNumber}</strong></div><div className="detail-item"><span>Ürün</span><strong>{product ? `${product.productCode} · ${product.productName}` : 'Ürün'}</strong></div>
         <div className="detail-item"><span>Şube</span><strong>{selectedBranch.code} · {selectedBranch.name}</strong></div><div className="detail-item"><span>Birim</span><strong>{unitLabel(lot.unit)}</strong></div><div className="detail-item"><span>Oluşum Kaynağı</span><strong>{lot.originType === 'STOCK_ADJUSTMENT' ? 'Manuel Stok Düzeltme' : lot.originType === 'STOCK_TRANSFER' ? 'Stok Transferi' : 'Mal Kabul'}</strong>{lot.stockAdjustmentId && <Link className="table-link" to={`/app/inventory/adjustments/${lot.stockAdjustmentId}`}> Kaynağı Aç</Link>}{lot.stockTransferId && <Link className="table-link" to={`/app/inventory/transfers/${lot.stockTransferId}`}> {lot.stockTransferNumber ?? 'Transferi Aç'}</Link>}</div><div className="detail-item"><span>Alış Zamanı</span><strong>{formatDateTime(lot.receivedAt)}</strong></div><div className="detail-item"><span>Lot Durumu</span><strong>{lot.active ? 'Aktif' : 'Pasif'}</strong></div>{lot.originType === 'STOCK_TRANSFER' && <div className="detail-item detail-wide"><span>Transfer Provenance</span><strong>{lot.transferSourceBranchCode} → {lot.transferDestinationBranchCode} · Kaynak lot {lot.sourceLotNumber}</strong></div>}</section>
-      <section className="lot-balance-card"><div><span>Toplam Giriş</span><strong>{formatQuantity(lot.totalReceived, lot.unit)}</strong></div><div><span>Toplam Çıkış</span><strong>{formatQuantity(lot.totalOutgoing, lot.unit)}</strong></div><div className="prominent"><span>Kalan Miktar</span><strong>{formatQuantity(lot.remainingQuantity, lot.unit)}</strong></div></section>
+      <KeyFigures items={[{label:'Toplam giriş',value:formatQuantity(lot.totalReceived, lot.unit)},{label:'Toplam çıkış',value:formatQuantity(lot.totalOutgoing, lot.unit)},{label:'Kalan miktar',value:formatQuantity(lot.remainingQuantity, lot.unit),emphasis:true},{label:'Birim',value:unitLabel(lot.unit)}]}/>
       <InventoryMovementSection scope="lot" lotId={lot.lotId} />
-      <div className="info-panel"><h2>Salt okunur lot bakiyesi</h2><p>Lot bakiyesi mal kabul, satış ve iade hareketlerine göre hesaplanır. Bu ekrandan miktar, durum veya FIFO sırası değiştirilemez.</p></div>
     </>}
   </div>
 }

@@ -1,4 +1,6 @@
 import { RefreshButton } from '../../../shared/RefreshButton'
+import { KeyFigures } from '../../../shared/KeyFigures'
+import { localDateString } from '../../../shared/dateRanges'
 import { useCreateSubmission } from '../../../shared/useCreateSubmission'
 import { useSubmissionLock } from '../../../shared/useSubmissionLock'
 import { useCallback, useEffect, useState } from 'react'
@@ -89,13 +91,15 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
     {error && <div className="page-error" role="alert">{error}</div>}
     {customer&&(party as CustomerResponse).risk.effectiveStatus!=='NORMAL'&&<div className={`customer-risk-banner ${(party as CustomerResponse).risk.effectiveStatus==='BLOCKED'?'blocked':'warning'}`} role="alert"><strong>{(party as CustomerResponse).risk.effectiveStatus==='BLOCKED'?'⛔ Müşteri satış bloklu.':'⚠ Müşteri risk uyarısında.'}</strong>{(party as CustomerResponse).risk.reason&&<p>{(party as CustomerResponse).risk.reason}</p>}</div>}
     <BalanceCard type={type} balance={balance.balance} />
-    <div className="organization-notice">Cari bakiye organizasyon genelindeki hareketlerden hesaplanır. Yeni işlemler seçili şube üzerinden kaydedilir.</div>
-    <section className="detail-section"><div className="section-heading"><div><h2>Ekstre<InfoTip text="Devir ve kapanış bakiyeleri bütün dönem hareketlerinden sunucu tarafından hesaplanır." /></h2></div><button className="secondary-button" onClick={()=>window.print()}>Ekstreyi Yazdır / PDF</button></div>
+    <section className="detail-section"><div className="section-heading"><div><h2>Ekstre<InfoTip text="Devir ve kapanış bakiyeleri bütün dönem hareketlerinden sunucu tarafından hesaplanır. Cari bakiye organizasyon genelindeki hareketlerden hesaplanır; yeni işlemler seçili şube üzerinden kaydedilir." /></h2></div><button className="secondary-button" onClick={()=>window.print()}>Ekstreyi Yazdır / PDF</button></div>
+      <div className="quick-ranges" role="group" aria-label="Hızlı tarih aralığı"><span>Hızlı aralık</span>
+        {([['Bugün', 0], ['Son 7 gün', 6], ['Son 30 gün', 29]] as const).map(([label, back]) => <button key={label} type="button" className={appliedFilters.from === localDateString(back) && appliedFilters.to === localDateString(0) ? 'on' : ''} onClick={() => { const next = { ...filters, from: localDateString(back), to: localDateString(0) }; setFilters(next); setAppliedFilters(next); setPage(0) }}>{label}</button>)}
+        <button type="button" className={!appliedFilters.from && !appliedFilters.to ? 'on' : ''} onClick={() => { const next = { ...filters, from: '', to: '' }; setFilters(next); setAppliedFilters(next); setPage(0) }}>Tümü</button></div>
       <div className="filter-bar"><label className="field"><span>Başlangıç</span><input type="date" value={filters.from} onChange={event => setFilters({ ...filters, from: event.target.value })} /></label>
         <label className="field"><span>Bitiş</span><input type="date" value={filters.to} onChange={event => setFilters({ ...filters, to: event.target.value })} /></label>
         <label className="field"><span>Hareket Türü</span><select value={filters.movementType} onChange={event => setFilters({ ...filters, movementType: event.target.value as FinancialMovementType | '' })}><option value="">Tümü</option>{movementOptions(type).map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>
         <button className="primary-button compact" type="button" disabled={loading} onClick={() => { setPage(0); setAppliedFilters(filters) }}>Ara</button></div>
-      {statement && <><div className="metric-grid statement-summary"><div className="metric-card"><span>Devir Bakiye</span><strong>{formatMoney(statement.openingBalance)}</strong></div><div className="metric-card"><span>Dönem Hareketleri</span><strong>{formatMoney(statement.periodMovementTotal)}</strong></div><div className="metric-card"><span>Kapanış Bakiye</span><strong>{formatMoney(statement.closingBalance)}</strong></div></div>
+      {statement && <><KeyFigures items={[{ label: 'Devir bakiye', value: formatMoney(statement.openingBalance) }, { label: 'Dönem hareketleri', value: formatMoney(statement.periodMovementTotal) }, { label: 'Kapanış bakiye', value: formatMoney(statement.closingBalance), emphasis: true }, { label: 'Hareket sayısı', value: String(statement.movements.totalElements) }]} />
         <FinancialMovementTable movements={statement.movements.content} type={type} canMutate={canMutate} cancellingId={cancelMovement?.id ?? null} onCancel={setCancelMovement} />
         <div className="pagination-controls"><button className="secondary-button" disabled={statement.movements.first || loading} onClick={() => setPage(value => value - 1)}>Önceki</button><span>Sayfa {statement.movements.number + 1} / {Math.max(statement.movements.totalPages, 1)} · {statement.movements.totalElements} hareket</span><button className="secondary-button" disabled={statement.movements.last || loading} onClick={() => setPage(value => value + 1)}>Sonraki</button></div></>}
     </section>

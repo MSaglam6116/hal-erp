@@ -22,10 +22,12 @@ export function PlatformDashboardPage(): React.JSX.Element {
     {error && <div className="page-error" role="alert">{error}</div>}
     {!data ? <div className="loading-state">{loading ? 'Platform özeti yükleniyor…' : 'Özet şu anda gösterilemiyor.'}</div> : <>
       <div className="platform-metrics">{[
-        ['Aktif Organizasyonlar', data.activeOrganizations], ['Aktif Abonelikler', data.activeSubscriptions],
-        ['Yakında Bitecek', data.expiringSoon], ['Askıya Alınmış', data.suspended],
-        ['Ödeme Onayı Bekleyen', data.pendingSubscriptionOrders]
-      ].map(([label, value]) => <section className="form-card" key={label}><span>{label}</span><strong>{value}</strong></section>)}</div>
+        ['Aktif Organizasyonlar', data.activeOrganizations, '/app/platform/organizations', ''],
+        ['Aktif Abonelikler', data.activeSubscriptions, '/app/platform/subscriptions?tab=subscriptions', ''],
+        ['Yakında Bitecek', data.expiringSoon, '/app/platform/subscriptions?tab=subscriptions', data.expiringSoon > 0 ? 'warn' : ''],
+        ['Askıya Alınmış', data.suspended, '/app/platform/subscriptions?tab=subscriptions', data.suspended > 0 ? 'warn' : ''],
+        ['Ödeme Onayı Bekleyen', data.pendingSubscriptionOrders, '/app/platform/subscription-orders', data.pendingSubscriptionOrders > 0 ? 'alert' : '']
+      ].map(([label, value, to, tone]) => <Link className={`metric-link ${tone}`} to={String(to)} key={String(label)}><span>{label}</span><strong>{value}</strong><small>Görüntüle →</small></Link>)}</div>
       {data.pendingSubscriptionOrders > 0 && <div className="success-message"><strong>{data.pendingSubscriptionOrders} ödeme bildirimi incelenmeyi bekliyor.</strong> <Link to="/app/platform/subscription-orders">Ödeme taleplerine git</Link></div>}
       <div className="platform-dashboard-grid">
         <section className="table-card"><div className="section-heading"><h2>Yakında Bitecek Abonelikler</h2><Link to="/app/platform/subscriptions?tab=subscriptions">Tümü</Link></div>

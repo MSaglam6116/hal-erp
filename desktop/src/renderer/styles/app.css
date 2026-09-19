@@ -1515,7 +1515,7 @@ h2 .info-tip, h3 .info-tip { font-weight: 400; }
 .key-figures > div { display: grid; gap: 4px; min-width: 0; padding: 14px 18px; }
 .key-figures > div + div { border-left: 1px solid var(--color-border); }
 .key-figures dt { color: var(--color-text-muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.key-figures dd { margin: 0; overflow: hidden; color: var(--color-text); font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.key-figures dd { margin: 0; color: var(--color-text); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .key-figures .emphasis dd { color: var(--color-brand-700); font-size: 20px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 @media (max-width: 900px) { .key-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } .key-figures > div:nth-child(3) { border-left: 0; } .key-figures > div:nth-child(n+3) { border-top: 1px solid var(--color-border); } }
 .more-menu { position: relative; }
@@ -1603,3 +1603,59 @@ h2 .info-tip, h3 .info-tip { font-weight: 400; }
 .reconciliation-cards small { color: var(--color-text-muted); font-size: 12px; }
 .reconciliation-cards .warn { border-color: #ead6a2; background: #fff9e9; }
 @media (max-width: 900px) { .import-type-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .onboarding-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---- Detail pages: grouped cards ------------------------------------------------------------------- */
+.detail-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.detail-card { min-width: 0; padding: 16px 18px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); box-shadow: 0 1px 3px rgba(29, 52, 41, .04); }
+.detail-card.wide { grid-column: 1 / -1; }
+.detail-card h2 { margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--color-border); color: var(--color-text); font-size: 14px; }
+.detail-card dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 18px; margin: 0; }
+.detail-card dl > div { display: grid; gap: 3px; min-width: 0; }
+.detail-card dt { color: var(--color-text-muted); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.detail-card dd { margin: 0; color: var(--color-text); font-size: 14px; overflow-wrap: anywhere; }
+.product-hero { display: flex; align-items: stretch; gap: 14px; }
+.product-hero .key-figures { flex: 1; min-width: 0; }
+@media (max-width: 900px) { .detail-cards { grid-template-columns: 1fr; } .product-hero { flex-direction: column; } }
+/* Form action bar stays reachable on long forms */
+.entity-form .form-actions { position: sticky; bottom: 0; z-index: 2; margin: 4px -16px -16px; padding: 12px 16px; border-top: 1px solid var(--color-border); border-radius: 0 0 12px 12px; background: rgba(255, 255, 255, .96); backdrop-filter: blur(4px); }
+.access-section ~ .form-actions { position: sticky; bottom: 0; z-index: 2; padding: 12px 0; background: linear-gradient(to top, var(--color-page, #f6f5f0) 70%, transparent); }
+
+/* ---- Platform dashboard: linked metric cards -------------------------------------------------------- */
+.platform-metrics .metric-link { display: grid; gap: 4px; padding: 16px 18px; border: 1px solid var(--color-border); border-radius: 12px; color: var(--color-text); background: var(--color-surface); box-shadow: 0 1px 3px rgba(29, 52, 41, .04); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.platform-metrics .metric-link:hover { border-color: #a9cbb9; box-shadow: 0 4px 14px rgba(29, 52, 41, .08); }
+.platform-metrics .metric-link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.platform-metrics .metric-link span { color: var(--color-text-muted); font-size: 12px; font-weight: 600; }
+.platform-metrics .metric-link strong { margin: 0; color: var(--color-brand-700); font-size: 30px; font-variant-numeric: tabular-nums; }
+.platform-metrics .metric-link small { color: var(--color-text-muted); font-size: 11.5px; }
+.platform-metrics .metric-link.warn { border-color: #ead6a2; background: #fffaf0; }
+.platform-metrics .metric-link.warn strong { color: #8a6a1e; }
+.platform-metrics .metric-link.alert { border-color: #e7c1bd; background: #fdf4f3; }
+.platform-metrics .metric-link.alert strong { color: #a43a33; }
+
+/* ---- Remaining detail grids follow the detail-card look --------------------------------------------- */
+.detail-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px 20px; padding: 16px 18px; border-radius: 12px; }
+.detail-grid .detail-item { gap: 4px; }
+.detail-grid .detail-item > span:first-child { color: var(--color-text-muted); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.detail-grid .detail-item > strong { color: var(--color-text); font-size: 14px; font-weight: 600; }
+.detail-grid .detail-wide { grid-column: 1 / -1; }
+
+/* ---- Audit log: sentence rows with an expandable technical panel ------------------------------------ */
+.audit-page .list-filters { justify-content: space-between; }
+.audit-page .quick-ranges { margin-right: auto; }
+.audit-table td:nth-child(6) { min-width: 0; }
+.audit-table td { vertical-align: top; }
+.audit-table .audit-time { width: 130px; color: var(--color-text-secondary); font-size: 13px; }
+.audit-table .audit-actor { width: 140px; font-size: 13px; }
+.audit-table .audit-what { min-width: 320px; }
+.audit-sentence { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--color-text); font-size: 14px; line-height: 1.5; }
+.audit-sentence strong, .audit-sentence .table-link { font-weight: 700; }
+.audit-sentence .status-badge { margin-left: 2px; }
+.audit-detail-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 3px; color: var(--color-text-muted); font-size: 12.5px; }
+.audit-branch-tag { padding: 1px 8px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface-muted); font-size: 11.5px; }
+.audit-table .audit-toggle { width: 44px; text-align: right; }
+.audit-table tr.audit-open > td { background: var(--color-surface-muted); border-bottom-color: transparent; }
+.audit-expanded > td { padding: 0 !important; background: var(--color-surface-muted); }
+.audit-tech { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 20px; margin: 0; padding: 12px 18px 16px; }
+.audit-tech > div { display: grid; gap: 2px; min-width: 0; }
+.audit-tech dt { color: var(--color-text-muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.audit-tech dd { margin: 0; color: var(--color-text-secondary); font-size: 12.5px; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
