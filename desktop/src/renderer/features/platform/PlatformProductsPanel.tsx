@@ -1,4 +1,5 @@
 import { RefreshButton } from '../../shared/RefreshButton'
+import { useNotify } from '../../shared/notifications'
 import { useCallback, useEffect, useState } from 'react'
 import { platformApi } from './api'
 import { platformError } from './shared'
@@ -10,6 +11,7 @@ import type { PlatformProduct, ProductPrice, ProductRequest, ProductStatus } fro
 const empty: ProductRequest = { sku: '', name: '', shortDescription: '', longDescription: '', durationValue: 12, durationUnit: 'MONTHS', sortOrder: 100, visible: true }
 
 export function PlatformProductsPanel(): React.JSX.Element {
+  const notify = useNotify()
   const [rows, setRows] = useState<PlatformProduct[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -29,7 +31,7 @@ export function PlatformProductsPanel(): React.JSX.Element {
     setBusy(true); setDialogError(null)
     try {
       const saved = editor.product ? await platformApi.updateProduct(editor.product.id, editor.form) : await platformApi.createProduct(editor.form)
-      setEditor(null); await load()
+      setEditor(null); notify.success(editor.product ? 'Paket güncellendi.' : 'Paket oluşturuldu.'); await load()
       if (!editor.product) setPriceProduct(saved)
     } catch (caught) { setDialogError(platformError(caught, 'Paket kaydedilemedi.')) } finally { setBusy(false) }
   }

@@ -1,4 +1,5 @@
 import { RefreshButton } from '../../shared/RefreshButton'
+import { InfoTip } from '../../shared/InfoTip'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
@@ -108,8 +109,13 @@ export function AuditPage(): React.JSX.Element {
   if (!allowed) return <Navigate to="/app" replace />
 
   return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Yönetim</p>
-    <div className="title-row"><h1>Denetim Kaydı</h1><RefreshButton onClick={() => void load()} loading={loading} /></div><p>Önemli iş olaylarının organizasyon kapsamlı, değiştirilemez işlem geçmişi.</p></div>
+    <div className="title-row"><h1>Denetim Kaydı</h1><RefreshButton onClick={() => void load()} loading={loading} /><InfoTip align="start" text="Önemli iş olaylarının organizasyon kapsamlı, değiştirilemez işlem geçmişi." /></div></div>
     </header>
+    <div className="quick-ranges" role="group" aria-label="Hızlı tarih aralığı">
+      <span>Hızlı aralık</span>
+      {([['Bugün', 0], ['Son 7 gün', 6], ['Son 30 gün', 29]] as const).map(([label, back]) => <button key={label} type="button" className={from === localDate(back) && to === localDate(0) ? 'on' : ''} onClick={() => { setFrom(localDate(back)); setTo(localDate(0)); setPage(0) }}>{label}</button>)}
+      <button type="button" className={!from && !to ? 'on' : ''} onClick={() => { setFrom(''); setTo(''); setPage(0) }}>Tümü</button>
+    </div>
     <section className="audit-filters form-card">
       <label className="field"><span>Başlangıç</span><input type="date" value={from} onChange={event => { setFrom(event.target.value); setPage(0) }} /></label>
       <label className="field"><span>Bitiş</span><input type="date" value={to} onChange={event => { setTo(event.target.value); setPage(0) }} /></label>
@@ -122,4 +128,10 @@ export function AuditPage(): React.JSX.Element {
     <section className="table-card table-scroll">{loading && !data ? <div className="loading-state">Denetim kayıtları yükleniyor…</div> : !data?.content.length ? <EmptyState title="Kayıt bulunamadı" description="Seçili filtrelerde denetim olayı yok. Tarih veya işlem filtrelerini değiştirerek yeniden deneyebilirsiniz." /> : <table className="data-table audit-table"><thead><tr><th>Tarih / Saat</th><th>Kullanıcı</th><th>Eylem</th><th>Varlık</th><th>Şube</th><th>Özet</th><th></th></tr></thead><tbody>{data.content.map(event => { const path = sourcePath(event, currentUser?.roles.includes('ORG_ADMIN') ?? false), actionView = auditActionPresentation(event.action); return <tr key={event.id}><td className="audit-time">{formatDateTime(event.occurredAt)}</td><td className="audit-actor">{event.actorUsername ?? 'Sistem'}</td><td><StatusBadge tone={actionView.tone}>{actionView.label}</StatusBadge></td><td className="audit-entity"><strong>{entityLabels[event.entityType] ?? 'İşlem'}</strong><small className="cell-secondary">{auditEntityLabel(event) || 'Etiket kaydedilmemiş'}</small><details className="audit-metadata"><summary>Teknik kimlik</summary><span>{event.entityId}</span></details></td><td>{event.branchCode ? `${event.branchCode} · ${event.branchName}` : 'Organizasyon geneli'}</td><td className="audit-summary">{metadataSummary(event)}</td><td>{path && <Link className="table-link" to={path}>Kaynağı aç</Link>}</td></tr> })}</tbody></table>}</section>
     {data && data.totalPages > 0 && <footer className="pagination"><span>Toplam {data.totalElements} kayıt · Sayfa {data.number + 1}/{data.totalPages}</span><div><button className="secondary-button" disabled={data.first || loading} onClick={() => setPage(value => value - 1)}>Önceki</button><button className="secondary-button" disabled={data.last || loading} onClick={() => setPage(value => value + 1)}>Sonraki</button></div></footer>}
   </div>
+}
+
+/** Local calendar date `daysBack` days ago as yyyy-MM-dd, matching what a date input holds. */
+function localDate(daysBack: number): string {
+  const date = new Date(); date.setDate(date.getDate() - daysBack)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { InventoryTabs } from './InventoryTabs'
 import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
@@ -47,7 +48,7 @@ export function InventoryOperationSummaryPage(): React.JSX.Element {
     <header className="page-header"><div><p className="eyebrow">Envanter · Operasyonel Görünüm</p><h1>Satış / Stok Özeti</h1>
       <p>{branch ? `${branch.code} · ${branch.name}` : 'Şube seçin'} · Değerler kesinleşmiş stok hareketlerine göre hesaplanır.</p></div>
       <div className="toolbar-actions">
-        <button className="secondary-button" type="button" disabled={loading} onClick={() => void load()}>{loading ? 'Yenileniyor…' : 'Yenile'}</button></div></header>
+        <button className="secondary-button" type="button" disabled={loading} onClick={() => void load()}>{loading ? 'Yenileniyor…' : 'Yenile'}</button></div></header><InventoryTabs />
     <form className="audit-filters form-card" onSubmit={event => { event.preventDefault(); setPage(0); setApplied(draft) }}>
       <label className="field">Şube<select value={draft.branchId} onChange={event => setDraft(value => ({ ...value, branchId: event.target.value }))}>
         {currentUser.accessibleBranches.map(item => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label>

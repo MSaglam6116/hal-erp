@@ -1,4 +1,5 @@
 import { RefreshButton } from '../../shared/RefreshButton'
+import { InventoryTabs } from './InventoryTabs'
 import { InfoTip } from '../../shared/InfoTip'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -39,13 +40,11 @@ export function InventoryListPage(): React.JSX.Element {
     <header className="page-header">
       <div className="title-row"><h1>Stok<InfoTip align="start" text="Stok miktarları kesinleşmiş mal kabul, satış ve iade hareketlerine göre hesaplanır. Miktarlar farklı birimler arasında toplanmaz." /></h1><RefreshButton onClick={() => void load()} loading={loading} label="Stoku yenile" /></div>
 <div className="toolbar-actions">
-        <Link className="secondary-link" to="/app/inventory/movements">Stok Hareketleri</Link>
-        <Link className="secondary-link" to="/app/inventory/summary">Satış / Stok Özeti</Link>
-        <Link className="secondary-link" to="/app/inventory/transfers">Şube Transferleri</Link>
         {currentUser?.roles.some(role => role === 'ORG_ADMIN' || role === 'MANAGER') &&
           <Link className="primary-link" to="/app/inventory/adjustments/new">Stok Düzelt</Link>}
       </div>
     </header>
+    <InventoryTabs />
     <section className="inventory-report-summary" aria-label="Stok özeti"><div className="inventory-kpis"><div><span>Stok kalemi</span><strong>{rows.length}</strong></div><div><span>Pozitif stok</span><strong>{positiveCount}</strong></div><div><span>Sıfır bakiye</span><strong>{zeroCount}</strong></div><div><span>Farklı birim</span><strong>{unitCount}</strong></div></div></section>
     <section className="inventory-toolbar"><label className="search-field"><span>Ürün ara</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Ürün kodu veya adı" /></label></section>
     {error && <div className="page-error" role="alert">{error}</div>}

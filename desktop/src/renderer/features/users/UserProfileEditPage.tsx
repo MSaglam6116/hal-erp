@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
+import { useNotify } from '../../shared/notifications'
 import { useUnsavedChanges } from '../../shared/UnsavedChangesContext'
 import { usersApi } from './api'
 import { userError } from './shared'
@@ -13,6 +14,7 @@ export function UserProfileEditPage(): React.JSX.Element {
   const { userId } = useParams()
   const { currentUser, refreshCurrentUser } = useAuth()
   const navigate = useNavigate()
+  const notify = useNotify()
   const allowed = currentUser?.roles.includes('ORG_ADMIN') ?? false
   const [form, setForm] = useState<ProfileForm>(empty)
   const [baseline, setBaseline] = useState<string | null>(null)
@@ -45,6 +47,7 @@ export function UserProfileEditPage(): React.JSX.Element {
       })
       setDirty(false)
       if (updated.id === currentUser?.id) await refreshCurrentUser().catch(() => undefined)
+      notify.success('Kullanıcı bilgileri güncellendi.')
       navigate(`/app/users/${userId}`, { replace: true })
     } catch (caught) { setError(userError(caught, 'Kullanıcı profili güncellenemedi.')) } finally { setBusy(false) }
   }

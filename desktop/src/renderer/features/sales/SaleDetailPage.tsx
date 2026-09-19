@@ -12,6 +12,8 @@ import type { CustomerResponse, ProductResponse, SaleResponse } from './types'
 import { NotesSection } from '../operational/NotesSection'
 import { useNotify } from '../../shared/notifications'
 import { InfoTip } from '../../shared/InfoTip'
+import { KeyFigures } from '../../shared/KeyFigures'
+import { MoreMenu } from '../../shared/MoreMenu'
 
 type PendingAction = 'complete' | 'cancel' | null
 
@@ -69,7 +71,7 @@ export function SaleDetailPage(): React.JSX.Element {
     <div className="feature-page">
       <header className="page-header">
         <div><p className="eyebrow">Satış Detayı</p><div className="title-with-status"><h1>{sale.saleNumber}</h1><SaleStatusBadge status={sale.status} /></div></div>
-        <div className="toolbar-actions"><Link className="secondary-link" to={`/app/reminders/new?entityType=SALE&entityId=${sale.id}`}>Hatırlatma Oluştur</Link><button className="secondary-button" onClick={()=>window.print()}>Dahili Belgeyi Yazdır / PDF</button>
+        <div className="toolbar-actions"><MoreMenu><Link to={`/app/reminders/new?entityType=SALE&entityId=${sale.id}`}>Hatırlatma oluştur</Link><button type="button" onClick={()=>window.print()}>Dahili belgeyi yazdır / PDF</button></MoreMenu>
           {sale.status === 'DRAFT' && <Link className="secondary-link" to={`/app/sales/${sale.id}/edit`}>Taslağı Düzenle</Link>}
           {sale.status === 'DRAFT' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Taslağı İptal Et</button>}
           {sale.status === 'COMPLETED' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Satışı İptal Et</button>}
@@ -78,14 +80,17 @@ export function SaleDetailPage(): React.JSX.Element {
       </header>
       {error && <div className="page-error" role="alert" style={{ whiteSpace: 'pre-line' }}>{error}</div>}
       {sale.status==='DRAFT'&&saleCustomer?.risk.effectiveStatus==='BLOCKED'&&<div className="customer-risk-banner blocked" role="alert"><strong>⛔ Satış tamamlanamaz: müşteri satış bloklu.</strong>{saleCustomer.risk.reason&&<p>{saleCustomer.risk.reason}</p>}</div>}
-      <section className="form-card detail-grid">
-        <div className="detail-item"><span>Satış No</span><strong>{sale.saleNumber}</strong></div>
-        <div className="detail-item"><span>Satış Tarihi</span><strong>{formatDate(sale.saleDate)}</strong></div>
-        <div className="detail-item"><span>Müşteri</span><strong>{customerNames.get(sale.customerId) ?? 'Bilinmeyen müşteri'}</strong></div>
+      <KeyFigures items={[
+        { label: 'Müşteri', value: customerNames.get(sale.customerId) ?? 'Bilinmeyen müşteri' },
+        { label: 'Satış tarihi', value: formatDate(sale.saleDate) },
+        { label: 'Kalem', value: `${sale.items.length} kalem` },
+        { label: sale.status === 'DRAFT' ? 'Ara toplam' : 'Genel toplam', value: formatMoney(sale.status === 'DRAFT' ? sale.subtotal : sale.totalAmount), emphasis: true }
+      ]} />
+      <section className="form-card detail-grid detail-meta">
         <div className="detail-item"><span>Şube</span><strong>{selectedBranch.code} · {selectedBranch.name}</strong></div>
         <div className="detail-item"><span>Oluşturma</span><strong>{formatDateTime(sale.createdAt)}</strong></div>
-        <div className="detail-item"><span>Son Güncelleme</span><strong>{formatDateTime(sale.updatedAt)}</strong></div>
-        <div className="detail-item detail-wide"><span>Notlar</span><strong>{sale.notes || '—'}</strong></div>
+        <div className="detail-item"><span>Son güncelleme</span><strong>{formatDateTime(sale.updatedAt)}</strong></div>
+        <div className="detail-item"><span>Notlar</span><strong>{sale.notes || '—'}</strong></div>
       </section>
       <section className="table-card detail-section"><div className="section-heading"><div><h2>Satış kalemleri<InfoTip text="Kalem toplamları kaydedilen miktar ve fiyatlara göre hesaplanmıştır." /></h2></div></div>
         <div className="table-scroll"><table className="data-table"><thead><tr><th>Ürün</th><th>Miktar</th><th>Birim Fiyat</th><th>Satır Toplamı</th><th>Not</th></tr></thead>

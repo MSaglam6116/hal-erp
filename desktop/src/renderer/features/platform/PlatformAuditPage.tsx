@@ -1,4 +1,5 @@
 import { RefreshButton } from '../../shared/RefreshButton'
+import { InfoTip } from '../../shared/InfoTip'
 import { useCallback, useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
@@ -29,7 +30,7 @@ export function PlatformAuditPage(): React.JSX.Element {
   if (!platformUser) return <Navigate to="/app" replace />
   const organizationName = (id: string | null): string => { if (!id) return 'Platform'; const row = organizations.find(value => value.id === id); return row ? `${row.code} · ${row.name}` : id }
   return <div className="feature-page platform-page">
-    <header className="page-header"><div><p className="eyebrow">Platform</p><div className="title-row"><h1>Platform Denetimi</h1><RefreshButton onClick={() => void load()} loading={loading} /></div><p>Organizasyon ve abonelik yönetim işlemlerinin kayıt geçmişi.</p></div></header>
+    <header className="page-header"><div><p className="eyebrow">Platform</p><div className="title-row"><h1>Platform Denetimi</h1><RefreshButton onClick={() => void load()} loading={loading} /><InfoTip align="start" text="Organizasyon ve abonelik yönetim işlemlerinin kayıt geçmişi." /></div></div></header>
     <form className="platform-filters" onSubmit={event => { event.preventDefault(); setPage(0); setFilters({ ...form, from: form.from ? new Date(form.from + 'T00:00:00+03:00').toISOString() : '', to: form.to ? new Date(form.to + 'T23:59:59.999+03:00').toISOString() : '' }) }}>
       <label>Başlangıç<input type="date" value={form.from} onChange={e => setForm({ ...form, from: e.target.value })} /></label>
       <label>Bitiş<input type="date" min={form.from} value={form.to} onChange={e => setForm({ ...form, to: e.target.value })} /></label>

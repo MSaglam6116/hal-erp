@@ -1,4 +1,6 @@
 import { RefreshButton } from '../../shared/RefreshButton'
+import { useNotify } from '../../shared/notifications'
+import { InfoTip } from '../../shared/InfoTip'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
@@ -21,7 +23,7 @@ export function PlatformSubscriptionsPage(): React.JSX.Element {
   if (!platformUser) return <Navigate to="/app" replace />
   const subscriptions = params.get('tab') === 'subscriptions'
   return <div className="feature-page platform-page">
-    <header className="page-header"><div><p className="eyebrow">Platform</p><h1>Paketler ve Abonelikler</h1><p>Ticari paketlerinizi, fiyatlarınızı ve organizasyon aboneliklerini yönetin.</p></div></header>
+    <header className="page-header"><div><p className="eyebrow">Platform</p><div className="title-row"><h1>Paketler ve Abonelikler</h1><InfoTip align="start" text="Ticari paketlerinizi, fiyatlarınızı ve organizasyon aboneliklerini yönetin." /></div></div></header>
     <nav className="platform-tabs" aria-label="Paket ve abonelik bölümleri">
       <Link to="/app/platform/subscriptions" aria-current={!subscriptions ? 'page' : undefined}>Paketler</Link>
       <Link to="/app/platform/subscriptions?tab=subscriptions" aria-current={subscriptions ? 'page' : undefined}>Abonelikler</Link>
@@ -102,6 +104,7 @@ function SubscriptionDialog({ action, row, products, onClose, onSaved }: {
     platformApi.subscriptionHistory(row.id).then(data => { if (live) setEvents(data) }).catch(caught => { if (live) setError(platformError(caught, 'Abonelik geçmişi yüklenemedi.')) }).finally(() => { if (live) setLoadingHistory(false) })
     return () => { live = false }
   }, [action, row.id])
+  const notify = useNotify()
   async function save(): Promise<void> {
     setBusy(true); setError(null)
     try {
@@ -111,6 +114,7 @@ function SubscriptionDialog({ action, row, products, onClose, onSaved }: {
       if (action === 'suspend') await platformApi.suspendSubscription(row.id)
       if (action === 'reactivate') await platformApi.reactivateSubscription(row.id)
       if (action === 'cancel') await platformApi.cancelSubscription(row.id)
+      notify.success('Abonelik işlemi tamamlandı.')
       onSaved()
     } catch (caught) { setError(platformError(caught, 'Abonelik işlemi tamamlanamadı.')) } finally { setBusy(false) }
   }

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
+import { useNotify } from '../../shared/notifications'
 import { ConfirmDialog } from '../../shared/ConfirmDialog'
 import { formatQuantity, unitLabel } from '../../shared/format'
 import { useUnsavedChanges } from '../../shared/UnsavedChangesContext'
@@ -21,6 +22,7 @@ const typeLabels: Record<StockAdjustmentType, string> = {
 export function NewStockAdjustmentPage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
   const navigate = useNavigate()
+  const notify = useNotify()
   const submission = useCreateSubmission()
   const [product,setProduct]=useState<CatalogProduct|null>(null)
   const [inventory, setInventory] = useState<BranchInventoryResponse[]>([])
@@ -68,6 +70,7 @@ export function NewStockAdjustmentPage(): React.JSX.Element {
     try {
       const created = await submission.execute({branchId: selectedBranch.id, payload}, key => inventoryApi.createAdjustment(selectedBranch.id, payload, key))
       setDirty(false); setConfirming(false)
+      notify.success('Stok düzeltme kaydedildi.')
       navigate(`/app/inventory/adjustments/${created.id}`, { replace: true })
     } catch (caught) { setError(message(caught, 'Stok düzeltme kaydedilemedi.')); setConfirming(false) }
     finally { setBusy(false) }

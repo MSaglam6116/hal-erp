@@ -1497,3 +1497,45 @@ h2 .info-tip, h3 .info-tip { font-weight: 400; }
 .title-row .refresh-button:hover:not(:disabled) { color: var(--color-brand-700); background: var(--color-surface-muted); }
 .title-row .refresh-button svg { width: 17px; height: 17px; }
 .refreshed-at { margin-left: 8px; color: var(--color-text-muted); font-size: 11.5px; font-weight: 400; }
+
+/* ---- Shared empty and loading states --------------------------------------------------------------- */
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 148px; padding: 30px 24px; }
+.empty-state::before { content: ""; display: block; width: 40px; height: 40px; margin-bottom: 10px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface-muted) center / 20px 20px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ba7a0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z'/%3E%3Cpath d='M3 7.5 12 12l9-4.5M12 12v9'/%3E%3C/svg%3E"); letter-spacing: 0; }
+.empty-state strong { margin: 0; }
+.empty-state p { color: var(--color-text-muted); }
+.empty-state.compact-empty { min-height: 0; padding: 18px; }
+.empty-state.compact-empty::before { display: none; }
+.loading-state { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--color-text-muted); font-size: 13px; }
+.loading-state::before { content: ""; flex: 0 0 auto; width: 16px; height: 16px; border: 2px solid var(--color-border); border-top-color: var(--color-brand-700); border-radius: 50%; animation: state-spin .8s linear infinite; }
+@keyframes state-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading-state::before { animation-duration: 2.4s; } }
+
+/* ---- Document detail pages: key figures strip and "more" menu ------------------------------------- */
+.key-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); box-shadow: 0 1px 3px rgba(29, 52, 41, .04); }
+.key-figures > div { display: grid; gap: 4px; min-width: 0; padding: 14px 18px; }
+.key-figures > div + div { border-left: 1px solid var(--color-border); }
+.key-figures dt { color: var(--color-text-muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.key-figures dd { margin: 0; overflow: hidden; color: var(--color-text); font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.key-figures .emphasis dd { color: var(--color-brand-700); font-size: 20px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+@media (max-width: 900px) { .key-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } .key-figures > div:nth-child(3) { border-left: 0; } .key-figures > div:nth-child(n+3) { border-top: 1px solid var(--color-border); } }
+.more-menu { position: relative; }
+.more-menu-button { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--color-border-strong, var(--color-border)); border-radius: 8px; color: var(--color-text-secondary); background: var(--color-surface); cursor: pointer; }
+.more-menu-button:hover { background: var(--color-surface-muted); color: var(--color-text); }
+.more-menu-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.more-menu-panel { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; display: grid; min-width: 230px; padding: 6px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); box-shadow: 0 12px 30px rgba(20, 40, 32, .16); }
+.more-menu-panel > a, .more-menu-panel > button { display: block; padding: 9px 11px; border: 0; border-radius: 7px; color: var(--color-text); background: transparent; font: inherit; font-size: 13px; text-align: left; text-decoration: none; cursor: pointer; }
+.more-menu-panel > a:hover, .more-menu-panel > button:hover { background: var(--color-surface-muted); }
+.detail-meta { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 12px 18px; background: transparent; box-shadow: none; }
+.detail-meta .detail-wide { grid-column: span 2; }
+
+/* ---- Quick date ranges (audit) ---------------------------------------------------------------------- */
+.quick-ranges { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.quick-ranges > span { margin-right: 4px; color: var(--color-text-muted); font-size: 12px; }
+.quick-ranges button { padding: 5px 12px; border: 1px solid var(--color-border); border-radius: 999px; color: var(--color-text-secondary); background: var(--color-surface); font: inherit; font-size: 12.5px; cursor: pointer; }
+.quick-ranges button:hover { background: var(--color-surface-muted); }
+.quick-ranges button.on { border-color: var(--color-brand-700); color: var(--color-brand-700); background: #eef6f1; font-weight: 600; }
+.quick-ranges button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* ---- Quiet scope notes: informational banners no longer compete with page content --------------- */
+.organization-notice { padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--color-text-muted); font-size: 12px; line-height: 1.5; }
+.organization-notice::before { content: "ⓘ "; color: var(--color-text-muted); }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
+import { useNotify } from '../../shared/notifications'
 import { salesApi } from './api'
 import { SaleForm } from './components/SaleForm'
 import type { BranchInventoryResponse, SaleFormValues, SaleResponse } from './types'
@@ -9,6 +10,7 @@ import type { BranchInventoryResponse, SaleFormValues, SaleResponse } from './ty
 interface LoadedEdit { sale: SaleResponse; values: SaleFormValues }
 
 export function EditSalePage(): React.JSX.Element {
+  const notify = useNotify()
   const { saleId } = useParams()
   const { currentUser, selectedBranch } = useAuth()
   const navigate = useNavigate()
@@ -60,7 +62,7 @@ export function EditSalePage(): React.JSX.Element {
     inventory={inventory} loadingLookups={loading}
     refreshingStock={refreshingStock} onRefreshStock={() => void refreshInventory()}
     onSubmit={payload => salesApi.updateSale(saleId, payload)}
-    onSaved={saved => navigate(`/app/sales/${saved.id}`)} onReload={() => void load()} />
+    onSaved={saved => { notify.success('Satış güncellendi.'); navigate(`/app/sales/${saved.id}`) }} onReload={() => void load()} />
 }
 
 function State({ title, message, saleId, onReload }: { title: string, message: string, saleId: string, onReload: () => void }): React.JSX.Element {

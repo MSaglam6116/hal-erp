@@ -10,6 +10,7 @@ import type { CustomerResponse, SaleResponse } from './types'
 import { useShortcutActions } from '../../shortcuts/KeyboardShortcutsContext'
 import { EmptyState } from '../../shared/EmptyState'
 import { useRememberedState } from '../../shared/rememberedState'
+import { usePopover } from '../../shared/usePopover'
 
 export function SalesListPage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
@@ -39,9 +40,13 @@ export function SalesListPage(): React.JSX.Element {
   }, [currentUser, selectedBranch, applied, page])
 
   useEffect(() => { void load() }, [load])
-  useShortcutActions({ focusSearch: () => pageRef.current?.querySelector<HTMLInputElement>('.filter-bar input')?.focus(), refresh: () => { if (!loading) void load() } })
+  const filterPopover = usePopover()
+  function apply(patch: Partial<typeof filters>): void { const next = { ...filters, ...patch }; setFilters(next); setApplied(next); setPage(0) }
+  useShortcutActions({ focusSearch: () => pageRef.current?.querySelector<HTMLInputElement>('.list-filters input')?.focus(), refresh: () => { if (!loading) void load() } })
 
   if (!selectedBranch) return <BlockingState />
+  const advancedCount = (filters.from || filters.to ? 1 : 0) + (filters.customerId ? 1 : 0)
+  const anyFilter = advancedCount > 0 || filters.saleNumber !== '' || filters.status !== ''
   const customerNames = new Map(customers.map(customer => [customer.id, customer.name]))
   return (
     <div ref={pageRef} className="feature-page">
@@ -52,7 +57,40 @@ export function SalesListPage(): React.JSX.Element {
         </div>
       </header>
       {error && <div className="page-error" role="alert">{error}</div>}
-      <div className="filter-bar"><label className="field"><span>Satış No</span><input value={filters.saleNumber} onChange={event => setFilters({...filters, saleNumber:event.target.value})}/></label><label className="field"><span>Durum</span><select value={filters.status} onChange={event => setFilters({...filters,status:event.target.value})}><option value="">Tümü</option><option value="DRAFT">Taslak</option><option value="COMPLETED">Tamamlandı</option><option value="CANCELLED">İptal Edildi</option></select></label><label className="field"><span>Başlangıç</span><input type="date" value={filters.from} onChange={event => setFilters({...filters,from:event.target.value})}/></label><label className="field"><span>Bitiş</span><input type="date" value={filters.to} onChange={event => setFilters({...filters,to:event.target.value})}/></label><label className="field"><span>Müşteri</span><select value={filters.customerId} onChange={event => setFilters({...filters,customerId:event.target.value})}><option value="">Tümü</option>{customers.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label><button className="primary-button compact" onClick={()=>{setPage(0);setApplied(filters)}}>Ara</button></div>
+      <form className="list-filters" onSubmit={event => { event.preventDefault(); setPage(0); setApplied(filters) }}>
+        <label className="receipt-search"><span className="sr-only">Satış no ara</span>
+          <input type="search" value={filters.saleNumber} maxLength={100} placeholder="Satış no ara" onChange={event => setFilters({ ...filters, saleNumber: event.target.value })} /></label>
+        <label><span className="sr-only">Durum</span>
+          <select value={filters.status} onChange={event => apply({ status: event.target.value })}><option value="">Tüm durumlar</option><option value="DRAFT">Taslak</option><option value="COMPLETED">Tamamlandı</option><option value="CANCELLED">İptal Edildi</option></select></label>
+        <div className="topbar-menu" ref={filterPopover.ref}>
+          <button type="button" className={`filter-button${advancedCount > 0 ? ' active' : ''}`} aria-haspopup="dialog" aria-expanded={filterPopover.open} aria-controls="sale-filter-panel" onClick={() => filterPopover.setOpen(value => !value)}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6 8v5l-4 2v-7L4 5Z" /></svg>
+            Filtre{advancedCount > 0 && <span className="filter-count" aria-label={`${advancedCount} filtre etkin`}>{advancedCount}</span>}
+          </button>
+          {filterPopover.open && <div className="menu-panel filter-panel" id="sale-filter-panel" role="dialog" aria-label="Filtreler">
+            <p className="menu-caption">Tarih</p>
+            <div className="filter-date-row">
+              <label>Başlangıç<input type="date" value={filters.from} max={filters.to || undefined} onChange={event => apply({ from: event.target.value })} /></label>
+              <label>Bitiş<input type="date" value={filters.to} min={filters.from || undefined} onChange={event => apply({ to: event.target.value })} /></label>
+            </div>
+            <p className="menu-caption">Müşteri</p>
+            <select value={filters.customerId} aria-label="Müşteri" onChange={event => apply({ customerId: event.target.value })}>
+              <option value="">Tüm müşteriler</option>
+              {customers.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+            </select>
+            <div className="filter-panel-footer">
+              <button type="button" className="link-button" disabled={advancedCount === 0} onClick={() => apply({ from: '', to: '', customerId: '' })}>Filtreleri temizle</button>
+              <button type="button" className="secondary-button" onClick={() => filterPopover.setOpen(false)}>Tamam</button>
+            </div>
+          </div>}
+        </div>
+        <button className="primary-button compact" type="submit">Ara</button>
+        {anyFilter && <button type="button" className="link-button" onClick={() => apply({ saleNumber: '', status: '', from: '', to: '', customerId: '' })}>Tümünü temizle</button>}
+      </form>
+      {advancedCount > 0 && <div className="active-filters" aria-label="Etkin filtreler">
+        {(filters.from || filters.to) && <span className="active-chip">{filters.from || '…'} – {filters.to || '…'}<button type="button" aria-label="Tarih filtresini kaldır" onClick={() => apply({ from: '', to: '' })}>×</button></span>}
+        {filters.customerId && <span className="active-chip">{customerNames.get(filters.customerId) ?? 'Müşteri'}<button type="button" aria-label="Müşteri filtresini kaldır" onClick={() => apply({ customerId: '' })}>×</button></span>}
+      </div>}
       <section className="table-card table-scroll">
         {loading ? <div className="loading-state">Satışlar yükleniyor…</div> : sales.length === 0 ? (
           <EmptyState title="Henüz satış bulunmuyor" description="İlk satış taslağınızı oluşturarak satış ve stok hareketlerini burada takip edebilirsiniz."

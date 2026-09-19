@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { InfoTip } from '../../shared/InfoTip'
 import { useAuth } from '../../auth/AuthContext'
 import type { TenantUserRole } from '../../auth/types'
 import { OrganizationNotice } from './shared'
@@ -12,6 +13,6 @@ const cards: { title: string; text: string; path: string; roles: TenantUserRole[
 ]
 export function DefinitionsLandingPage(): React.JSX.Element {
   const roles = useAuth().currentUser?.roles ?? []
-  return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Yönetim</p><h1>Tanımlar</h1><p>Operasyonların kullandığı organizasyon kapsamındaki ana veriler.</p></div></header><OrganizationNotice />
+  return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Yönetim</p><div className="title-row"><h1>Tanımlar</h1><InfoTip align="start" text="Operasyonların kullandığı organizasyon kapsamındaki ana veriler." /></div></div></header><OrganizationNotice />
     <section className="definition-cards">{cards.filter(card => card.roles.some(role => roles.includes(role))).map(card => <Link to={card.path} key={card.path}><strong>{card.title}</strong><span>{card.text}</span><b>Aç →</b></Link>)}</section></div>
 }

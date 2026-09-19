@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
+import { useNotify } from '../../shared/notifications'
 import { receivingApi } from './api'
 import { GoodsReceiptForm } from './components/GoodsReceiptForm'
 import type { GoodsReceiptFormValues, GoodsReceiptResponse } from './types'
 
 export function EditGoodsReceiptPage(): React.JSX.Element {
+  const notify = useNotify()
   const { receiptId } = useParams()
   const { currentUser, selectedBranch } = useAuth()
   const navigate = useNavigate()
@@ -45,7 +47,7 @@ export function EditGoodsReceiptPage(): React.JSX.Element {
     branchLabel={`${selectedBranch.code} · ${selectedBranch.name} · ${receipt.receiptNumber}`}
     organizationId={currentUser!.organizationId} initialValues={initialValues} persistedManualRules={receipt.selectedManualCommercialRules} loadingLookups={loading}
     onSubmit={payload => receivingApi.updateReceipt(receipt.id, payload)}
-    onSaved={saved => navigate(`/app/receiving/${saved.id}`, { replace: true })} onReload={() => void load()} />
+    onSaved={saved => { notify.success('Mal kabul güncellendi.'); navigate(`/app/receiving/${saved.id}`, { replace: true }) }} onReload={() => void load()} />
 }
 
 function loadError(error: unknown): string {

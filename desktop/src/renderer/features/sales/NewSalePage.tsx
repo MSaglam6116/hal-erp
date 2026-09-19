@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
+import { useNotify } from '../../shared/notifications'
 import { salesApi } from './api'
 import { emptySaleItem } from './components/SaleItemsEditor'
 import { SaleForm } from './components/SaleForm'
@@ -10,6 +11,7 @@ import type { BranchInventoryResponse, SaleFormValues } from './types'
 
 export function NewSalePage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
+  const notify = useNotify()
   const navigate = useNavigate()
   const submission = useCreateSubmission()
   const [inventory, setInventory] = useState(new Map<string, BranchInventoryResponse>())
@@ -47,7 +49,7 @@ export function NewSalePage(): React.JSX.Element {
     organizationId={currentUser.organizationId} initialValues={initialValues} persistedManualRules={[]} inventory={inventory}
     loadingLookups={loading} refreshingStock={refreshingStock} onRefreshStock={() => void loadInventory()}
     onSubmit={payload => submission.execute({branchId: selectedBranch.id, payload}, key => salesApi.createSale(selectedBranch.id, payload, key))}
-    onSaved={created => navigate(`/app/sales/${created.id}`)} />
+    onSaved={created => { notify.success('Satış taslağı kaydedildi.'); navigate(`/app/sales/${created.id}`) }} />
     {pageError && <div className="page-error" role="alert">{pageError}</div>}</>
 }
 

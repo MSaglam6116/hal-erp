@@ -11,6 +11,8 @@ import type { GoodsReceiptResponse, ProducerResponse, ProductResponse } from './
 import { NotesSection } from '../operational/NotesSection'
 import { lineMoney } from '../../shared/documentMath'
 import { useNotify } from '../../shared/notifications'
+import { KeyFigures } from '../../shared/KeyFigures'
+import { MoreMenu } from '../../shared/MoreMenu'
 
 type PendingAction = 'complete' | 'cancel' | 'reverse' | null
 
@@ -88,8 +90,7 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
     <div className="feature-page">
       <header className="page-header">
         <div><p className="eyebrow">Mal Kabul Detayı</p><div className="title-with-status"><h1>{receipt?.receiptNumber ?? 'Mal Kabul'}</h1>{receipt && <ReceiptStatusBadge status={receipt.status} />}</div><p>{receipt ? formatDate(receipt.receiptDate) : 'Kayıt bilgisi yüklenemedi'}</p></div>
-        <div className="toolbar-actions">{receipt&&<Link className="secondary-link" to={`/app/reminders/new?entityType=GOODS_RECEIPT&entityId=${receipt.id}`}>Hatırlatma Oluştur</Link>}<button className="secondary-button" onClick={()=>window.print()}>Dahili Belgeyi Yazdır / PDF</button>
-          <Link className="secondary-link" to="/app/receiving">Listeye dön</Link>
+        <div className="toolbar-actions"><MoreMenu>{receipt&&<Link to={`/app/reminders/new?entityType=GOODS_RECEIPT&entityId=${receipt.id}`}>Hatırlatma oluştur</Link>}<button type="button" onClick={()=>window.print()}>Dahili belgeyi yazdır / PDF</button></MoreMenu>
           {receipt?.status === 'DRAFT' && <>
             <Link className="secondary-link" to={`/app/receiving/${receipt.id}/edit`}>Taslağı Düzenle</Link>
             <button type="button" className="danger-button" onClick={() => setPendingAction('cancel')}>Taslağı İptal Et</button>
@@ -102,10 +103,14 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
       {error && <div className="page-error" role="alert">{error}</div>}
       
       {receipt && <>
-        <section className="detail-grid form-card">
-          <Detail label="Üretici" value={producerName ?? 'Üretici kaydı'} />
+        <KeyFigures items={[
+          { label: 'Üretici', value: producerName ?? 'Üretici kaydı' },
+          { label: 'Fiş tarihi', value: formatDate(receipt.receiptDate) },
+          { label: 'Satır', value: `${receipt.items.length} satır` },
+          receipt.status === 'DRAFT' ? { label: 'Tutar', value: 'Tamamlanınca hesaplanır', emphasis: false } : { label: 'Üretici alacağı', value: formatMoney(receipt.producerPayableAmount), emphasis: true }
+        ]} />
+        <section className="detail-grid form-card detail-meta">
           <Detail label="Şube" value={`${selectedBranch.code} · ${selectedBranch.name}`} />
-          <Detail label="Fiş tarihi" value={formatDate(receipt.receiptDate)} />
           <Detail label="Oluşturma" value={formatDateTime(receipt.createdAt)} />
           <Detail label="Not" value={receipt.notes || '—'} wide />
         </section>

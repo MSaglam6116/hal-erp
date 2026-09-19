@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { PasswordInput } from '../../shared/PasswordInput'
+import { InfoTip } from '../../shared/InfoTip'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { useUnsavedChanges } from '../../shared/UnsavedChangesContext'
@@ -95,7 +97,7 @@ export function PlatformOrganizationCreatePage(): React.JSX.Element {
     <section className="form-card platform-summary"><h2>İlk Giriş Bilgileri</h2><dl className="platform-details"><div><dt>Organizasyon Kodu</dt><dd>{form.organizationCode.toUpperCase()}</dd></div><div><dt>Yönetici</dt><dd>{form.adminUsername}</dd></div><div><dt>Paket</dt><dd>{result.subscription.productName}</dd></div><div><dt>Abonelik Dönemi</dt><dd>{dateLabel(result.subscription.startsAt)} → {dateLabel(result.subscription.endsAt)}</dd></div></dl><p>Yönetici, belirlediğiniz parola ve organizasyon koduyla HAL ERP giriş ekranını kullanabilir.</p></section>
   </div>
   return <div className="feature-page platform-page">
-    <header className="page-header"><div><p className="eyebrow">Platform</p><h1>Organizasyon Oluştur</h1><p>İşletme, ilk şube, yönetici ve abonelik bilgilerini tamamlayın.</p></div><Link className="secondary-link" to="/app/platform/organizations">Listeye Dön</Link></header>
+    <header className="page-header"><div><p className="eyebrow">Platform</p><div className="title-row"><h1>Organizasyon Oluştur</h1><InfoTip align="start" text="İşletme, ilk şube, yönetici ve abonelik bilgilerini tamamlayın." /></div></div><Link className="secondary-link" to="/app/platform/organizations">Listeye Dön</Link></header>
     <ol className="platform-stepper" aria-label="Organizasyon oluşturma adımları">{steps.map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined}><span>{index + 1}</span>{label}</li>)}</ol>
     {error && <div className="page-error" role="alert">{error}</div>}
     <form className="platform-wizard" onSubmit={event => { event.preventDefault(); void submit() }}>
@@ -114,7 +116,7 @@ export function PlatformOrganizationCreatePage(): React.JSX.Element {
         {step === 2 && <div className="form-grid">
           <label>Kullanıcı Adı<input maxLength={100} {...field('adminUsername')} required /></label><label>E-posta<input type="email" maxLength={150} {...field('adminEmail')} /></label>
           <label>Ad<input maxLength={100} {...field('adminFirstName')} required /></label><label>Soyad<input maxLength={100} {...field('adminLastName')} required /></label>
-          <label>İlk Giriş Parolası<input type="password" minLength={10} maxLength={64} autoComplete="new-password" {...field('adminPassword')} required /></label>
+          <label>İlk Giriş Parolası<PasswordInput minLength={10} maxLength={64} autoComplete="new-password" {...field('adminPassword')} required /></label>
         </div>}
         {step === 3 && <div className="platform-summary">
           {catalogLoading ? <p role="status">Paketler yükleniyor…</p> : !assignableProducts.length ? <div className="empty-state"><strong>Atanabilecek aktif paket bulunamadı.</strong><p>Önce Paketler ekranından bir paket ve geçerli fiyat oluşturup aktifleştirin.</p><Link className="secondary-link" to="/app/platform/subscriptions">Paketlere Git</Link></div> : <>
