@@ -54,7 +54,7 @@ export function PlatformProductsPanel(): React.JSX.Element {
   const filtered = rows.filter(p => `${p.sku} ${p.name}`.toLocaleLowerCase('tr-TR').includes(search.toLocaleLowerCase('tr-TR')))
   return <>
     <div className="platform-toolbar"><label className="search-field"><span>Paket ara</span><input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="SKU veya paket adı" /></label>
-      <div className="toolbar-actions"><RefreshButton onClick={() => void load()} loading={loading} /><button className="primary-button compact" onClick={() => edit(null)}>+ Yeni Paket</button></div></div>
+      <div className="toolbar-actions"><RefreshButton inline onClick={() => void load()} loading={loading} /><button className="primary-button compact" onClick={() => edit(null)}>+ Yeni Paket</button></div></div>
     {error && <div className="page-error" role="alert">{error}</div>}
     <section className="table-card table-scroll">
       {loading && !rows.length ? <div className="loading-state">Paketler yükleniyor…</div> : !filtered.length ? <div className="empty-state"><strong>{search ? 'Aramanızla eşleşen paket yok.' : 'İlk abonelik paketinizi oluşturun.'}</strong><p>Paketin adını ve süresini belirleyin, fiyat ekleyin ve kullanıma açın.</p></div> :

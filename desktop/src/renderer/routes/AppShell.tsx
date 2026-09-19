@@ -10,6 +10,7 @@ import { ProfileMenu } from './ProfileMenu'
 import { QuickCreateMenu } from './QuickCreateMenu'
 import { usePendingCounts, type PendingCounts } from './usePendingCounts'
 import { clearRememberedState } from '../shared/rememberedState'
+import { PageRefreshProvider, TopbarRefresh } from '../shared/RefreshButton'
 
 const NAV_STATE_KEY = 'hal-erp-nav-open'
 
@@ -78,6 +79,7 @@ export function AppShell(): React.JSX.Element {
   }
 
   return (
+    <PageRefreshProvider>
     <div className="app-layout">
       <aside className="sidebar">
         <div className="sidebar-brand"><span>HAL</span> ERP</div>
@@ -125,6 +127,7 @@ export function AppShell(): React.JSX.Element {
           </div>
           <div className="topbar-actions">
             {currentUser && (subscription?.usable ?? true) && <QuickCreateMenu roles={currentUser.roles} onNavigate={path => guardAction(() => navigate(path))} />}
+            <TopbarRefresh />
             {currentUser && <CalendarMenu />}
             {currentUser && <NotificationBell />}
             <ProfileMenu user={sessionUser} branches={currentUser?.accessibleBranches ?? []} selectedBranchId={selectedBranch?.id ?? null}
@@ -135,5 +138,6 @@ export function AppShell(): React.JSX.Element {
         <main className="content-area"><Outlet /></main>
       </section>
     </div>
+    </PageRefreshProvider>
   )
 }

@@ -45,7 +45,7 @@ export function SaleItemsEditor({ items, inventory, lastPrices, errors, disabled
       <div className="receipt-items-heading">
         <h2 id="sale-items-title">Ürünler</h2>
         <span className="items-heading-tools">Stok bilgisi anlık rehberdir
-          <RefreshButton onClick={onRefreshStock} loading={refreshingStock} label="Stoku yenile" /></span>
+          <RefreshButton inline onClick={onRefreshStock} loading={refreshingStock} label="Stoku yenile" /></span>
       </div>
       {errors.items && <div className="form-error" role="alert">{errors.items}</div>}
       <div className="receipt-grid" role="table" aria-label="Satış kalemleri">
