@@ -26,7 +26,7 @@ export const navigationItems: NavigationItem[] = [
   { label: 'Tanımlar', path: '/app/definitions', roles: tenantRoles },
   { label: 'Kullanıcılar', path: '/app/users', roles: ['ORG_ADMIN'] },
   { label: 'Aboneliğim', path: '/app/subscription', roles: tenantRoles, subscriptionRequired: false },
-  { label: 'Pilot Aktarımı', path: '/app/admin/onboarding', roles: ['ORG_ADMIN'] },
+  { label: 'Veri Aktarımı', path: '/app/admin/onboarding', roles: ['ORG_ADMIN'] },
   { label: 'Denetim Kaydı', path: '/app/audit', roles: ['ORG_ADMIN', 'MANAGER'] },
   { label: 'Destek', path: '/app/support', roles: tenantRoles }
 ]
