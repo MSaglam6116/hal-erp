@@ -1,4 +1,7 @@
 import { useSubmissionLock } from '../../shared/useSubmissionLock'
+import { PrintSignatures } from '../../shared/PrintSignatures'
+import { ExportMenu } from '../../shared/ExportMenu'
+import { PrintLetterhead } from '../../shared/PrintLetterhead'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
@@ -69,9 +72,15 @@ export function SaleDetailPage(): React.JSX.Element {
 
   return (
     <div className="feature-page">
+      <PrintLetterhead title={`Satış ${sale.saleNumber}`} subtitle={`${customerNames.get(sale.customerId) ?? ''} · ${formatDate(sale.saleDate)}`} />
       <header className="page-header">
         <div><p className="eyebrow">Satış Detayı</p><div className="title-with-status"><h1>{sale.saleNumber}</h1><SaleStatusBadge status={sale.status} /></div></div>
-        <div className="toolbar-actions"><MoreMenu><Link to={`/app/reminders/new?entityType=SALE&entityId=${sale.id}`}>Hatırlatma oluştur</Link><button type="button" onClick={()=>window.print()}>Dahili belgeyi yazdır / PDF</button></MoreMenu>
+        <div className="toolbar-actions"><MoreMenu><Link to={`/app/reminders/new?entityType=SALE&entityId=${sale.id}`}>Hatırlatma oluştur</Link></MoreMenu><ExportMenu fileName={`satis-${sale.saleNumber}`} csvHint="Satış kalemleri ve toplamlar" csvRows={() => [
+          ['Satış no', sale.saleNumber], ['Müşteri', customerNames.get(sale.customerId) ?? ''], ['Tarih', formatDate(sale.saleDate)], ['Durum', sale.status], [],
+          ['Ürün', 'Miktar', 'Birim', 'Birim fiyat', 'Satır toplamı', 'Not'],
+          ...sale.items.map(item => [productNames.get(item.productId) ?? '', item.quantity, item.unit, item.unitPrice, item.lineTotal, item.notes ?? '']),
+          [], ['Ara toplam', sale.subtotal], ['Ticari düzeltmeler', sale.chargeTotal], ['Genel toplam', sale.totalAmount]
+        ]} />
           {sale.status === 'DRAFT' && <Link className="secondary-link" to={`/app/sales/${sale.id}/edit`}>Taslağı Düzenle</Link>}
           {sale.status === 'DRAFT' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Taslağı İptal Et</button>}
           {sale.status === 'COMPLETED' && <button className="danger-button" type="button" onClick={() => setPendingAction('cancel')}>Satışı İptal Et</button>}
@@ -99,6 +108,7 @@ export function SaleDetailPage(): React.JSX.Element {
       {sale.status === 'DRAFT' ? <div className="info-panel"><h2>Taslak satış</h2><p>FIFO tahsisi ve ticari kurallar satış tamamlandığında uygulanır. Taslak kalemler stok ayırmaz.</p></div>
         : <CommercialSummary sale={sale} />}
       <NotesSection entityType="SALE" entityId={sale.id}/>
+      <PrintSignatures preparedByCurrentUser parties={[{ title: 'Teslim eden', note: 'Satıcı / HAL ERP kullanıcısı' }, { title: 'Teslim alan', note: customerNames.get(sale.customerId) ?? 'Müşteri' }]} />
       {sale.status === 'COMPLETED' && <div className="receivable-note">Bu satış müşteri carisine <strong>{formatMoney(sale.totalAmount)}</strong> borç olarak işlendi.</div>}
       {sale.status === 'CANCELLED' && <div className="readonly-note">Bu satış iptal edilmiştir. Kayıt ve kesinleşmiş ticari hesaplama korunur; tamamlanmış satışlarda stok ve müşteri cari hareketleri ters kayıtlarla düzeltilir.</div>}
       {pendingAction === 'complete' && <ConfirmDialog title="Satış tamamlansın mı?" confirmLabel="Satışı Tamamla" busyLabel="Tamamlanıyor…" busy={busy} onClose={() => setPendingAction(null)} onConfirm={() => void runAction()}>

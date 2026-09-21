@@ -1,4 +1,6 @@
 import { RefreshButton } from '../../shared/RefreshButton'
+import { ExportMenu } from '../../shared/ExportMenu'
+import { PrintLetterhead } from '../../shared/PrintLetterhead'
 import { InventoryTabs } from './InventoryTabs'
 import { InfoTip } from '../../shared/InfoTip'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -37,9 +39,15 @@ export function InventoryListPage(): React.JSX.Element {
 
   if (!selectedBranch) return <div className="feature-page"><div className="empty-state table-card"><strong>Stok için erişilebilir şube bulunmuyor.</strong><p>Şube erişiminiz olmadan stok görüntülenemez.</p></div></div>
   return <div className="feature-page">
+    <PrintLetterhead title="Stok Listesi" subtitle={`${selectedBranch.code} · ${selectedBranch.name}`} />
     <header className="page-header">
       <div className="title-row"><h1>Stok<InfoTip align="start" text="Stok miktarları kesinleşmiş mal kabul, satış ve iade hareketlerine göre hesaplanır. Miktarlar farklı birimler arasında toplanmaz." /></h1><RefreshButton onClick={() => void load()} loading={loading} label="Stoku yenile" /></div>
 <div className="toolbar-actions">
+        <ExportMenu fileName={`stok-${selectedBranch.code}`} csvHint="Filtrelenmiş stok listesi" csvRows={() => [
+          ['Stok listesi', `${selectedBranch.code} · ${selectedBranch.name}`], [],
+          ['Ürün kodu', 'Ürün', 'Birim', 'Mevcut stok'],
+          ...filteredRows.map(row => [row.productCode, row.productName, unitLabel(row.unit), row.totalQuantity])
+        ]} />
         {currentUser?.roles.some(role => role === 'ORG_ADMIN' || role === 'MANAGER') &&
           <Link className="primary-link" to="/app/inventory/adjustments/new">Stok Düzelt</Link>}
       </div>

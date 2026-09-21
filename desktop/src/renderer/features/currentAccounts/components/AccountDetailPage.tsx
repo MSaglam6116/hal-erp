@@ -1,5 +1,9 @@
 import { RefreshButton } from '../../../shared/RefreshButton'
+import { PrintSignatures } from '../../../shared/PrintSignatures'
 import { KeyFigures } from '../../../shared/KeyFigures'
+import { ExportMenu } from '../../../shared/ExportMenu'
+import { PrintLetterhead } from '../../../shared/PrintLetterhead'
+import { movementLabels } from '../format'
 import { localDateString } from '../../../shared/dateRanges'
 import { useCreateSubmission } from '../../../shared/useCreateSubmission'
 import { useSubmissionLock } from '../../../shared/useSubmissionLock'
@@ -37,6 +41,8 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
   const [treasuryAccounts, setTreasuryAccounts] = useState<TreasuryAccountResponse[]>([])
   const [accountsLoading, setAccountsLoading] = useState(false)
   const [cancelMovement, setCancelMovement] = useState<FinancialMovementResponse | null>(null)
+  // While a PDF is prepared the statement shows every movement of the period instead of one page.
+  const [printRows, setPrintRows] = useState<FinancialMovementResponse[] | null>(null)
   const canMutate = currentUser?.roles.some(role => ['ORG_ADMIN','MANAGER','CASHIER'].includes(role)) ?? false
   const customer = type === 'CUSTOMER'
 
@@ -73,6 +79,20 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
     finally { setBusy(false) }
   }
 
+  /** Every movement of the filtered period, page by page (the server caps a page at 100). */
+  async function fetchAllMovements(): Promise<FinancialMovementResponse[]> {
+    if (!partyId) return []
+    const rows: FinancialMovementResponse[] = []
+    for (let pageIndex = 0; pageIndex < 100; pageIndex++) {
+      const filtersForPage = { ...appliedFilters, page: pageIndex, size: 100 }
+      const result = customer ? await currentAccountsApi.customerStatement(partyId, filtersForPage) : await currentAccountsApi.producerStatement(partyId, filtersForPage)
+      rows.push(...result.movements.content)
+      if (result.movements.last) break
+    }
+    return rows
+  }
+  const periodLabel = appliedFilters.from || appliedFilters.to ? `${appliedFilters.from || '…'} – ${appliedFilters.to || '…'}` : 'Tüm dönem'
+
   async function cancel(): Promise<void> {
     if (!cancelMovement) return
     if (!setBusy(true)) return; setError(null); setSuccess(null)
@@ -86,12 +106,17 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
 
   if (loading && !party) return <div className="feature-page"><div className="loading-state page-loading">Cari hesap yükleniyor…</div></div>
   if (!party || !balance) return <div className="feature-page"><header className="page-header"><h1>Cari Hesap</h1></header>{error && <div className="page-error">{error}</div>}</div>
-  return <div className="feature-page account-detail-page"><header className="page-header"><div><p className="eyebrow">{customer ? 'Müşteri Carisi' : 'Müstahsil Carisi'}</p><div className="title-row"><h1>{party.businessNumber} · {party.name}</h1><RefreshButton onClick={() => void load()} loading={loading} /></div><p>{partyType(party)} · {[party.city,party.district].filter(Boolean).join(' / ') || 'Konum belirtilmemiş'}</p></div>
+  return <div className="feature-page account-detail-page"><PrintLetterhead title={`${customer ? 'Müşteri' : 'Müstahsil'} Cari Ekstresi`} subtitle={`${party.businessNumber} · ${party.name} · ${periodLabel}`} /><header className="page-header"><div><p className="eyebrow">{customer ? 'Müşteri Carisi' : 'Müstahsil Carisi'}</p><div className="title-row"><h1>{party.businessNumber} · {party.name}</h1><RefreshButton onClick={() => void load()} loading={loading} /></div><p>{partyType(party)} · {[party.city,party.district].filter(Boolean).join(' / ') || 'Konum belirtilmemiş'}</p></div>
     <div className="toolbar-actions">{canMutate && <button className="primary-button compact" disabled={!selectedBranch || !party.active} title={!party.active ? 'Pasif cari taraf için yeni işlem oluşturulamaz.' : !selectedBranch ? 'İşlem için şube gereklidir.' : undefined} onClick={() => void openTransactionDialog()}>{customer ? 'Tahsilat Al' : 'Müstahsile Ödeme Yap'}</button>}</div></header>
     {error && <div className="page-error" role="alert">{error}</div>}
     {customer&&(party as CustomerResponse).risk.effectiveStatus!=='NORMAL'&&<div className={`customer-risk-banner ${(party as CustomerResponse).risk.effectiveStatus==='BLOCKED'?'blocked':'warning'}`} role="alert"><strong>{(party as CustomerResponse).risk.effectiveStatus==='BLOCKED'?'⛔ Müşteri satış bloklu.':'⚠ Müşteri risk uyarısında.'}</strong>{(party as CustomerResponse).risk.reason&&<p>{(party as CustomerResponse).risk.reason}</p>}</div>}
     <BalanceCard type={type} balance={balance.balance} />
-    <section className="detail-section"><div className="section-heading"><div><h2>Ekstre<InfoTip text="Devir ve kapanış bakiyeleri bütün dönem hareketlerinden sunucu tarafından hesaplanır. Cari bakiye organizasyon genelindeki hareketlerden hesaplanır; yeni işlemler seçili şube üzerinden kaydedilir." /></h2></div><button className="secondary-button" onClick={()=>window.print()}>Ekstreyi Yazdır / PDF</button></div>
+    <section className="detail-section"><div className="section-heading"><div><h2>Ekstre<InfoTip text="Devir ve kapanış bakiyeleri bütün dönem hareketlerinden sunucu tarafından hesaplanır. Cari bakiye organizasyon genelindeki hareketlerden hesaplanır; yeni işlemler seçili şube üzerinden kaydedilir." /></h2></div><ExportMenu fileName={`cari-ekstre-${party.businessNumber}`} csvHint="Dönemin tüm hareketleri" preparePdf={async () => { setPrintRows(await fetchAllMovements()); return () => setPrintRows(null) }} csvRows={async () => {
+        const rows = await fetchAllMovements()
+        return [[customer ? 'Müşteri cari ekstresi' : 'Müstahsil cari ekstresi', `${party.businessNumber} · ${party.name}`], ['Dönem', periodLabel], statement ? ['Devir bakiye', statement.openingBalance, 'Kapanış bakiye', statement.closingBalance] : [], [],
+          ['Tarih', 'İşlem', 'Açıklama', 'Kaynak', 'Tutar', 'Oluşturma'],
+          ...rows.map(row => [row.movementDate, movementLabels[row.movementType], row.description ?? '', row.businessReference ?? row.referenceType, row.amount, row.createdAt])]
+      }} /></div>
       <div className="quick-ranges" role="group" aria-label="Hızlı tarih aralığı"><span>Hızlı aralık</span>
         {([['Bugün', 0], ['Son 7 gün', 6], ['Son 30 gün', 29]] as const).map(([label, back]) => <button key={label} type="button" className={appliedFilters.from === localDateString(back) && appliedFilters.to === localDateString(0) ? 'on' : ''} onClick={() => { const next = { ...filters, from: localDateString(back), to: localDateString(0) }; setFilters(next); setAppliedFilters(next); setPage(0) }}>{label}</button>)}
         <button type="button" className={!appliedFilters.from && !appliedFilters.to ? 'on' : ''} onClick={() => { const next = { ...filters, from: '', to: '' }; setFilters(next); setAppliedFilters(next); setPage(0) }}>Tümü</button></div>
@@ -100,9 +125,10 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
         <label className="field"><span>Hareket Türü</span><select value={filters.movementType} onChange={event => setFilters({ ...filters, movementType: event.target.value as FinancialMovementType | '' })}><option value="">Tümü</option>{movementOptions(type).map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>
         <button className="primary-button compact" type="button" disabled={loading} onClick={() => { setPage(0); setAppliedFilters(filters) }}>Ara</button></div>
       {statement && <><KeyFigures items={[{ label: 'Devir bakiye', value: formatMoney(statement.openingBalance) }, { label: 'Dönem hareketleri', value: formatMoney(statement.periodMovementTotal) }, { label: 'Kapanış bakiye', value: formatMoney(statement.closingBalance), emphasis: true }, { label: 'Hareket sayısı', value: String(statement.movements.totalElements) }]} />
-        <FinancialMovementTable movements={statement.movements.content} type={type} canMutate={canMutate} cancellingId={cancelMovement?.id ?? null} onCancel={setCancelMovement} />
+        <FinancialMovementTable movements={printRows ?? statement.movements.content} type={type} canMutate={canMutate} cancellingId={cancelMovement?.id ?? null} onCancel={setCancelMovement} />
         <div className="pagination-controls"><button className="secondary-button" disabled={statement.movements.first || loading} onClick={() => setPage(value => value - 1)}>Önceki</button><span>Sayfa {statement.movements.number + 1} / {Math.max(statement.movements.totalPages, 1)} · {statement.movements.totalElements} hareket</span><button className="secondary-button" disabled={statement.movements.last || loading} onClick={() => setPage(value => value + 1)}>Sonraki</button></div></>}
     </section>
+    <PrintSignatures preparedByCurrentUser parties={[{ title: 'Tarafımızca hazırlayan' }, { title: 'Mutabık olan taraf', note: `${party.name} (kaşe / imza)` }]} />
     {canMutate && !selectedBranch && <div className="readonly-note">Tahsilat veya ödeme kaydetmek için erişilebilir bir şube gereklidir.</div>}
     {canMutate && !party.active && <div className="readonly-note">Bu cari taraf pasiftir; yeni tahsilat veya ödeme kaydedilemez.</div>}
     {dialogOpen && selectedBranch && <TransactionDialog kind={customer ? 'collection' : 'payment'} branch={selectedBranch} balance={balance.balance} busy={busy} error={dialogError} treasuryAccounts={treasuryAccounts} accountsLoading={accountsLoading} onClose={() => setDialogOpen(false)} onSubmit={values => void submit(values)} />}

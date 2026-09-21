@@ -7,6 +7,8 @@ interface Window {
     runtimeConfig: () => Promise<RuntimeConfiguration>
     exportSupportInfo: (diagnostics: Record<string, unknown>) => Promise<boolean>
     composeMail: (address: string, subject: string, body: string) => Promise<boolean>
+    savePdf: (fileName: string, landscape: boolean) => Promise<'saved' | 'cancelled' | 'failed'>
+    saveCsv: (fileName: string, content: string) => Promise<'saved' | 'cancelled' | 'failed'>
     setUnsavedChanges: (dirty: boolean) => void
   }>
 }

@@ -9,6 +9,8 @@ import { formatDateTime } from '../../shared/format'
 import { StatusBadge } from '../../shared/StatusBadge'
 import { KeyFigures } from '../../shared/KeyFigures'
 import { usePopover } from '../../shared/usePopover'
+import { ExportMenu } from '../../shared/ExportMenu'
+import { PrintLetterhead } from '../../shared/PrintLetterhead'
 import { localDateString } from '../../shared/dateRanges'
 import { auditApi } from './api'
 import { auditActionPresentation, auditEntityLabel } from './presentation'
@@ -67,6 +69,8 @@ function metadataSummary(event: AuditEvent): React.JSX.Element | null {
   if (parts.length) return <span>{parts.join(' · ')}</span>
   return null
 }
+
+const CSV_MAX_PAGES = 20
 
 const verbs: Record<AuditAction, string> = {
   CREATE: 'oluşturuldu', UPDATE: 'güncellendi', COMPLETE: 'tamamlandı', CANCEL: 'iptal edildi', REVERSE: 'ters kayıtla geri alındı',
@@ -138,15 +142,37 @@ export function AuditPage(): React.JSX.Element {
     return [...counts.entries()].sort((left, right) => right[1] - left[1])[0] ?? null
   }, [data])
   if (!allowed) return <Navigate to="/app" replace />
+  /** Records matching the current filters, newest first; capped so a CSV stays a reasonable size. */
+  async function recordsForCsv(): Promise<AuditEvent[]> {
+    const rows: AuditEvent[] = []
+    for (let pageIndex = 0; pageIndex < CSV_MAX_PAGES; pageIndex++) {
+      const result = await auditApi.list({
+        page: pageIndex, size: 100, actorUsername: actor.trim() || undefined, branchId: branchId || undefined,
+        entityType: entityType || undefined, action: action || undefined,
+        from: from ? new Date(`${from}T00:00:00`).toISOString() : undefined,
+        to: to ? new Date(`${to}T23:59:59.999`).toISOString() : undefined
+      })
+      rows.push(...result.content)
+      if (result.last) break
+    }
+    return rows
+  }
+  const periodLabel = from || to ? `${from || '…'} – ${to || '…'}` : 'Tüm dönem'
   const advancedCount = (from || to ? 1 : 0) + (branchId ? 1 : 0) + (entityType ? 1 : 0) + (action ? 1 : 0)
   const anyFilter = advancedCount > 0 || actor !== ''
   function clearAll(): void { setFrom(''); setTo(''); setActor(''); setActorText(''); setBranchId(''); setEntityType(''); setAction(''); setPage(0) }
   const branchName = (id: string): string => { const branch = currentUser?.accessibleBranches.find(item => item.id === id); return branch ? `${branch.code} · ${branch.name}` : 'Şube' }
 
   return <div className="feature-page audit-page">
+    <PrintLetterhead title="Denetim Kaydı" subtitle={`${periodLabel}${actor ? ` · ${actor}` : ''}`} />
     <header className="page-header"><div><p className="eyebrow">Yönetim</p>
       <div className="title-row"><h1>Denetim Kaydı</h1><RefreshButton onClick={() => void load()} loading={loading} /><InfoTip align="start" text="Sistemde kimin, ne zaman, neyi oluşturduğunu, değiştirdiğini veya iptal ettiğini gösteren, silinemeyen işlem geçmişi. Bir kaydın nasıl değiştiğini veya bir işlemi kimin yaptığını öğrenmek için kullanılır." /></div>
-      <p>Kim, ne zaman, neyi değiştirdi. Kayıtlar silinemez.</p></div></header>
+      <p>Kim, ne zaman, neyi değiştirdi. Kayıtlar silinemez.</p></div>
+      <div className="toolbar-actions"><ExportMenu fileName="denetim-kaydi" landscape csvHint="Filtreye uyan en yeni 2000 kayıt" csvRows={async () => {
+        const rows = await recordsForCsv()
+        return [['Denetim kaydı', periodLabel], [], ['Zaman', 'Kullanıcı', 'Eylem', 'Varlık', 'Kayıt', 'Şube', 'Kayıt kimliği', 'Ayrıntı'],
+          ...rows.map(event => [formatDateTime(event.occurredAt), event.actorUsername ?? 'Sistem', auditActionPresentation(event.action).label, entityLabels[event.entityType] ?? event.entityType, auditEntityLabel(event), event.branchCode ? `${event.branchCode} · ${event.branchName}` : 'Organizasyon geneli', event.entityId, JSON.stringify(event.metadata)])]
+      }} /></div></header>
 
     {data && <KeyFigures items={[
       { label: 'Toplam kayıt', value: String(data.totalElements), emphasis: true },

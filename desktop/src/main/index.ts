@@ -4,6 +4,7 @@ import { hostname, release, type } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { buildMailtoUrl } from '../shared/mailto'
+import { MAX_CSV_CHARS, pdfOptions, safeFileName } from '../shared/documentExport'
 import { unsavedChangesCopy } from '../shared/unsavedChanges'
 
 const isDevelopment = !app.isPackaged
@@ -174,6 +175,21 @@ app.whenReady().then(async () => {
     const url = buildMailtoUrl(address, subject, body)
     if (!url) return false
     try { await shell.openExternal(url); return true } catch { return false }
+  })
+  // Documents: the page being shown is printed to a real PDF (print stylesheet, A4, page numbers) or a CSV is written.
+  ipcMain.handle('document:save-pdf', async (event, fileName: unknown, landscape: unknown) => {
+    const owner = BrowserWindow.fromWebContents(event.sender)
+    if (!owner) return 'failed'
+    const target = await dialog.showSaveDialog(owner, { title: 'PDF olarak kaydet', defaultPath: safeFileName(fileName, 'pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] })
+    if (target.canceled || !target.filePath) return 'cancelled'
+    try { await writeFile(target.filePath, await owner.webContents.printToPDF(pdfOptions(landscape === true))); return 'saved' } catch { return 'failed' }
+  })
+  ipcMain.handle('document:save-csv', async (event, fileName: unknown, content: unknown) => {
+    const owner = BrowserWindow.fromWebContents(event.sender)
+    if (!owner || typeof content !== 'string' || content.length > MAX_CSV_CHARS) return 'failed'
+    const target = await dialog.showSaveDialog(owner, { title: 'CSV olarak kaydet', defaultPath: safeFileName(fileName, 'csv'), filters: [{ name: 'CSV', extensions: ['csv'] }] })
+    if (target.canceled || !target.filePath) return 'cancelled'
+    try { await writeFile(target.filePath, content, 'utf8'); return 'saved' } catch { return 'failed' }
   })
   ipcMain.handle('app:runtime-config', () => runtimeConfiguration())
   ipcMain.handle('support:export', async (_event, diagnostics: Record<string, unknown>) => {

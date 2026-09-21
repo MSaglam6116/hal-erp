@@ -1659,3 +1659,58 @@ h2 .info-tip, h3 .info-tip { font-weight: 400; }
 .audit-tech > div { display: grid; gap: 2px; min-width: 0; }
 .audit-tech dt { color: var(--color-text-muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
 .audit-tech dd { margin: 0; color: var(--color-text-secondary); font-size: 12.5px; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+/* ---- Export menu and printable documents (PDF) ------------------------------------------------------ */
+.export-menu { position: relative; display: inline-block; }
+.export-button { display: inline-flex; align-items: center; gap: 7px; }
+.export-panel { min-width: 260px; right: 0; }
+.export-panel > button { display: grid; gap: 1px; }
+.export-panel small { color: var(--color-text-muted); font-size: 11.5px; }
+.print-letterhead { display: none; }
+
+@media print {
+  @page { size: A4; }
+  html, body, #root { height: auto !important; overflow: visible !important; background: #fff !important; }
+  .app-layout { display: block !important; min-height: 0 !important; }
+  .sidebar, .topbar, .toast-region, .more-menu, .export-menu, .toolbar-actions, .filter-bar, .list-filters, .quick-ranges, .active-filters,
+  .pagination, .pagination-controls, .account-tabs, .inventory-tabs, .definitions-tabs, .row-icon, .refresh-button, .info-tip, .audit-toggle,
+  .form-actions, .stepper, button { display: none !important; }
+  .workspace, .content-area, .feature-page { display: block !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  .feature-page::before { content: none !important; }
+  .print-letterhead { display: flex !important; justify-content: space-between; gap: 24px; margin: 0 0 14px; padding: 0 0 10px; border-bottom: 2px solid #1f6b4f; color: #14251c; }
+  .print-letterhead strong { display: block; font-size: 15px; }
+  .print-letterhead span { display: block; margin-top: 2px; color: #4d5b53; font-size: 10.5px; }
+  .print-brand strong { color: #1f6b4f; font-size: 18px; letter-spacing: .04em; }
+  .print-title { text-align: right; }
+  .page-header { margin: 0 0 10px !important; min-height: 0 !important; }
+  .page-header h1, .content-area h1 { font-size: 16px !important; }
+  .eyebrow { display: none !important; }
+  .table-card, .form-card, .detail-card, .commercial-card, .dashboard-panel { border: 1px solid #cfd6d1 !important; box-shadow: none !important; break-inside: avoid; }
+  .table-scroll, .table-card { overflow: visible !important; }
+  table { width: 100% !important; font-size: 10px !important; border-collapse: collapse; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th, td { padding: 4px 6px !important; }
+  .key-figures { break-inside: avoid; box-shadow: none !important; }
+  .status-badge { border: 1px solid #b8c4bd; background: #fff !important; color: #14251c !important; }
+  a { color: inherit !important; text-decoration: none !important; }
+}
+@media print {
+  .data-table td { height: auto !important; white-space: normal !important; line-height: 1.3; }
+  .data-table th { white-space: normal !important; position: static !important; }
+  .table-scroll > .data-table thead th { position: static !important; }
+  .operation-summary-table .data-table { min-width: 0 !important; }
+}
+
+/* ---- Signature block: paper / PDF only ---------------------------------------------------------------- */
+.print-signatures { display: none; }
+@media print {
+  .print-signatures { display: grid !important; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 28px; break-inside: avoid; page-break-inside: avoid; }
+  .print-signature { display: grid; gap: 4px; align-content: start; padding: 10px 12px 12px; border: 1px solid #b8c4bd; border-radius: 6px; }
+  .print-signature > strong { color: #14251c; font-size: 12px; }
+  .print-signature > small { color: #4d5b53; font-size: 10px; }
+  .print-signature dl { display: grid; gap: 22px; margin: 14px 0 0; }
+  .print-signature dl > div { display: grid; grid-template-columns: 70px 1fr; align-items: end; gap: 8px; }
+  .print-signature dt { color: #4d5b53; font-size: 10px; }
+  .print-signature dd { min-height: 16px; margin: 0; padding-bottom: 2px; border-bottom: 1px solid #14251c; color: #14251c; font-size: 11px; }
+}

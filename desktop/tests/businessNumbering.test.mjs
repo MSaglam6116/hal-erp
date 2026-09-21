@@ -85,7 +85,7 @@ test('external collection/payment reference remains editable and automatic value
 
 test('printable sale/receiving pages retain business references and statements show batched source labels', () => {
   for(const [file,field] of [['features/sales/SaleDetailPage.tsx','saleNumber'],['features/receiving/GoodsReceiptDetailPage.tsx','receiptNumber']]) {
-    assert.match(source(file),/window\.print\(\)/); assert.ok(source(file).includes(field))
+    assert.match(source(file),/<ExportMenu/); assert.match(source(file),/<PrintLetterhead/); assert.ok(source(file).includes(field))
   }
   for(const file of ['features/currentAccounts/components/FinancialMovementTable.tsx','features/treasury/TreasuryStatementSection.tsx']) assert.match(source(file),/businessReference/)
   assert.match(source('features/inventory/components/InventoryMovementTable.tsx'),/sourceType === 'STOCK_ADJUSTMENT'[^\n]+sourceNumber/)

@@ -1,4 +1,6 @@
 import { RefreshButton } from '../../shared/RefreshButton'
+import { ExportMenu } from '../../shared/ExportMenu'
+import { PrintLetterhead } from '../../shared/PrintLetterhead'
 import { useCallback,useEffect,useMemo,useRef,useState } from 'react'
 import { Link } from 'react-router-dom'
 import { InfoTip } from '../../shared/InfoTip'
@@ -86,7 +88,6 @@ export function ReportTablePage({kind}:{kind:ReportKind}):React.JSX.Element{
  useEffect(()=>{if(searchText===(filters.search??''))return;const timer=window.setTimeout(()=>{setFilters(previous=>({...previous,search:searchText}));setPage(0)},350);return()=>window.clearTimeout(timer)},[searchText,filters.search,setFilters])
  function change(patch:Record<string,string>){setPage(0);setFilters(previous=>({...previous,...patch}))}
  function reset(){setPage(0);setSearchText('');setFilters(defaults)}
- async function exportCsv(){try{const parameters=query(0);parameters.delete('page');parameters.delete('size');const blob=await apiBlob(`/api/reports/${kind}/export?${parameters}`),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`${kind.replace('/','-')}-raporu.csv`;link.click();URL.revokeObjectURL(url)}catch(e){setError(e instanceof ApiClientError?e.details.message:'Rapor dışa aktarılamadı.')}}
  if(!allowed)return <div className="page-error">Bu rapora erişim yetkiniz bulunmuyor.</div>
 
  const activePreset=hasDates?presets.find(preset=>{const range=presetRange(preset.key);return filters.from===range.from&&filters.to===range.to})?.key:undefined
@@ -100,7 +101,8 @@ export function ReportTablePage({kind}:{kind:ReportKind}):React.JSX.Element{
 
  return <div className="feature-page report-page">
  <nav className="report-crumb" aria-label="Konum"><Link to="/app/reports">Rapor Merkezi</Link><span aria-hidden="true"> › </span><span>{config.title}</span></nav>
- <header className="page-header"><div className="title-row"><h1>{config.title}<InfoTip align="start" text={config.note}/></h1><RefreshButton onClick={()=>void load()} loading={loading} /></div><div className="toolbar-actions"><button type="button" className="refresh-button" aria-label="Yazdır" title="Yazdır" onClick={()=>window.print()}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg></button><button type="button" className="secondary-button export-button" onClick={()=>void exportCsv()}>Dışa aktar (CSV)</button></div></header>
+ <PrintLetterhead title={config.title} subtitle={dateLabel()} />
+ <header className="page-header"><div className="title-row"><h1>{config.title}<InfoTip align="start" text={config.note}/></h1><RefreshButton onClick={()=>void load()} loading={loading} /></div><div className="toolbar-actions"><ExportMenu fileName={`rapor-${kind.replace('/', '-')}`} landscape csvHint="Filtrelere uyan tüm kayıtlar" csvContent={async()=>{const parameters=query(0);parameters.delete('page');parameters.delete('size');return (await apiBlob(`/api/reports/${kind}/export?${parameters}`)).text()}} /></div></header>
 
  <div className="list-filters report-filters">
   {hasSearch&&<label className="receipt-search"><span className="sr-only">Ara</span><input ref={searchRef} type="search" value={searchText} maxLength={100} placeholder={config.filters.find(filter=>filter.key==='search')?.placeholder??'Ara'} onChange={event=>setSearchText(event.target.value)}/></label>}

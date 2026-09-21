@@ -1,4 +1,7 @@
 import { useSubmissionLock } from '../../shared/useSubmissionLock'
+import { PrintSignatures } from '../../shared/PrintSignatures'
+import { ExportMenu } from '../../shared/ExportMenu'
+import { PrintLetterhead } from '../../shared/PrintLetterhead'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
@@ -88,9 +91,15 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
 
   return (
     <div className="feature-page">
+      {receipt && <PrintLetterhead title={`Mal Kabul ${receipt.receiptNumber}`} subtitle={`${producerName ?? ''} · ${formatDate(receipt.receiptDate)}`} />}
       <header className="page-header">
         <div><p className="eyebrow">Mal Kabul Detayı</p><div className="title-with-status"><h1>{receipt?.receiptNumber ?? 'Mal Kabul'}</h1>{receipt && <ReceiptStatusBadge status={receipt.status} />}</div><p>{receipt ? formatDate(receipt.receiptDate) : 'Kayıt bilgisi yüklenemedi'}</p></div>
-        <div className="toolbar-actions"><MoreMenu>{receipt&&<Link to={`/app/reminders/new?entityType=GOODS_RECEIPT&entityId=${receipt.id}`}>Hatırlatma oluştur</Link>}<button type="button" onClick={()=>window.print()}>Dahili belgeyi yazdır / PDF</button></MoreMenu>
+        <div className="toolbar-actions"><MoreMenu>{receipt&&<Link to={`/app/reminders/new?entityType=GOODS_RECEIPT&entityId=${receipt.id}`}>Hatırlatma oluştur</Link>}</MoreMenu>{receipt&&<ExportMenu fileName={`mal-kabul-${receipt.receiptNumber}`} csvHint="Ürün satırları ve tutarlar" csvRows={() => [
+          ['Mal kabul no', receipt.receiptNumber], ['Üretici', producerName ?? ''], ['Tarih', formatDate(receipt.receiptDate)], ['Durum', receipt.status], [],
+          ['Ürün', 'Miktar', 'Birim', 'Birim maliyet', 'Satır maliyeti', 'Brüt', 'Dara', 'Net', 'Not'],
+          ...receipt.items.map(item => { const product = productMap.get(item.productId); return [product ? `${product.code} · ${product.name}` : '', item.quantity, item.unit, item.unitCost ?? '', item.unitCost == null ? '' : lineMoney(String(item.quantity), String(item.unitCost)), item.grossWeightKg ?? '', item.tareWeightKg ?? '', item.netWeightKg ?? '', item.notes ?? ''] }),
+          [], ['Alım tutarı', receipt.purchaseSubtotal ?? ''], ['Ticari düzeltmeler', receipt.chargeTotal ?? ''], ['Üretici alacağı', receipt.producerPayableAmount ?? '']
+        ]} />}
           {receipt?.status === 'DRAFT' && <>
             <Link className="secondary-link" to={`/app/receiving/${receipt.id}/edit`}>Taslağı Düzenle</Link>
             <button type="button" className="danger-button" onClick={() => setPendingAction('cancel')}>Taslağı İptal Et</button>
@@ -125,6 +134,7 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
         </section>
         <CommercialSection receipt={receipt} />
         <NotesSection entityType="GOODS_RECEIPT" entityId={receipt.id}/>
+        <PrintSignatures preparedByCurrentUser parties={[{ title: 'Teslim alan', note: 'Hal personeli / HAL ERP kullanıcısı' }, { title: 'Teslim eden', note: producerName ?? 'Üretici' }]} />
       </>}
       {pendingAction === 'complete' && <ConfirmDialog title="Mal kabul tamamlansın mı?" confirmLabel="Tamamla" busy={acting} onClose={() => setPendingAction(null)} onConfirm={() => void executeAction()}>
         <p>Bu işlem stok lotlarını oluşturur, stoğu artırır; otomatik ve seçili manuel ticari kuralları yeniden doğrulayıp üretici alacağını kaydeder.</p><p>Tamamlanan ticari hesaplama daha sonra değiştirilemez.</p>
