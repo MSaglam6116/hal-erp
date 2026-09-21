@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { RefreshButton } from '../../shared/RefreshButton'
 import { InventoryTabs } from './InventoryTabs'
 import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
@@ -45,10 +46,8 @@ export function InventoryOperationSummaryPage(): React.JSX.Element {
   if (!currentUser?.accessibleBranches.length) return <div className="feature-page"><div className="empty-state table-card"><strong>Stok özeti için erişilebilir şube bulunmuyor.</strong></div></div>
   const branch = currentUser.accessibleBranches.find(item => item.id === applied.branchId)
   return <div className="feature-page">
-    <header className="page-header"><div><p className="eyebrow">Envanter · Operasyonel Görünüm</p><h1>Satış / Stok Özeti</h1>
-      <p>{branch ? `${branch.code} · ${branch.name}` : 'Şube seçin'} · Değerler kesinleşmiş stok hareketlerine göre hesaplanır.</p></div>
-      <div className="toolbar-actions">
-        <button className="secondary-button" type="button" disabled={loading} onClick={() => void load()}>{loading ? 'Yenileniyor…' : 'Yenile'}</button></div></header><InventoryTabs />
+    <header className="page-header"><div><p className="eyebrow">Envanter · Operasyonel Görünüm</p><div className="title-row"><h1>Satış / Stok Özeti</h1><RefreshButton onClick={() => void load()} loading={loading} /></div>
+      <p>{branch ? `${branch.code} · ${branch.name}` : 'Şube seçin'} · Değerler kesinleşmiş stok hareketlerine göre hesaplanır.</p></div></header><InventoryTabs />
     <form className="audit-filters form-card" onSubmit={event => { event.preventDefault(); setPage(0); setApplied(draft) }}>
       <label className="field">Şube<select value={draft.branchId} onChange={event => setDraft(value => ({ ...value, branchId: event.target.value }))}>
         {currentUser.accessibleBranches.map(item => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label>

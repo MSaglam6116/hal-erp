@@ -12,6 +12,7 @@ const VIEWS: { key: View; label: string }[] = [{ key: 'day', label: 'Gün' }, { 
 export function CalendarPage(): React.JSX.Element {
   const [view, setView] = useState<View>('month')
   const [selected, setSelected] = useState<Date>(() => startOfDay(new Date()))
+  const [focusSignal, setFocusSignal] = useState(0)
 
   const range = useMemo(() => {
     if (view === 'day') return { first: selected, last: selected }
@@ -59,14 +60,16 @@ export function CalendarPage(): React.JSX.Element {
         {weekDays(selected).map((day, index) => {
           const notes = notesOf(day)
           return <section key={dateKey(day)} className={`week-day${sameDay(day, new Date()) ? ' today' : ''}${sameDay(day, selected) ? ' selected' : ''}`} aria-label={longDayLabel(day)}>
-            <button type="button" className="week-day-head" onClick={() => { setSelected(day); setView('day') }}>
+            <button type="button" className="week-day-head" aria-pressed={sameDay(day, selected)} onClick={() => setSelected(day)}>
               <span>{WEEKDAY_SHORT[index]}</span><strong>{day.getDate()}</strong>
             </button>
             {notes.length === 0 ? <p className="week-empty">—</p>
               : <ul>{notes.map(note => <li key={note.id} className={note.status === 'COMPLETED' ? 'done' : note.overdue ? 'overdue' : undefined}><span>{new Date(note.dueAt).toTimeString().slice(0, 5)}</span> {note.title}</li>)}</ul>}
+            <button type="button" className="week-add" onClick={() => { setSelected(day); setFocusSignal(value => value + 1) }}>+ Not ekle</button>
           </section>
         })}
       </div>}
+      {view === 'week' && <div className="dashboard-panel week-notes"><DayNotes day={selected} items={notesOf(selected)} onChanged={reload} focusSignal={focusSignal} /></div>}
 
       {view === 'day' && <div className="dashboard-panel calendar-day"><DayNotes day={selected} items={notesOf(selected)} onChanged={reload} /></div>}
     </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { OverviewSection } from './components/OverviewSection'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { ApiClientError } from '../../api/client'
@@ -59,8 +60,7 @@ export function DashboardPage(): React.JSX.Element {
       <header className="dashboard-header">
         <div className="title-row">
           <h1>Ana Sayfa</h1>
-          <RefreshButton onClick={() => void load()} loading={loading} />
-          {refreshedAt && <small className="refreshed-at">Son güncelleme {refreshedAt.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</small>}
+          <RefreshButton onClick={() => void load()} loading={loading} updatedAt={refreshedAt} />
         </div>
       </header>
       <PrimaryActions roles={currentUser.roles} />
@@ -109,6 +109,8 @@ function DashboardSummary({ summary, single, branchId, roles, refreshKey }: Summ
         <Link className="secondary-link stock-link" to="/app/inventory">Stoğa git</Link>
       </section>}
     </div>
+
+    <OverviewSection branchId={branchId} refreshKey={refreshKey} />
   </>
 }
 

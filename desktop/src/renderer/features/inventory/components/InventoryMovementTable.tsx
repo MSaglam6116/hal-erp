@@ -5,7 +5,7 @@ import type { InventoryMovementResponse } from '../types'
 
 export function InventoryMovementTable({ rows, showProduct = true }: { rows: InventoryMovementResponse[], showProduct?: boolean }): React.JSX.Element {
   if (!rows.length) return <div className="empty-state"><strong>Seçili kriterlere uygun stok hareketi bulunmuyor.</strong></div>
-  return <div className="table-scroll"><table className="data-table movement-table"><thead><tr><th>Tarih</th>{showProduct && <th>Ürün</th>}<th>Lot</th><th>Hareket</th><th>Miktar</th><th>Birim</th><th>Kaynak</th><th></th></tr></thead>
+  return <div className="table-scroll"><table className="data-table movement-table"><thead><tr><th>Tarih</th>{showProduct && <th>Ürün</th>}<th>Lot</th><th>Hareket</th><th className="numeric-cell">Miktar</th><th>Birim</th><th>Kaynak</th><th></th></tr></thead>
     <tbody>{rows.map(row => <tr key={row.id}><td>{formatDateTime(row.occurredAt)}</td>
       {showProduct && <td><strong>{row.productCode}</strong><small>{row.productName}</small></td>}
       <td>{row.lotId ? <Link className="table-link" to={`/app/inventory/lots/${row.lotId}`}>{row.lotNumber ?? 'Lot'}</Link> : '—'}</td>

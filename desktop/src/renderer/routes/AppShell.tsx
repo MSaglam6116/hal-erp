@@ -10,7 +10,7 @@ import { ProfileMenu } from './ProfileMenu'
 import { QuickCreateMenu } from './QuickCreateMenu'
 import { usePendingCounts, type PendingCounts } from './usePendingCounts'
 import { clearRememberedState } from '../shared/rememberedState'
-import { PageRefreshProvider, TopbarRefresh } from '../shared/RefreshButton'
+import { PageRefreshProvider, TopbarRefresh, TopbarUpdated } from '../shared/RefreshButton'
 
 const NAV_STATE_KEY = 'hal-erp-nav-open'
 
@@ -119,11 +119,14 @@ export function AppShell(): React.JSX.Element {
             {isNested && <button type="button" className="back-button" aria-label="Geri" title="Geri" onClick={goBack}>
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5" /><path d="M11 6l-6 6 6 6" /></svg>
             </button>}
-            {platformUser
-              ? <strong>HAL ERP Platform Yönetimi</strong>
-              : currentUser && selectedBranch && currentUser.accessibleBranches.length > 1
-                ? <span className="branch-chip" title="Çalışma şubesi. Değiştirmek için profil menüsünü kullanın.">{selectedBranch.name}</span>
-                : null}
+            <div className="topbar-context-stack">
+              {platformUser
+                ? <strong>HAL ERP Platform Yönetimi</strong>
+                : currentUser && selectedBranch && currentUser.accessibleBranches.length > 1
+                  ? <span className="branch-chip" title="Çalışma şubesi. Değiştirmek için profil menüsünü kullanın.">{selectedBranch.name}</span>
+                  : null}
+              <TopbarUpdated />
+            </div>
           </div>
           <div className="topbar-actions">
             {currentUser && (subscription?.usable ?? true) && <QuickCreateMenu roles={currentUser.roles} onNavigate={path => guardAction(() => navigate(path))} />}

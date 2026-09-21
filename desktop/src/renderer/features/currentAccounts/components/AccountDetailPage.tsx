@@ -1,6 +1,7 @@
 import { RefreshButton } from '../../../shared/RefreshButton'
 import { PrintSignatures } from '../../../shared/PrintSignatures'
 import { KeyFigures } from '../../../shared/KeyFigures'
+import { usePopover } from '../../../shared/usePopover'
 import { ExportMenu } from '../../../shared/ExportMenu'
 import { PrintLetterhead } from '../../../shared/PrintLetterhead'
 import { movementLabels } from '../format'
@@ -91,6 +92,9 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
     }
     return rows
   }
+  const filterPopover = usePopover()
+  function applyFilters(patch: Partial<typeof filters>): void { const next = { ...filters, ...patch }; setFilters(next); setAppliedFilters(next); setPage(0) }
+  const filterCount = (appliedFilters.from || appliedFilters.to ? 1 : 0) + (appliedFilters.movementType ? 1 : 0)
   const periodLabel = appliedFilters.from || appliedFilters.to ? `${appliedFilters.from || '…'} – ${appliedFilters.to || '…'}` : 'Tüm dönem'
 
   async function cancel(): Promise<void> {
@@ -117,13 +121,41 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
           ['Tarih', 'İşlem', 'Açıklama', 'Kaynak', 'Tutar', 'Oluşturma'],
           ...rows.map(row => [row.movementDate, movementLabels[row.movementType], row.description ?? '', row.businessReference ?? row.referenceType, row.amount, row.createdAt])]
       }} /></div>
-      <div className="quick-ranges" role="group" aria-label="Hızlı tarih aralığı"><span>Hızlı aralık</span>
-        {([['Bugün', 0], ['Son 7 gün', 6], ['Son 30 gün', 29]] as const).map(([label, back]) => <button key={label} type="button" className={appliedFilters.from === localDateString(back) && appliedFilters.to === localDateString(0) ? 'on' : ''} onClick={() => { const next = { ...filters, from: localDateString(back), to: localDateString(0) }; setFilters(next); setAppliedFilters(next); setPage(0) }}>{label}</button>)}
-        <button type="button" className={!appliedFilters.from && !appliedFilters.to ? 'on' : ''} onClick={() => { const next = { ...filters, from: '', to: '' }; setFilters(next); setAppliedFilters(next); setPage(0) }}>Tümü</button></div>
-      <div className="filter-bar"><label className="field"><span>Başlangıç</span><input type="date" value={filters.from} onChange={event => setFilters({ ...filters, from: event.target.value })} /></label>
-        <label className="field"><span>Bitiş</span><input type="date" value={filters.to} onChange={event => setFilters({ ...filters, to: event.target.value })} /></label>
-        <label className="field"><span>Hareket Türü</span><select value={filters.movementType} onChange={event => setFilters({ ...filters, movementType: event.target.value as FinancialMovementType | '' })}><option value="">Tümü</option>{movementOptions(type).map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>
-        <button className="primary-button compact" type="button" disabled={loading} onClick={() => { setPage(0); setAppliedFilters(filters) }}>Ara</button></div>
+      <div className="list-filters statement-filters">
+        <div className="topbar-menu" ref={filterPopover.ref}>
+          <button type="button" className={`filter-button${filterCount > 0 ? ' active' : ''}`} aria-haspopup="dialog" aria-expanded={filterPopover.open} aria-controls="statement-filter-panel" onClick={() => filterPopover.setOpen(value => !value)}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6 8v5l-4 2v-7L4 5Z" /></svg>
+            Filtre{filterCount > 0 && <span className="filter-count" aria-label={`${filterCount} filtre etkin`}>{filterCount}</span>}
+          </button>
+          {filterPopover.open && <div className="menu-panel filter-panel" id="statement-filter-panel" role="dialog" aria-label="Ekstre filtreleri">
+            <p className="menu-caption">Hızlı seçim</p>
+            <div className="filter-chip-row">
+              {([['Bugün', 0], ['Son 7 gün', 6], ['Son 30 gün', 29]] as const).map(([label, back]) => {
+                const active = appliedFilters.from === localDateString(back) && appliedFilters.to === localDateString(0)
+                return <button key={label} type="button" className={`filter-chip${active ? ' on' : ''}`} aria-pressed={active} onClick={() => applyFilters({ from: localDateString(back), to: localDateString(0) })}>{label}</button>
+              })}
+              <button type="button" className={`filter-chip${!appliedFilters.from && !appliedFilters.to ? ' on' : ''}`} aria-pressed={!appliedFilters.from && !appliedFilters.to} onClick={() => applyFilters({ from: '', to: '' })}>Tüm dönem</button>
+            </div>
+            <p className="menu-caption">Ya da tarih aralığı</p>
+            <div className="filter-date-row">
+              <label>Başlangıç<input type="date" value={filters.from} max={filters.to || undefined} onChange={event => applyFilters({ from: event.target.value })} /></label>
+              <label>Bitiş<input type="date" value={filters.to} min={filters.from || undefined} onChange={event => applyFilters({ to: event.target.value })} /></label>
+            </div>
+            <p className="menu-caption">Hareket türü</p>
+            <select value={filters.movementType} aria-label="Hareket türü" onChange={event => applyFilters({ movementType: event.target.value as FinancialMovementType | '' })}>
+              <option value="">Tümü</option>{movementOptions(type).map(value => <option key={value} value={value}>{movementLabels[value]}</option>)}
+            </select>
+            <div className="filter-panel-footer">
+              <button type="button" className="link-button" disabled={filterCount === 0} onClick={() => applyFilters({ from: '', to: '', movementType: '' })}>Filtreleri temizle</button>
+              <button type="button" className="secondary-button" onClick={() => filterPopover.setOpen(false)}>Tamam</button>
+            </div>
+          </div>}
+        </div>
+        <div className="active-filters" aria-label="Etkin filtreler">
+          <span className="active-chip period-chip">Dönem: {appliedFilters.from || appliedFilters.to ? periodLabel : 'Tüm dönem'}</span>
+          {appliedFilters.movementType && <span className="active-chip">{movementLabels[appliedFilters.movementType]}<button type="button" aria-label="Hareket türü filtresini kaldır" onClick={() => applyFilters({ movementType: '' })}>×</button></span>}
+        </div>
+      </div>
       {statement && <><KeyFigures items={[{ label: 'Devir bakiye', value: formatMoney(statement.openingBalance) }, { label: 'Dönem hareketleri', value: formatMoney(statement.periodMovementTotal) }, { label: 'Kapanış bakiye', value: formatMoney(statement.closingBalance), emphasis: true }, { label: 'Hareket sayısı', value: String(statement.movements.totalElements) }]} />
         <FinancialMovementTable movements={printRows ?? statement.movements.content} type={type} canMutate={canMutate} cancellingId={cancelMovement?.id ?? null} onCancel={setCancelMovement} />
         <div className="pagination-controls"><button className="secondary-button" disabled={statement.movements.first || loading} onClick={() => setPage(value => value - 1)}>Önceki</button><span>Sayfa {statement.movements.number + 1} / {Math.max(statement.movements.totalPages, 1)} · {statement.movements.totalElements} hareket</span><button className="secondary-button" disabled={statement.movements.last || loading} onClick={() => setPage(value => value + 1)}>Sonraki</button></div></>}

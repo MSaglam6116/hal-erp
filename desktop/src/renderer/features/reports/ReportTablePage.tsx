@@ -106,20 +106,20 @@ export function ReportTablePage({kind}:{kind:ReportKind}):React.JSX.Element{
 
  <div className="list-filters report-filters">
   {hasSearch&&<label className="receipt-search"><span className="sr-only">Ara</span><input ref={searchRef} type="search" value={searchText} maxLength={100} placeholder={config.filters.find(filter=>filter.key==='search')?.placeholder??'Ara'} onChange={event=>setSearchText(event.target.value)}/></label>}
-  {hasDates&&presets.map(preset=><button key={preset.key} type="button" className={`filter-chip${activePreset===preset.key?' on':''}`} aria-pressed={activePreset===preset.key} onClick={()=>change(presetRange(preset.key))}>{preset.label}</button>)}
   {(hasDates||panelFilters.length>0)&&<div className="topbar-menu" ref={filterPopover.ref}>
    <button type="button" className={`filter-button${panelCount>0?' active':''}`} aria-haspopup="dialog" aria-expanded={filterPopover.open} aria-controls="report-filter-panel" onClick={()=>filterPopover.setOpen(value=>!value)}>
     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6 8v5l-4 2v-7L4 5Z"/></svg>Filtre{panelCount>0&&<span className="filter-count" aria-label={`${panelCount} filtre etkin`}>{panelCount}</span>}
    </button>
    {filterPopover.open&&<div className="menu-panel filter-panel report-filter-panel-v2" id="report-filter-panel" role="dialog" aria-label="Filtreler">
-    {hasDates&&<><p className="menu-caption">Tarih aralığı</p><div className="filter-date-row"><label>Başlangıç<input type="date" value={filters.from??''} max={filters.to||undefined} onChange={event=>change({from:event.target.value})}/></label><label>Bitiş<input type="date" value={filters.to??''} min={filters.from||undefined} onChange={event=>change({to:event.target.value})}/></label></div></>}
+    {hasDates&&<><p className="menu-caption">Hızlı seçim</p><div className="filter-chip-row">{presets.map(preset=><button key={preset.key} type="button" className={`filter-chip${activePreset===preset.key?' on':''}`} aria-pressed={activePreset===preset.key} onClick={()=>change(presetRange(preset.key))}>{preset.label}</button>)}</div><p className="menu-caption">Ya da tarih aralığı</p><div className="filter-date-row"><label>Başlangıç<input type="date" value={filters.from??''} max={filters.to||undefined} onChange={event=>change({from:event.target.value})}/></label><label>Bitiş<input type="date" value={filters.to??''} min={filters.from||undefined} onChange={event=>change({to:event.target.value})}/></label></div></>}
     {panelFilters.map(filter=><FilterControl key={filter.key} filter={filter} value={filters[filter.key]??''} options={filter.source?options[filter.source]:filter.options} onChange={value=>change({[filter.key]:value})}/>)}
     <div className="filter-panel-footer"><button type="button" className="link-button" disabled={!anyChange} onClick={reset}>Filtreleri temizle</button><button type="button" className="secondary-button" onClick={()=>filterPopover.setOpen(false)}>Tamam</button></div>
    </div>}
   </div>}
   {anyChange&&<button type="button" className="link-button" onClick={reset}>Tümünü temizle</button>}
  </div>
- {(customRange||activeFilters.length>0)&&<div className="active-filters" aria-label="Etkin filtreler">
+ {(hasDates||activeFilters.length>0)&&<div className="active-filters" aria-label="Etkin filtreler">
+  {hasDates&&!customRange&&<span className="active-chip period-chip">Dönem: {activePreset?presets.find(preset=>preset.key===activePreset)?.label:dateLabel()}</span>}
   {customRange&&<span className="active-chip">{dateLabel()}<button type="button" aria-label="Tarih filtresini kaldır" onClick={()=>change({from:defaults.from??'',to:defaults.to??''})}>×</button></span>}
   {activeFilters.map(filter=><span className="active-chip" key={filter.key}>{labelFor(filter)}<button type="button" aria-label={`${filter.label} filtresini kaldır`} onClick={()=>change({[filter.key]:defaults[filter.key]??''})}>×</button></span>)}
  </div>}

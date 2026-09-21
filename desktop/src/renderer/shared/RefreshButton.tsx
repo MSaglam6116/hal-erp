@@ -4,11 +4,13 @@ interface RefreshButtonProps {
   onClick: () => void
   loading?: boolean
   label?: string
+  /** Time of the last successful load; when omitted it is taken from the moment `loading` turns off. */
+  updatedAt?: Date | null
   /** Keep the icon where it is (for a section inside a page) instead of handing it to the top bar. */
   inline?: boolean
 }
 
-interface Entry { id: symbol; run: () => void; loading: boolean; label: string }
+interface Entry { id: symbol; run: () => void; loading: boolean; label: string; updatedAt: number | null }
 interface Registry { entry: Entry | null; upsert: (entry: Entry) => void; remove: (id: symbol) => void }
 
 const RefreshContext = createContext<Registry | null>(null)
@@ -24,19 +26,28 @@ export function PageRefreshProvider({ children }: { children: React.ReactNode })
   return <RefreshContext.Provider value={value}>{children}</RefreshContext.Provider>
 }
 
+function clock(time: number): string { return new Date(time).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) }
+
+/** "Son güncelleme 23:24", shown in the top bar next to the icons so it never sits on top of page content. */
+export function TopbarUpdated(): React.JSX.Element | null {
+  const updatedAt = useContext(RefreshContext)?.entry?.updatedAt ?? null
+  return updatedAt === null ? null : <span className="topbar-updated">Son güncelleme {clock(updatedAt)}</span>
+}
+
 /** The single refresh icon shown in the top bar; hidden on pages with nothing to refresh. */
 export function TopbarRefresh(): React.JSX.Element | null {
   const registry = useContext(RefreshContext)
   const entry = registry?.entry
   if (!entry) return null
-  return <RefreshIcon onClick={entry.run} loading={entry.loading} label={entry.label} className="icon-round topbar-refresh" />
+  const stamp = entry.updatedAt === null ? '' : ` · Son güncelleme ${clock(entry.updatedAt)}`
+  return <RefreshIcon onClick={entry.run} loading={entry.loading} label={`${entry.label}${stamp}`} className="icon-round topbar-refresh" />
 }
 
 /**
  * Page refresh control. Inside the app shell it renders nothing in place and appears once in the top bar;
  * with `inline` (or outside the shell) it is an ordinary icon button.
  */
-export function RefreshButton({ onClick, loading = false, label = 'Yenile', inline = false }: RefreshButtonProps): React.JSX.Element | null {
+export function RefreshButton({ onClick, loading = false, label = 'Yenile', updatedAt, inline = false }: RefreshButtonProps): React.JSX.Element | null {
   const registry = useContext(RefreshContext)
   const handler = useRef(onClick)
   handler.current = onClick
@@ -44,10 +55,17 @@ export function RefreshButton({ onClick, loading = false, label = 'Yenile', inli
   const upsert = registry?.upsert
   const remove = registry?.remove
   const hosted = !inline && upsert !== undefined
+  const [finishedAt, setFinishedAt] = useState<number | null>(null)
+  const wasLoading = useRef(false)
+  useEffect(() => {
+    if (wasLoading.current && !loading) setFinishedAt(Date.now())
+    wasLoading.current = loading
+  }, [loading])
+  const shownAt = updatedAt ? updatedAt.getTime() : finishedAt
   useEffect(() => {
     if (!hosted || !upsert) return
-    upsert({ id, run: () => handler.current(), loading, label })
-  }, [hosted, upsert, id, loading, label])
+    upsert({ id, run: () => handler.current(), loading, label, updatedAt: shownAt })
+  }, [hosted, upsert, id, loading, label, shownAt])
   useEffect(() => () => { remove?.(id) }, [remove, id])
   if (hosted) return null
   return <RefreshIcon onClick={onClick} loading={loading} label={label} className="refresh-button" />

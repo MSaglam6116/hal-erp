@@ -95,7 +95,7 @@ export function SalesListPage(): React.JSX.Element {
         {loading ? <div className="loading-state">Satışlar yükleniyor…</div> : sales.length === 0 ? (
           <EmptyState title="Henüz satış bulunmuyor" description="İlk satış taslağınızı oluşturarak satış ve stok hareketlerini burada takip edebilirsiniz."
             action={<Link className="primary-link" to="/app/sales/new">Yeni Satış</Link>} />
-        ) : <table className="data-table"><thead><tr><th>Satış No</th><th>Tarih</th><th>Müşteri</th><th>Durum</th><th>Ara Toplam</th><th>Düzeltmeler</th><th>Genel Toplam</th><th>Oluşturma</th><th></th></tr></thead>
+        ) : <table className="data-table"><thead><tr><th>Satış No</th><th>Tarih</th><th>Müşteri</th><th>Durum</th><th className="numeric-cell">Ara Toplam</th><th className="numeric-cell">Düzeltmeler</th><th className="numeric-cell">Genel Toplam</th><th>Oluşturma</th><th></th></tr></thead>
           <tbody>{sales.map(sale => <tr key={sale.id}>
             <td><strong>{sale.saleNumber}</strong></td><td>{formatDate(sale.saleDate)}</td>
             <td>{customerNames.get(sale.customerId) ?? 'Bilinmeyen müşteri'}</td><td><SaleStatusBadge status={sale.status} /></td>

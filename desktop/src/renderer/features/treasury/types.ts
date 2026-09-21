@@ -4,7 +4,7 @@ export interface TreasuryAccount {
   code: string; name: string; accountType: TreasuryAccountType; active: boolean
   currentBalance: string | number; openingBalanceAllowed: boolean; createdAt: string; updatedAt: string
 }
-export interface CreateTreasuryAccountRequest { code: string; name: string; accountType: TreasuryAccountType; branchId: string | null }
+export interface CreateTreasuryAccountRequest { code?: string; name: string; accountType: TreasuryAccountType; branchId: string | null }
 export interface OpeningBalanceRequest { amount: string; date: string; reason: string }
 export interface TreasuryFilters { branchId: string; accountType: TreasuryAccountType | ''; active: '' | 'true' | 'false' }
 export type TreasuryMovementType='OPENING_BALANCE'|'CUSTOMER_COLLECTION'|'CUSTOMER_COLLECTION_REVERSAL'|'PRODUCER_PAYMENT'|'PRODUCER_PAYMENT_REVERSAL'|'TREASURY_TRANSFER_OUT'|'TREASURY_TRANSFER_IN'|'TREASURY_TRANSFER_OUT_REVERSAL'|'TREASURY_TRANSFER_IN_REVERSAL'

@@ -16,6 +16,7 @@
     "test:create-menu": "node --experimental-specifier-resolution=node --test tests/createMenu.test.ts",
     "test:report-catalog": "node --experimental-specifier-resolution=node --test tests/reportCatalog.test.ts",
     "test:document-export": "node --experimental-specifier-resolution=node --test tests/documentExport.test.ts",
+    "test:dashboard-charts": "node tests/dashboardCharts.test.cjs",
     "test:pdf-export": "node tests/pdfExport.test.cjs",
     "test:mailto": "node --experimental-specifier-resolution=node --test tests/mailto.test.ts",
     "test:calendar": "node --experimental-specifier-resolution=node --test tests/calendarMath.test.ts",

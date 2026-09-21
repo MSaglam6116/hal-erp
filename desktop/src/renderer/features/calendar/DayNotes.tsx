@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useAuth } from '../../auth/AuthContext'
 import { ApiClientError } from '../../api/client'
@@ -13,16 +13,20 @@ interface DayNotesProps {
   /** Called after a note was added, completed or removed so the surrounding views reload. */
   onChanged: () => void
   compact?: boolean
+  /** Changing this number moves the cursor into the note field (used by the week view's "+ Not" buttons). */
+  focusSignal?: number
 }
 
 /** The notes of one day with a quick way to add another; notes are the user's own reminders. */
-export function DayNotes({ day, items, onChanged, compact = false }: DayNotesProps): React.JSX.Element {
+export function DayNotes({ day, items, onChanged, compact = false, focusSignal = 0 }: DayNotesProps): React.JSX.Element {
   const { currentUser } = useAuth()
   const notify = useNotify()
   const [title, setTitle] = useState('')
   const [time, setTime] = useState('09:00')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const noteField = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (focusSignal > 0) noteField.current?.focus() }, [focusSignal])
 
   async function add(event: FormEvent): Promise<void> {
     event.preventDefault()
@@ -65,7 +69,7 @@ export function DayNotes({ day, items, onChanged, compact = false }: DayNotesPro
         })}</ul>}
       <form className="day-notes-form" onSubmit={event => void add(event)}>
         <input type="time" value={time} aria-label="Saat" onChange={event => setTime(event.target.value)} />
-        <input type="text" value={title} maxLength={150} placeholder="Bu güne not ekle" aria-label="Not"
+        <input ref={noteField} type="text" value={title} maxLength={150} placeholder="Bu güne not ekle" aria-label="Not"
           onChange={event => { setTitle(event.target.value); if (error) setError(null) }} />
         <button type="submit" className="primary-button compact" disabled={busy}>Ekle</button>
       </form>

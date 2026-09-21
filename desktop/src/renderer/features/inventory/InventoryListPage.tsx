@@ -58,7 +58,7 @@ export function InventoryListPage(): React.JSX.Element {
     {error && <div className="page-error" role="alert">{error}</div>}
     <section className="table-card table-scroll">{loading ? <div className="loading-state">Stok yükleniyor…</div> : filteredRows.length === 0 ?
       <div className="empty-state"><strong>{rows.length ? 'Aramayla eşleşen ürün bulunamadı.' : 'Bu şubede stok hareketi bulunmuyor.'}</strong><p>{rows.length ? 'Arama ifadesini değiştirin.' : 'Ürünler ilk kesinleşmiş stok hareketinden sonra burada görünür.'}</p></div> :
-      <table className="data-table"><thead><tr><th>Ürün Kodu</th><th>Ürün</th><th>Birim</th><th>Mevcut Stok</th><th>Durum</th><th></th></tr></thead><tbody>{filteredRows.map(row =>
+      <table className="data-table"><thead><tr><th>Ürün Kodu</th><th>Ürün</th><th>Birim</th><th className="numeric-cell">Mevcut Stok</th><th>Durum</th><th></th></tr></thead><tbody>{filteredRows.map(row =>
         <tr key={`${row.productId}:${row.unit}`}><td><strong>{row.productCode}</strong></td><td>{row.productName}</td><td>{unitLabel(row.unit)}</td><td className="quantity-value">{formatQuantity(row.totalQuantity, row.unit)}</td><td><StockLevelBadge quantity={row.totalQuantity} /></td>
           <td><Link className="table-link" to={`/app/inventory/products/${row.productId}?unit=${row.unit}`}>Detay</Link></td></tr>)}</tbody></table>}
     </section>

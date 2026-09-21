@@ -8,7 +8,7 @@ export function FinancialMovementTable({ movements, type, canMutate, cancellingI
   const reversed = new Set(movements.map(row => row.reversalOfMovementId).filter((id): id is string => id !== null))
   const cancellableType = type === 'CUSTOMER' ? 'CUSTOMER_COLLECTION' : 'PRODUCER_PAYMENT'
   return <section className="table-card table-scroll">{movements.length === 0 ? <div className="empty-state"><strong>Cari hareket bulunmuyor.</strong><p>İlk finansal hareketten sonra geçmiş burada görünür.</p></div> :
-    <table className="data-table"><thead><tr><th>Tarih</th><th>İşlem</th><th>Açıklama</th><th>Kaynak</th><th>Tutar</th><th>Oluşturma</th><th></th></tr></thead><tbody>{movements.map(row => {
+    <table className="data-table"><thead><tr><th>Tarih</th><th>İşlem</th><th>Açıklama</th><th>Kaynak</th><th className="numeric-cell">Tutar</th><th>Oluşturma</th><th></th></tr></thead><tbody>{movements.map(row => {
       const cancellable = canMutate && row.movementType === cancellableType && !reversed.has(row.id)
       return <tr key={row.id}><td>{formatDate(row.movementDate)}</td><td><span className={`movement-badge movement-${row.amount.toString().startsWith('-') ? 'negative' : 'positive'}`}>{movementLabels[row.movementType]}</span></td>
         <td>{row.description || '—'}</td><td>{sourcePath(row) ? <Link className="reference-summary" to={sourcePath(row)!}>{row.businessReference || referenceLabel(row.referenceType)}</Link> : <span className="reference-summary">{row.businessReference || referenceLabel(row.referenceType)}</span>}</td>

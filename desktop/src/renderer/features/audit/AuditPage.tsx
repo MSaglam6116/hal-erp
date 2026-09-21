@@ -1,6 +1,6 @@
 import { RefreshButton } from '../../shared/RefreshButton'
 import { InfoTip } from '../../shared/InfoTip'
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
@@ -71,6 +71,7 @@ function metadataSummary(event: AuditEvent): React.JSX.Element | null {
 }
 
 const CSV_MAX_PAGES = 20
+const RANGES = [{ label: 'Bugün', back: 0 }, { label: 'Son 7 gün', back: 6 }, { label: 'Son 30 gün', back: 29 }] as const
 
 const verbs: Record<AuditAction, string> = {
   CREATE: 'oluşturuldu', UPDATE: 'güncellendi', COMPLETE: 'tamamlandı', CANCEL: 'iptal edildi', REVERSE: 'ters kayıtla geri alındı',
@@ -91,7 +92,7 @@ function whenLabel(iso: string): string {
 
 function statusLabel(value: unknown): string {
   const labels: Record<string, string> = { ACTIVE: 'Aktif', REVERSED: 'Tersine Alındı', DRAFT: 'Taslak',
-    COMPLETED: 'Tamamlandı', CANCELLED: 'İptal Edildi',NORMAL:'Normal',WARNING:'Uyarı',BLOCKED:'Satış Bloklu' }
+    COMPLETED: 'Tamamlandı', CANCELLED: 'İptal Edildi', OPEN: 'Açık', AWAITING_PAYMENT: 'Ödeme bekliyor', PAYMENT_REPORTED: 'Ödeme bildirildi', APPROVED: 'Onaylandı', REJECTED: 'Reddedildi',NORMAL:'Normal',WARNING:'Uyarı',BLOCKED:'Satış Bloklu' }
   return labels[String(value)] ?? String(value)
 }
 
@@ -136,11 +137,6 @@ export function AuditPage(): React.JSX.Element {
     const timer = window.setTimeout(() => { setActor(actorText); setPage(0) }, 350)
     return () => window.clearTimeout(timer)
   }, [actorText, actor])
-  const busiest = useMemo(() => {
-    const counts = new Map<string, number>()
-    data?.content.forEach(event => counts.set(event.actorUsername ?? 'Sistem', (counts.get(event.actorUsername ?? 'Sistem') ?? 0) + 1))
-    return [...counts.entries()].sort((left, right) => right[1] - left[1])[0] ?? null
-  }, [data])
   if (!allowed) return <Navigate to="/app" replace />
   /** Records matching the current filters, newest first; capped so a CSV stays a reasonable size. */
   async function recordsForCsv(): Promise<AuditEvent[]> {
@@ -158,8 +154,10 @@ export function AuditPage(): React.JSX.Element {
     return rows
   }
   const periodLabel = from || to ? `${from || '…'} – ${to || '…'}` : 'Tüm dönem'
-  const advancedCount = (from || to ? 1 : 0) + (branchId ? 1 : 0) + (entityType ? 1 : 0) + (action ? 1 : 0)
-  const anyFilter = advancedCount > 0 || actor !== ''
+  const activeRange = RANGES.find(range => from === localDateString(range.back) && to === localDateString(0))?.label
+  const customRange = Boolean(from || to) && !activeRange
+  const advancedCount = (customRange ? 1 : 0) + (branchId ? 1 : 0) + (entityType ? 1 : 0) + (action ? 1 : 0)
+  const anyFilter = advancedCount > 0 || actor !== '' || Boolean(activeRange)
   function clearAll(): void { setFrom(''); setTo(''); setActor(''); setActorText(''); setBranchId(''); setEntityType(''); setAction(''); setPage(0) }
   const branchName = (id: string): string => { const branch = currentUser?.accessibleBranches.find(item => item.id === id); return branch ? `${branch.code} · ${branch.name}` : 'Şube' }
 
@@ -177,14 +175,10 @@ export function AuditPage(): React.JSX.Element {
     {data && <KeyFigures items={[
       { label: 'Toplam kayıt', value: String(data.totalElements), emphasis: true },
       { label: 'Son işlem', value: data.content[0] ? whenLabel(data.content[0].occurredAt) : '—' },
-      { label: 'Bu sayfada en aktif', value: busiest ? `${busiest[0]} · ${busiest[1]} işlem` : '—' }
+      { label: 'Son işlemi yapan', value: data.content[0] ? (data.content[0].actorUsername ?? 'Sistem') : '—' }
     ]} />}
 
     <div className="list-filters">
-      <div className="quick-ranges" role="group" aria-label="Hızlı tarih aralığı">
-        {([['Bugün', 0], ['Son 7 gün', 6], ['Son 30 gün', 29]] as const).map(([label, back]) => <button key={label} type="button" className={from === localDateString(back) && to === localDateString(0) ? 'on' : ''} onClick={() => { setFrom(localDateString(back)); setTo(localDateString(0)); setPage(0) }}>{label}</button>)}
-        <button type="button" className={!from && !to ? 'on' : ''} onClick={() => { setFrom(''); setTo(''); setPage(0) }}>Tümü</button>
-      </div>
       <label className="receipt-search"><span className="sr-only">Kullanıcı ara</span>
         <input type="search" value={actorText} maxLength={100} placeholder="Kullanıcı adı ara" onChange={event => setActorText(event.target.value)} /></label>
       <div className="topbar-menu" ref={filterPopover.ref}>
@@ -193,7 +187,12 @@ export function AuditPage(): React.JSX.Element {
           Filtre{advancedCount > 0 && <span className="filter-count" aria-label={`${advancedCount} filtre etkin`}>{advancedCount}</span>}
         </button>
         {filterPopover.open && <div className="menu-panel filter-panel" id="audit-filter-panel" role="dialog" aria-label="Filtreler">
-          <p className="menu-caption">Tarih aralığı</p>
+          <p className="menu-caption">Hızlı seçim</p>
+          <div className="filter-chip-row">
+            {RANGES.map(range => <button key={range.label} type="button" className={`filter-chip${activeRange === range.label ? ' on' : ''}`} aria-pressed={activeRange === range.label} onClick={() => { setFrom(localDateString(range.back)); setTo(localDateString(0)); setPage(0) }}>{range.label}</button>)}
+            <button type="button" className={`filter-chip${!from && !to ? ' on' : ''}`} aria-pressed={!from && !to} onClick={() => { setFrom(''); setTo(''); setPage(0) }}>Tüm dönem</button>
+          </div>
+          <p className="menu-caption">Ya da tarih aralığı</p>
           <div className="filter-date-row">
             <label>Başlangıç<input type="date" value={from} max={to || undefined} onChange={event => { setFrom(event.target.value); setPage(0) }} /></label>
             <label>Bitiş<input type="date" value={to} min={from || undefined} onChange={event => { setTo(event.target.value); setPage(0) }} /></label>
@@ -212,12 +211,13 @@ export function AuditPage(): React.JSX.Element {
       </div>
       {anyFilter && <button type="button" className="link-button" onClick={clearAll}>Tümünü temizle</button>}
     </div>
-    {advancedCount > 0 && <div className="active-filters" aria-label="Etkin filtreler">
-      {(from || to) && <span className="active-chip">{from || '…'} – {to || '…'}<button type="button" aria-label="Tarih filtresini kaldır" onClick={() => { setFrom(''); setTo(''); setPage(0) }}>×</button></span>}
+    <div className="active-filters" aria-label="Etkin filtreler">
+      <span className="active-chip period-chip">Dönem: {activeRange ?? (from || to ? `${from || '…'} – ${to || '…'}` : 'Tüm dönem')}</span>
+      {customRange && <span className="active-chip">{from || '…'} – {to || '…'}<button type="button" aria-label="Tarih filtresini kaldır" onClick={() => { setFrom(''); setTo(''); setPage(0) }}>×</button></span>}
       {branchId && <span className="active-chip">{branchName(branchId)}<button type="button" aria-label="Şube filtresini kaldır" onClick={() => { setBranchId(''); setPage(0) }}>×</button></span>}
       {entityType && <span className="active-chip">{entityLabels[entityType]}<button type="button" aria-label="Varlık filtresini kaldır" onClick={() => { setEntityType(''); setPage(0) }}>×</button></span>}
       {action && <span className="active-chip">{auditActionPresentation(action).label}<button type="button" aria-label="Eylem filtresini kaldır" onClick={() => { setAction(''); setPage(0) }}>×</button></span>}
-    </div>}
+    </div>
 
     {error && <div className="page-error" role="alert">{error}</div>}
     <section className="table-card table-scroll">{loading && !data ? <div className="loading-state">Denetim kayıtları yükleniyor…</div> : !data?.content.length ? <EmptyState title="Kayıt bulunamadı" description="Seçili filtrelerde denetim olayı yok. Tarih veya işlem filtrelerini değiştirerek yeniden deneyebilirsiniz." /> : <table className="data-table audit-table"><thead><tr><th>Zaman</th><th>Kullanıcı</th><th>Ne yapıldı</th><th aria-label="Ayrıntı"></th></tr></thead><tbody>{data.content.map(event => {

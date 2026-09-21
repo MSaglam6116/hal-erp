@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { RefreshButton } from '../../shared/RefreshButton'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
@@ -43,15 +44,14 @@ export function InventoryProductDetailPage(): React.JSX.Element {
   useEffect(() => { void load() }, [load])
   if (!selectedBranch) return <BlockingState />
   return <div className="feature-page">
-    <header className="page-header"><div><p className="eyebrow">Stok Detayı</p><h1>{product?.productName ?? 'Ürün stoğu'}</h1><p>{selectedBranch.code} · {selectedBranch.name}</p></div>
-      <div className="toolbar-actions"><button className="primary-button compact" disabled={loading} onClick={() => void load()}>{loading ? 'Yenileniyor…' : 'Yenile'}</button></div></header>
+    <header className="page-header"><div><p className="eyebrow">Stok Detayı</p><div className="title-row"><h1>{product?.productName ?? 'Ürün stoğu'}</h1><RefreshButton onClick={() => void load()} loading={loading} /></div><p>{selectedBranch.code} · {selectedBranch.name}</p></div></header>
     {error && <div className="page-error" role="alert">{error}</div>}
     {loading ? <div className="loading-state page-loading">Ürün stoğu yükleniyor…</div> : product && <>
       <section className="form-card detail-grid"><div className="detail-item"><span>Ürün Kodu</span><strong>{product.productCode}</strong></div><div className="detail-item"><span>Ürün</span><strong>{product.productName}</strong></div>
         <div className="detail-item"><span>Birim</span><strong>{unitLabel(product.unit)}</strong></div><div className="detail-item"><span>Mevcut Stok</span><strong>{formatQuantity(product.totalQuantity, product.unit)}</strong></div></section>
       <section className="table-card detail-section"><div className="section-heading"><div><h2>Kalan FIFO lotları<InfoTip text="Lotlar sistem tarafından oluşturulur ve alış zamanı sırasıyla gösterilir." /></h2></div><StockLevelBadge quantity={product.totalQuantity} /></div>
         <div className="table-scroll">{lots.length === 0 ? <div className="empty-state"><strong>Pozitif bakiyeli lot bulunmuyor.</strong><p>Aggregate stok, ters kayıtlar veya sıfır bakiye nedeniyle lot içermeyebilir.</p></div> :
-          <table className="data-table"><thead><tr><th>FIFO Sırası</th><th>Lot Numarası</th><th>Alış Zamanı</th><th>Birim</th><th>Toplam Giriş</th><th>Toplam Çıkış</th><th>Kalan</th><th></th></tr></thead><tbody>{lots.map((lot, index) =>
+          <table className="data-table"><thead><tr><th>FIFO Sırası</th><th>Lot Numarası</th><th>Alış Zamanı</th><th>Birim</th><th>Toplam Giriş</th><th>Toplam Çıkış</th><th className="numeric-cell">Kalan</th><th></th></tr></thead><tbody>{lots.map((lot, index) =>
             <tr key={lot.lotId}><td><span className="fifo-position">{index + 1}</span></td><td><strong>{lot.lotNumber}</strong></td><td>{formatDateTime(lot.receivedAt)}</td><td>{unitLabel(lot.unit)}</td><td>{formatQuantity(lot.totalReceived, lot.unit)}</td><td>{formatQuantity(lot.totalOutgoing, lot.unit)}</td><td className="quantity-value">{formatQuantity(lot.remainingQuantity, lot.unit)}</td>
               <td><Link className="table-link" to={`/app/inventory/lots/${lot.lotId}`}>Lotu Aç</Link></td></tr>)}</tbody></table>}</div></section>
       <InventoryMovementSection scope="product" branchId={selectedBranch.id} productId={productId} />
