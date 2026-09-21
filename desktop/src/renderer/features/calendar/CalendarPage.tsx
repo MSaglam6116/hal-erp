@@ -59,13 +59,15 @@ export function CalendarPage(): React.JSX.Element {
       {view === 'week' && <div className="week-grid">
         {weekDays(selected).map((day, index) => {
           const notes = notesOf(day)
-          return <section key={dateKey(day)} className={`week-day${sameDay(day, new Date()) ? ' today' : ''}${sameDay(day, selected) ? ' selected' : ''}`} aria-label={longDayLabel(day)}>
-            <button type="button" className="week-day-head" aria-pressed={sameDay(day, selected)} onClick={() => setSelected(day)}>
+          const open = (): void => { setSelected(day); setFocusSignal(value => value + 1) }
+          return <section key={dateKey(day)} className={`week-day clickable${sameDay(day, new Date()) ? ' today' : ''}${sameDay(day, selected) ? ' selected' : ''}`} aria-label={`${longDayLabel(day)}. Not eklemek için tıklayın, gün görünümü için çift tıklayın.`}
+            onClick={open} onDoubleClick={() => { setSelected(day); setView('day') }}>
+            <button type="button" className="week-day-head" aria-pressed={sameDay(day, selected)} onClick={event => { event.stopPropagation(); open() }}>
               <span>{WEEKDAY_SHORT[index]}</span><strong>{day.getDate()}</strong>
             </button>
             {notes.length === 0 ? <p className="week-empty">—</p>
               : <ul>{notes.map(note => <li key={note.id} className={note.status === 'COMPLETED' ? 'done' : note.overdue ? 'overdue' : undefined}><span>{new Date(note.dueAt).toTimeString().slice(0, 5)}</span> {note.title}</li>)}</ul>}
-            <button type="button" className="week-add" onClick={() => { setSelected(day); setFocusSignal(value => value + 1) }}>+ Not ekle</button>
+            <button type="button" className="week-add" onClick={event => { event.stopPropagation(); open() }}>+ Not ekle</button>
           </section>
         })}
       </div>}

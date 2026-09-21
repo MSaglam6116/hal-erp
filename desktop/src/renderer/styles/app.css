@@ -1822,3 +1822,6 @@ h2 .info-tip, h3 .info-tip { font-weight: 400; }
 .catalog-toolbar .search-field { flex: 2 1 280px; width: auto; max-width: none; }
 .catalog-toolbar .field { flex: 1 1 150px; min-width: 140px; }
 .catalog-toolbar .field select, .catalog-toolbar .search-field input { width: 100%; }
+.week-day.clickable { cursor: pointer; transition: border-color .12s, box-shadow .12s; }
+.week-day.clickable:hover { border-color: #a9cbb9; box-shadow: 0 3px 12px rgba(29, 52, 41, .08); }
+.week-day.clickable:hover .week-add { opacity: 1; }

@@ -9,7 +9,7 @@ export function initialsOf(firstName: string, lastName: string): string {
 }
 
 /** Up to this many branches are listed flat; more become a collapsible, searchable list. */
-const FLAT_BRANCH_LIMIT = 4
+const FLAT_BRANCH_LIMIT = 2
 
 interface ProfileMenuProps {
   user: SessionUser
