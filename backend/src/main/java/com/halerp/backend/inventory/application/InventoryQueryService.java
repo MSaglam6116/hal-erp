@@ -51,7 +51,10 @@ public class InventoryQueryService {
                 lot.getProducer() == null ? null : lot.getProducer().getId(), lot.getProduct().getId(),
                 lot.getGoodsReceipt() == null ? null : lot.getGoodsReceipt().getId(),
                 lot.getGoodsReceiptItem() == null ? null : lot.getGoodsReceiptItem().getId(),
-                lot.getOriginType(), lot.getStockAdjustment() == null ? null : lot.getStockAdjustment().getId(),
+                lot.getConsignmentReceipt() == null ? null : lot.getConsignmentReceipt().getId(),
+                lot.getConsignmentReceiptItem() == null ? null : lot.getConsignmentReceiptItem().getId(),
+                lot.getOriginType(), lot.getAcquisitionType(),
+                lot.getStockAdjustment() == null ? null : lot.getStockAdjustment().getId(),
                 lot.getStockTransfer() == null ? null : lot.getStockTransfer().getId(),
                 lot.getSourceLot() == null ? null : lot.getSourceLot().getId(),
                 lot.getStockTransfer() == null ? null : lot.getStockTransfer().getTransferNumber(),
@@ -78,7 +81,9 @@ public class InventoryQueryService {
         return movementRepository.summarizePositiveLots(branchId, productId, unit).stream()
                 .map(row -> new ProductLotInventoryResponse(
                         row.getLotId(), row.getLotNumber(), row.getProductId(), row.getBranchId(),
-                        row.getGoodsReceiptId(), row.getGoodsReceiptItemId(), row.getOriginType(),
+                        row.getGoodsReceiptId(), row.getGoodsReceiptItemId(),
+                        row.getConsignmentReceiptId(), row.getConsignmentReceiptItemId(),
+                        row.getOriginType(), row.getAcquisitionType(),
                         row.getStockAdjustmentId(), row.getStockTransferId(), row.getSourceLotId(),
                         row.getOpeningInventoryId(), row.getOpeningCostKnown(), row.getUnit(),
                         row.getReceivedAt(), row.getActive(), row.getTotalReceived(),

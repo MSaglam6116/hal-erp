@@ -1,5 +1,7 @@
 package com.halerp.backend.inventory.domain;
 
+import com.halerp.backend.consignment.domain.ConsignmentReceipt;
+import com.halerp.backend.consignment.domain.ConsignmentReceiptItem;
 import com.halerp.backend.organization.domain.*;
 import com.halerp.backend.onboarding.domain.OpeningInventoryRecord;
 import com.halerp.backend.producer.domain.Producer;
@@ -35,8 +37,15 @@ public class Lot {
     private GoodsReceipt goodsReceipt;
     @OneToOne(fetch = FetchType.LAZY) @JoinColumn(name = "goods_receipt_item_id")
     private GoodsReceiptItem goodsReceiptItem;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "consignment_receipt_id")
+    private ConsignmentReceipt consignmentReceipt;
+    @OneToOne(fetch = FetchType.LAZY) @JoinColumn(name = "consignment_receipt_item_id")
+    private ConsignmentReceiptItem consignmentReceiptItem;
     @Enumerated(EnumType.STRING) @Column(name = "origin_type", nullable = false, length = 30)
     private LotOriginType originType;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "acquisition_type", nullable = false, length = 20, updatable = false)
+    private LotAcquisitionType acquisitionType;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "stock_adjustment_id")
     private StockAdjustment stockAdjustment;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "stock_transfer_id")
@@ -74,11 +83,29 @@ public class Lot {
         this.receivedAt = receivedAt;
         this.active = true;
         this.originType = LotOriginType.GOODS_RECEIPT;
+        this.acquisitionType = LotAcquisitionType.PURCHASE;
+    }
+    public Lot(ConsignmentReceipt receipt, ConsignmentReceiptItem item, String lotNumber, Instant receivedAt) {
+        this.organization = receipt.getOrganization();
+        this.company = receipt.getCompany();
+        this.branch = receipt.getBranch();
+        this.producer = receipt.getProducer();
+        this.product = item.getProduct();
+        this.consignmentReceipt = receipt;
+        this.consignmentReceiptItem = item;
+        this.lotNumber = lotNumber;
+        this.receivedQuantity = item.getQuantity();
+        this.unit = item.getUnit();
+        this.receivedAt = receivedAt;
+        this.active = true;
+        this.originType = LotOriginType.CONSIGNMENT_RECEIPT;
+        this.acquisitionType = LotAcquisitionType.CONSIGNMENT;
     }
     public Lot(StockAdjustment adjustment, String lotNumber, Instant receivedAt) {
         this.organization = adjustment.getOrganization(); this.company = adjustment.getCompany();
         this.branch = adjustment.getBranch(); this.product = adjustment.getProduct();
         this.stockAdjustment = adjustment; this.originType = LotOriginType.STOCK_ADJUSTMENT;
+        this.acquisitionType = LotAcquisitionType.PURCHASE;
         this.lotNumber = lotNumber; this.receivedQuantity = adjustment.getQuantity();
         this.unit = adjustment.getUnit(); this.receivedAt = receivedAt; this.active = true;
     }
@@ -87,6 +114,7 @@ public class Lot {
         this.organization = transfer.getOrganization(); this.company = transfer.getDestinationBranch().getCompany();
         this.branch = transfer.getDestinationBranch(); this.product = item.getProduct(); this.stockTransfer = transfer;
         this.sourceLot = sourceLot; this.originType = LotOriginType.STOCK_TRANSFER; this.lotNumber = lotNumber;
+        this.acquisitionType = sourceLot.getAcquisitionType();
         this.receivedQuantity = quantity; this.unit = item.getUnit(); this.receivedAt = receivedAt; this.active = true;
     }
     public Lot(OpeningInventoryRecord opening, String lotNumber, Instant receivedAt) {
@@ -94,6 +122,7 @@ public class Lot {
         this.branch = opening.getBranch(); this.product = opening.getProduct();
         this.openingInventory = opening; this.openingUnitCost = opening.getUnitCost();
         this.originType = LotOriginType.OPENING_INVENTORY; this.lotNumber = lotNumber;
+        this.acquisitionType = LotAcquisitionType.PURCHASE;
         this.receivedQuantity = opening.getQuantity(); this.unit = opening.getUnit();
         this.receivedAt = receivedAt; this.active = true;
     }
@@ -105,7 +134,10 @@ public class Lot {
     public Product getProduct() { return product; }
     public GoodsReceipt getGoodsReceipt() { return goodsReceipt; }
     public GoodsReceiptItem getGoodsReceiptItem() { return goodsReceiptItem; }
+    public ConsignmentReceipt getConsignmentReceipt() { return consignmentReceipt; }
+    public ConsignmentReceiptItem getConsignmentReceiptItem() { return consignmentReceiptItem; }
     public LotOriginType getOriginType() { return originType; }
+    public LotAcquisitionType getAcquisitionType() { return acquisitionType; }
     public StockAdjustment getStockAdjustment() { return stockAdjustment; }
     public StockTransfer getStockTransfer() { return stockTransfer; }
     public Lot getSourceLot() { return sourceLot; }

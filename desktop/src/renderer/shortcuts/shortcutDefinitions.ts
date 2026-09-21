@@ -26,7 +26,7 @@ export const shortcutDefinitions: ShortcutDefinition[] = [
   { id: 'dashboard.open', key: 'F8', label: 'Ana Sayfa', description: 'Ana sayfayı açar', category: 'Navigasyon', path: '/app', roles: ['ORG_ADMIN','MANAGER','SALES','RECEIVING','CASHIER'] },
   { id: 'reports.open', key: 'F9', label: 'Raporlar', description: 'Raporları açar', category: 'Navigasyon', path: '/app/reports', roles: ['ORG_ADMIN','MANAGER'] },
   { id: 'sale.new', key: 's', primary: true, alt: true, label: 'Yeni Satış', description: 'Yeni satış formunu açar', category: 'Yeni Kayıt', path: '/app/sales/new', roles: ['ORG_ADMIN','MANAGER','SALES'] },
-  { id: 'receipt.new', key: 'g', primary: true, alt: true, label: 'Yeni Mal Kabul', description: 'Yeni mal kabul formunu açar', category: 'Yeni Kayıt', path: '/app/receiving/new', roles: ['ORG_ADMIN','MANAGER','RECEIVING'] },
+  { id: 'receipt.new', key: 'g', primary: true, alt: true, label: 'Yeni Satın Alma Mal Kabul', description: 'Yeni satın alma mal kabul formunu açar', category: 'Yeni Kayıt', path: '/app/receiving/new', roles: ['ORG_ADMIN','MANAGER','RECEIVING'] },
   { id: 'customer.new', key: 'c', primary: true, alt: true, label: 'Yeni Müşteri', description: 'Yeni müşteri tanımı açar', category: 'Yeni Kayıt', path: '/app/definitions/customers/new', roles: ['ORG_ADMIN','MANAGER'] },
   { id: 'producer.new', key: 'p', primary: true, alt: true, label: 'Yeni Müstahsil', description: 'Yeni müstahsil tanımı açar', category: 'Yeni Kayıt', path: '/app/definitions/producers/new', roles: ['ORG_ADMIN','MANAGER'] },
   { id: 'product.new', key: 'r', primary: true, alt: true, label: 'Yeni Ürün', description: 'Yeni ürün tanımı açar', category: 'Yeni Kayıt', path: '/app/definitions/products/new', roles: ['ORG_ADMIN','MANAGER'] },

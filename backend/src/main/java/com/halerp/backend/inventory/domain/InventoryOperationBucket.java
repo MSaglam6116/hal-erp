@@ -4,6 +4,8 @@ package com.halerp.backend.inventory.domain;
 public enum InventoryOperationBucket {
     RECEIVED,
     GOODS_RECEIPT_REVERSED,
+    CONSIGNMENT_RECEIVED,
+    CONSIGNMENT_RECEIPT_REVERSED,
     SOLD,
     SALE_RETURNED,
     ADJUSTMENT_IN,
@@ -23,6 +25,8 @@ public enum InventoryOperationBucket {
         return switch (type) {
             case GOODS_RECEIPT -> RECEIVED;
             case GOODS_RECEIPT_REVERSAL -> GOODS_RECEIPT_REVERSED;
+            case CONSIGNMENT_RECEIPT -> CONSIGNMENT_RECEIVED;
+            case CONSIGNMENT_RECEIPT_REVERSAL -> CONSIGNMENT_RECEIPT_REVERSED;
             case SALE -> SOLD;
             case SALE_RETURN -> SALE_RETURNED;
             case ADJUSTMENT_IN -> ADJUSTMENT_IN;

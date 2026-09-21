@@ -6,7 +6,7 @@ interface QuickAction { label: string; detail: string; to: string; roles: UserRo
 /** The everyday jobs; shown first as a button row so the busiest actions are one click from the home page. */
 const primaryActions: QuickAction[] = [
   { label: 'Yeni Satış', detail: 'Yeni taslak oluştur', to: '/app/sales/new', roles: ['ORG_ADMIN', 'MANAGER', 'SALES'], shortcut: 'Ctrl+Alt+S' },
-  { label: 'Yeni Mal Kabul', detail: 'Yeni taslak oluştur', to: '/app/receiving/new', roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING'], shortcut: 'Ctrl+Alt+G' },
+  { label: 'Yeni Satın Alma', detail: 'Satın alma taslağı oluştur', to: '/app/receiving/new', roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING'], shortcut: 'Ctrl+Alt+G' },
   { label: 'Müşteri Tahsilatı', detail: 'Müşteri carileri', to: '/app/current-accounts/customers', roles: ['ORG_ADMIN', 'MANAGER', 'CASHIER'] },
   { label: 'Müstahsil Ödemesi', detail: 'Müstahsil carileri', to: '/app/current-accounts/producers', roles: ['ORG_ADMIN', 'MANAGER', 'CASHIER'] }
 ]

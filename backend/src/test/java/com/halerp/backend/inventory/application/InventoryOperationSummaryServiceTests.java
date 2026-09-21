@@ -25,9 +25,12 @@ class InventoryOperationSummaryServiceTests {
 
     @Test
     void everyMovementTypeHasAnExplicitOperationalBucket() {
-        assertThat(Arrays.stream(InventoryMovementType.values()).map(InventoryOperationBucket::from)).hasSize(18);
+        assertThat(Arrays.stream(InventoryMovementType.values()).map(InventoryOperationBucket::from))
+                .hasSize(InventoryMovementType.values().length);
         assertThat(InventoryOperationBucket.from(InventoryMovementType.GOODS_RECEIPT)).isEqualTo(InventoryOperationBucket.RECEIVED);
         assertThat(InventoryOperationBucket.from(InventoryMovementType.GOODS_RECEIPT_REVERSAL)).isEqualTo(InventoryOperationBucket.GOODS_RECEIPT_REVERSED);
+        assertThat(InventoryOperationBucket.from(InventoryMovementType.CONSIGNMENT_RECEIPT)).isEqualTo(InventoryOperationBucket.CONSIGNMENT_RECEIVED);
+        assertThat(InventoryOperationBucket.from(InventoryMovementType.CONSIGNMENT_RECEIPT_REVERSAL)).isEqualTo(InventoryOperationBucket.CONSIGNMENT_RECEIPT_REVERSED);
         assertThat(InventoryOperationBucket.from(InventoryMovementType.SALE)).isEqualTo(InventoryOperationBucket.SOLD);
         assertThat(InventoryOperationBucket.from(InventoryMovementType.SALE_RETURN)).isEqualTo(InventoryOperationBucket.SALE_RETURNED);
         assertThat(InventoryOperationBucket.from(InventoryMovementType.STOCK_TRANSFER_IN_REVERSAL)).isEqualTo(InventoryOperationBucket.TRANSFER_IN_REVERSED);

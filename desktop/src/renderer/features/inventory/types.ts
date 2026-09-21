@@ -1,7 +1,8 @@
 import type { DisplayUnit } from '../../shared/format'
 
 export type UnitOfMeasure = DisplayUnit
-export type InventoryMovementType = 'GOODS_RECEIPT' | 'GOODS_RECEIPT_REVERSAL' | 'SALE' | 'SALE_RETURN' |
+export type InventoryMovementType = 'GOODS_RECEIPT' | 'GOODS_RECEIPT_REVERSAL' |
+  'CONSIGNMENT_RECEIPT' | 'CONSIGNMENT_RECEIPT_REVERSAL' | 'SALE' | 'SALE_RETURN' |
   'ADJUSTMENT_IN' | 'ADJUSTMENT_OUT' | 'WASTE' | 'ADJUSTMENT_IN_REVERSAL' |
   'ADJUSTMENT_OUT_REVERSAL' | 'WASTE_REVERSAL' | 'TRANSFER_IN' | 'TRANSFER_OUT' | 'STOCK_TRANSFER_OUT' |
   'STOCK_TRANSFER_IN' | 'STOCK_TRANSFER_OUT_REVERSAL' | 'STOCK_TRANSFER_IN_REVERSAL' |
@@ -22,7 +23,10 @@ export interface ProductLotInventoryResponse {
   branchId: string
   goodsReceiptId: string | null
   goodsReceiptItemId: string | null
-  originType: 'GOODS_RECEIPT' | 'STOCK_ADJUSTMENT' | 'STOCK_TRANSFER' | 'OPENING_INVENTORY'
+  consignmentReceiptId: string | null
+  consignmentReceiptItemId: string | null
+  originType: 'GOODS_RECEIPT' | 'CONSIGNMENT_RECEIPT' | 'STOCK_ADJUSTMENT' | 'STOCK_TRANSFER' | 'OPENING_INVENTORY'
+  acquisitionType: 'PURCHASE' | 'CONSIGNMENT'
   stockAdjustmentId: string | null
   stockTransferId: string | null
   sourceLotId: string | null
@@ -63,7 +67,7 @@ export interface InventoryMovementResponse {
   createdAt: string
   referenceType: string
   referenceId: string
-  sourceType: 'GOODS_RECEIPT' | 'SALE' | 'STOCK_ADJUSTMENT' | 'STOCK_TRANSFER' | 'OPENING_INVENTORY' | null
+  sourceType: 'GOODS_RECEIPT' | 'CONSIGNMENT_RECEIPT' | 'SALE' | 'STOCK_ADJUSTMENT' | 'STOCK_TRANSFER' | 'OPENING_INVENTORY' | null
   sourceId: string | null
   sourceNumber: string | null
 }
@@ -145,6 +149,8 @@ export interface InventoryOperationSummaryResponse {
   openingStock: string | number
   received: string | number
   goodsReceiptReversed: string | number
+  consignmentReceived: string | number
+  consignmentReceiptReversed: string | number
   sold: string | number
   saleReturned: string | number
   adjustmentIn: string | number

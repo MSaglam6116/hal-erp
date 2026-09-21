@@ -7,6 +7,7 @@ import { GoodsReceiptDetailPage } from './features/receiving/GoodsReceiptDetailP
 import { NewGoodsReceiptPage } from './features/receiving/NewGoodsReceiptPage'
 import { EditGoodsReceiptPage } from './features/receiving/EditGoodsReceiptPage'
 import { ReceivingListPage } from './features/receiving/ReceivingListPage'
+import { ConsignmentReceiptDetailPage, ConsignmentReceiptFormPage, ConsignmentReceiptListPage } from './features/receiving/ConsignmentReceiptPages'
 import { NewSalePage } from './features/sales/NewSalePage'
 import { SaleDetailPage } from './features/sales/SaleDetailPage'
 import { EditSalePage } from './features/sales/EditSalePage'
@@ -73,6 +74,10 @@ export default function App(): React.JSX.Element {
         <Route path="receiving/new" element={<NewGoodsReceiptPage />} />
         <Route path="receiving/:receiptId" element={<GoodsReceiptDetailPage />} />
         <Route path="receiving/:receiptId/edit" element={<EditGoodsReceiptPage />} />
+        <Route path="receiving/consignments" element={<ConsignmentReceiptListPage />} />
+        <Route path="receiving/consignments/new" element={<ConsignmentReceiptFormPage />} />
+        <Route path="receiving/consignments/:receiptId" element={<ConsignmentReceiptDetailPage />} />
+        <Route path="receiving/consignments/:receiptId/edit" element={<ConsignmentReceiptFormPage />} />
         <Route path="sales" element={<SalesListPage />} />
         <Route path="sales/new" element={<NewSalePage />} />
         <Route path="sales/:saleId" element={<SaleDetailPage />} />

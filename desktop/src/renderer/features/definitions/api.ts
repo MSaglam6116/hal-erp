@@ -41,5 +41,7 @@ export const definitionsApi = {
   listCompanyBranches: (companyId:string) => apiRequest<BranchResponse[]>(`/api/companies/${companyId}/branches`),
   getBranch: (id:string) => apiRequest<BranchResponse>(`/api/branches/${id}`),
   createBranch: (companyId:string,body:CreateBranchRequest) => apiRequest<BranchResponse>(`/api/companies/${companyId}/branches`,{method:'POST',body:JSON.stringify(body)}),
-  setBranchActive: (id:string,value:boolean) => active<BranchResponse>(`/api/branches/${id}/active`,value)
+  setBranchActive: (id:string,value:boolean) => active<BranchResponse>(`/api/branches/${id}/active`,value),
+  setBranchOperatingMode: (id:string,policy:'TRADER_ONLY'|'COMMISSION_AGENT_ONLY'|'MIXED',defaultMode:'TRADER'|'COMMISSION_AGENT') =>
+    apiRequest<BranchResponse>(`/api/branches/${id}/operating-mode`,{method:'PATCH',body:JSON.stringify({policy,defaultMode})})
 }

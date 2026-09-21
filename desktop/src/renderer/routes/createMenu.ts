@@ -6,7 +6,8 @@ export interface CreateGroup { title: string; entries: CreateEntry[] }
 const groups: CreateGroup[] = [
   { title: 'İşlemler', entries: [
     { label: 'Yeni Satış', to: '/app/sales/new', roles: ['ORG_ADMIN', 'MANAGER', 'SALES'], shortcut: 'Ctrl+Alt+S' },
-    { label: 'Yeni Mal Kabul', to: '/app/receiving/new', roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING'], shortcut: 'Ctrl+Alt+G' }
+    { label: 'Yeni Satın Alma Mal Kabul', to: '/app/receiving/new', roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING'], shortcut: 'Ctrl+Alt+G' },
+    { label: 'Yeni Emanet Mal Kabul', to: '/app/receiving/consignments/new', roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING'] }
   ] },
   { title: 'Kayıtlar', entries: [
     { label: 'Yeni Müşteri', to: '/app/definitions/customers/new', roles: ['ORG_ADMIN', 'MANAGER'] },

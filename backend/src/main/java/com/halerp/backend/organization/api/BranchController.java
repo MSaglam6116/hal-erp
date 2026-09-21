@@ -3,6 +3,7 @@ package com.halerp.backend.organization.api;
 import com.halerp.backend.organization.api.dto.BranchResponse;
 import com.halerp.backend.organization.api.dto.CreateBranchRequest;
 import com.halerp.backend.organization.api.dto.UpdateActiveRequest;
+import com.halerp.backend.organization.api.dto.UpdateOperatingModeRequest;
 import com.halerp.backend.organization.application.BranchService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -61,5 +62,12 @@ public class BranchController {
     public BranchResponse updateActive(@PathVariable UUID id,
                                        @Valid @RequestBody UpdateActiveRequest request) {
         return branchService.updateActive(id, request.active());
+    }
+
+    @PatchMapping("/branches/{id}/operating-mode")
+    @PreAuthorize("hasRole('ORG_ADMIN') and @accessControl.branch(#id)")
+    public BranchResponse updateOperatingMode(@PathVariable UUID id,
+                                              @Valid @RequestBody UpdateOperatingModeRequest request) {
+        return branchService.updateOperatingMode(id, request);
     }
 }

@@ -8,6 +8,7 @@ import java.util.UUID;
 public record InventoryOperationSummaryResponse(
         UUID productId, String productCode, String productName, UnitOfMeasure unit,
         BigDecimal openingStock, BigDecimal received, BigDecimal goodsReceiptReversed,
+        BigDecimal consignmentReceived, BigDecimal consignmentReceiptReversed,
         BigDecimal sold, BigDecimal saleReturned,
         BigDecimal adjustmentIn, BigDecimal adjustmentOut, BigDecimal waste,
         BigDecimal adjustmentInReversed, BigDecimal adjustmentOutReversed, BigDecimal wasteReversed,

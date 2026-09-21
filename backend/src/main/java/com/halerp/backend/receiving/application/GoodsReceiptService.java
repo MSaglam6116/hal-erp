@@ -21,6 +21,7 @@ import com.halerp.backend.organization.application.BranchNotFoundException;
 import com.halerp.backend.organization.domain.Branch;
 import com.halerp.backend.organization.domain.Company;
 import com.halerp.backend.organization.domain.Organization;
+import com.halerp.backend.organization.domain.BusinessMode;
 import com.halerp.backend.organization.persistence.BranchRepository;
 import com.halerp.backend.producer.application.ProducerNotFoundException;
 import com.halerp.backend.producer.domain.Producer;
@@ -115,15 +116,15 @@ public class GoodsReceiptService {
         requireActive("Branch", branch.getId(), branch.isActive());
         requireActive("Company", company.getId(), company.isActive());
         requireActive("Organization", organizationId, organization.isActive());
+        branch.requireAllowed(BusinessMode.TRADER);
 
         Producer producer = producerRepository.findById(request.producerId())
                 .orElseThrow(() -> new ProducerNotFoundException(request.producerId()));
         requireSameOrganization("Producer", producer.getOrganization().getId(), organizationId);
         requireActive("Producer", producer.getId(), producer.isActive());
 
-        validateDistinctItems(request.items());
         Map<UUID, Product> products = loadAndValidateProducts(request.items(), organizationId);
-        validateItems(request.items(), products);
+        ReceivingItemValidator.validate(request.items(), products);
         GoodsReceipt receipt = new GoodsReceipt(organization, company, branch, producer,
                 null, request.receiptDate(), trimToNull(request.notes()));
         receiptRepository.saveAndFlush(receipt);
@@ -160,14 +161,14 @@ public class GoodsReceiptService {
         requireActive("Branch", branch.getId(), branch.isActive());
         requireActive("Company", company.getId(), company.isActive());
         requireActive("Organization", organization.getId(), organization.isActive());
+        branch.requireAllowed(BusinessMode.TRADER);
 
         Producer producer = producerRepository.findById(request.producerId())
                 .orElseThrow(() -> new ProducerNotFoundException(request.producerId()));
         requireSameOrganization("Producer", producer.getOrganization().getId(), organization.getId());
         requireActive("Producer", producer.getId(), producer.isActive());
-        validateDistinctItems(request.items());
         Map<UUID, Product> products = loadAndValidateProducts(request.items(), organization.getId());
-        validateItems(request.items(), products);
+        ReceivingItemValidator.validate(request.items(), products);
 
         receipt.updateDraft(producer, request.receiptDate(), trimToNull(request.notes()));
         List<GoodsReceiptItem> replacementItems = request.items().stream()
@@ -241,6 +242,7 @@ public class GoodsReceiptService {
         requireActive("Branch", receipt.getBranch().getId(), receipt.getBranch().isActive());
         requireActive("Company", receipt.getCompany().getId(), receipt.getCompany().isActive());
         requireActive("Organization", receipt.getOrganization().getId(), receipt.getOrganization().isActive());
+        receipt.getBranch().requireAllowed(BusinessMode.TRADER);
         requireSameOrganization("Producer", receipt.getProducer().getOrganization().getId(),
                 receipt.getOrganization().getId());
         requireActive("Producer", receipt.getProducer().getId(), receipt.getProducer().isActive());
@@ -412,37 +414,6 @@ public class GoodsReceiptService {
         return products;
     }
 
-    private static void validateDistinctItems(List<CreateGoodsReceiptItemRequest> items) {
-        Set<ReceiptItemKey> keys = new HashSet<>();
-        for (CreateGoodsReceiptItemRequest item : items) {
-            ReceiptItemKey key = new ReceiptItemKey(item.productId(), item.unit());
-            if (!keys.add(key)) throw new DuplicateReceiptItemException(item.productId(), item.unit());
-        }
-    }
-
-    private static void validateItems(List<CreateGoodsReceiptItemRequest> items, Map<UUID, Product> products) {
-        for (CreateGoodsReceiptItemRequest item : items) {
-            Product product = products.get(item.productId());
-            if (product.getDefaultUnit() != item.unit()) {
-                throw new ProductUnitMismatchException(product.getId(), product.getDefaultUnit(), item.unit());
-            }
-            validateWeights(item);
-        }
-    }
-
-    private static void validateWeights(CreateGoodsReceiptItemRequest item) {
-        if (item.grossWeightKg() == null || item.tareWeightKg() == null) return;
-        if (item.tareWeightKg().compareTo(item.grossWeightKg()) > 0) {
-            throw new InvalidWeightException("Tare weight must not exceed gross weight");
-        }
-        if (item.netWeightKg() != null) {
-            var expectedNet = item.grossWeightKg().subtract(item.tareWeightKg());
-            if (item.netWeightKg().compareTo(expectedNet) != 0) {
-                throw new InvalidWeightException("Net weight must equal gross weight minus tare weight");
-            }
-        }
-    }
-
     private static BigDecimal calculatePurchaseTotal(List<GoodsReceiptItem> items) {
         BigDecimal total = BigDecimal.ZERO;
         for (GoodsReceiptItem item : items) {
@@ -516,5 +487,4 @@ public class GoodsReceiptService {
     }
     private static Set<UUID> normalizeIds(Collection<UUID> ids){return ids==null?Set.of():new HashSet<>(ids);}
 
-    private record ReceiptItemKey(UUID productId, com.halerp.backend.shared.domain.UnitOfMeasure unit) {}
 }

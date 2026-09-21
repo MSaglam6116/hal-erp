@@ -1,7 +1,8 @@
 import type { InventoryMovementType } from '../types'
 
 export const movementTypeLabels: Record<InventoryMovementType, string> = {
-  GOODS_RECEIPT: 'Mal Kabul', GOODS_RECEIPT_REVERSAL: 'Mal Kabul Ters Kaydı', SALE: 'Satış',
+  GOODS_RECEIPT: 'Mal Kabul', GOODS_RECEIPT_REVERSAL: 'Mal Kabul Ters Kaydı',
+  CONSIGNMENT_RECEIPT: 'Emanet Mal Kabul', CONSIGNMENT_RECEIPT_REVERSAL: 'Emanet Kabul Ters Kaydı', SALE: 'Satış',
   SALE_RETURN: 'Satış İade / İptal Girişi', ADJUSTMENT_IN: 'Stok Düzeltme Girişi',
   ADJUSTMENT_OUT: 'Stok Düzeltme Çıkışı', WASTE: 'Fire / Zayi',
   ADJUSTMENT_IN_REVERSAL: 'Stok Girişi Ters Kaydı',
@@ -15,7 +16,7 @@ export const movementTypeLabels: Record<InventoryMovementType, string> = {
 export const movementTypes = Object.keys(movementTypeLabels) as InventoryMovementType[]
 
 export function InventoryMovementTypeBadge({ type }: { type: InventoryMovementType }): React.JSX.Element {
-  const incoming = ['GOODS_RECEIPT', 'SALE_RETURN', 'ADJUSTMENT_IN', 'ADJUSTMENT_OUT_REVERSAL',
+  const incoming = ['GOODS_RECEIPT', 'CONSIGNMENT_RECEIPT', 'SALE_RETURN', 'ADJUSTMENT_IN', 'ADJUSTMENT_OUT_REVERSAL',
     'WASTE_REVERSAL', 'TRANSFER_IN', 'STOCK_TRANSFER_IN', 'STOCK_TRANSFER_OUT_REVERSAL', 'OPENING_INVENTORY'].includes(type)
   return <span className={`movement-badge ${incoming ? 'movement-positive' : 'movement-negative'}`}>{movementTypeLabels[type]}</span>
 }

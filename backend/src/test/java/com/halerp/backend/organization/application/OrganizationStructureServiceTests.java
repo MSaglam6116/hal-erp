@@ -8,6 +8,7 @@ import com.halerp.backend.organization.domain.*;
 import com.halerp.backend.organization.persistence.*;
 import com.halerp.backend.receiving.domain.GoodsReceiptStatus;
 import com.halerp.backend.receiving.persistence.GoodsReceiptRepository;
+import com.halerp.backend.consignment.persistence.ConsignmentReceiptRepository;
 import com.halerp.backend.sale.domain.SaleStatus;
 import com.halerp.backend.sale.persistence.SaleRepository;
 import org.junit.jupiter.api.Test;
@@ -23,9 +24,10 @@ class OrganizationStructureServiceTests {
     private final CompanyRepository companies=mock(CompanyRepository.class); private final BranchRepository branches=mock(BranchRepository.class);
     private final OrganizationService organizations=mock(OrganizationService.class); private final AuditService audit=mock(AuditService.class);
     private final GoodsReceiptRepository receipts=mock(GoodsReceiptRepository.class); private final SaleRepository sales=mock(SaleRepository.class);
+    private final ConsignmentReceiptRepository consignments=mock(ConsignmentReceiptRepository.class);
     private final StockTransferRepository transfers=mock(StockTransferRepository.class); private final InventoryMovementRepository movements=mock(InventoryMovementRepository.class);
     private final CompanyService companyService=new CompanyService(companies,organizations,branches,audit);
-    private final BranchService branchService=new BranchService(branches,companyService,receipts,sales,transfers,movements,audit);
+    private final BranchService branchService=new BranchService(branches,companyService,receipts,consignments,sales,transfers,movements,audit);
 
     @Test void activeBranchBlocksCompanyDeactivationWithoutAudit(){Company company=company(true);when(companies.findByIdForUpdate(company.getId())).thenReturn(Optional.of(company));when(branches.existsByCompanyIdAndActiveTrue(company.getId())).thenReturn(true);assertThatThrownBy(()->companyService.updateActive(company.getId(),false)).isInstanceOf(OrganizationStructureConflictException.class).hasMessageContaining("aktif şubeleri");assertThat(company.isActive()).isTrue();verifyNoInteractions(audit);}
     @Test void companyDeactivationAndReactivationDoNotCascadeBranches(){Company company=company(true);when(companies.findByIdForUpdate(company.getId())).thenReturn(Optional.of(company));when(companies.saveAndFlush(any())).thenAnswer(i->i.getArgument(0));companyService.updateActive(company.getId(),false);assertThat(company.isActive()).isFalse();companyService.updateActive(company.getId(),true);assertThat(company.isActive()).isTrue();verify(audit).record(eq(company.getOrganization().getId()),isNull(),eq(AuditEntityType.COMPANY),eq(company.getId()),eq(AuditAction.DEACTIVATE),anyMap());verify(audit).record(eq(company.getOrganization().getId()),isNull(),eq(AuditEntityType.COMPANY),eq(company.getId()),eq(AuditAction.ACTIVATE),anyMap());}

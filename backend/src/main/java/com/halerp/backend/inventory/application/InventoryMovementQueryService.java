@@ -197,6 +197,12 @@ public class InventoryMovementQueryService {
             var receipt = lot.getGoodsReceipt();
             source = new Source("GOODS_RECEIPT", receipt.getId(), receipt.getReceiptNumber());
         }
+        if (source == null && lot != null
+                && (movement.getMovementType() == InventoryMovementType.CONSIGNMENT_RECEIPT
+                || movement.getMovementType() == InventoryMovementType.CONSIGNMENT_RECEIPT_REVERSAL)) {
+            var receipt = lot.getConsignmentReceipt();
+            source = new Source("CONSIGNMENT_RECEIPT", receipt.getId(), receipt.getReceiptNumber());
+        }
         if (source == null && lot != null && (movement.getMovementType() == InventoryMovementType.OPENING_INVENTORY
                 || movement.getMovementType() == InventoryMovementType.OPENING_INVENTORY_REVERSAL)) {
             var opening = lot.getOpeningInventory();
