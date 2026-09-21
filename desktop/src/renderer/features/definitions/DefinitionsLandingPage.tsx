@@ -9,7 +9,8 @@ const cards: { title: string; text: string; path: string; roles: TenantUserRole[
   { title: 'Müstahsiller', text: 'Mal kabul ve üretici ödeme süreçlerinde kullanılan üretici kayıtları.', path: '/app/definitions/producers', roles: ['ORG_ADMIN','MANAGER','RECEIVING','CASHIER'] },
   { title: 'Ürünler', text: 'Operasyonlarda ve lot bazlı stokta kullanılan ürün kartları.', path: '/app/definitions/products', roles: ['ORG_ADMIN','MANAGER','SALES','RECEIVING'] },
   { title: 'Ticari Kurallar', text: 'Satış ve mal kabul için organizasyona özgü masraf ve kesinti tanımları.', path: '/app/definitions/commercial-rules', roles: ['ORG_ADMIN','MANAGER'] },
-  { title: 'Şirket ve Şube Yönetimi', text: 'Organizasyon hiyerarşisini, şirketleri ve operasyon şubelerini yönetin.', path: '/app/definitions/companies', roles: ['ORG_ADMIN'] }
+  { title: 'Şirket ve Şube Yönetimi', text: 'Organizasyon hiyerarşisini, şirketleri ve operasyon şubelerini yönetin.', path: '/app/definitions/companies', roles: ['ORG_ADMIN'] },
+  { title: 'HKS Salt-Okuma', text: 'HKS hesap sağlığını, referans önbelleğini ve kontrollü sorguları yönetin.', path: '/app/definitions/hks', roles: ['ORG_ADMIN'] }
 ]
 export function DefinitionsLandingPage(): React.JSX.Element {
   const roles = useAuth().currentUser?.roles ?? []

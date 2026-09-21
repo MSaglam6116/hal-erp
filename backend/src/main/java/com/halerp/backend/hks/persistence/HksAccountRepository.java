@@ -11,6 +11,7 @@ import java.util.UUID;
 
 public interface HksAccountRepository extends JpaRepository<HksAccount, UUID> {
     Optional<HksAccount> findByIdAndOrganizationId(UUID id, UUID organizationId);
+    boolean existsByIdAndOrganizationId(UUID id, UUID organizationId);
     List<HksAccount> findAllByOrganizationIdOrderByLabelAsc(UUID organizationId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select account from HksAccount account where account.id=:id and account.organization.id=:organizationId")

@@ -2,6 +2,7 @@ package com.halerp.backend.hks.api;
 
 import com.halerp.backend.hks.api.dto.*;
 import com.halerp.backend.hks.application.HksAccountService;
+import com.halerp.backend.hks.application.HksConnectionHealthService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,7 +17,10 @@ import java.util.UUID;
 @PreAuthorize("hasRole('ORG_ADMIN')")
 public class HksAccountController {
     private final HksAccountService service;
-    public HksAccountController(HksAccountService service) { this.service = service; }
+    private final HksConnectionHealthService healthService;
+    public HksAccountController(HksAccountService service, HksConnectionHealthService healthService) {
+        this.service = service; this.healthService = healthService;
+    }
 
     @PostMapping
     public ResponseEntity<HksAccountResponse> create(@Valid @RequestBody CreateHksAccountRequest request) {
@@ -33,4 +37,6 @@ public class HksAccountController {
             @Valid @RequestBody UpdateHksAccountModeRequest request) { return service.changeMode(id, request); }
     @PatchMapping("/{id}/enabled") public HksAccountResponse changeEnabled(@PathVariable UUID id,
             @Valid @RequestBody UpdateHksAccountEnabledRequest request) { return service.changeEnabled(id, request); }
+    @PostMapping("/{id}/connection-check")
+    public HksConnectionHealthResponse checkConnection(@PathVariable UUID id) { return healthService.check(id); }
 }

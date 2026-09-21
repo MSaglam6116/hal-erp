@@ -20,6 +20,9 @@ public class HksAccount {
     @Enumerated(EnumType.STRING) @Column(name = "health_status", nullable = false, length = 30)
     private HksAccountHealthStatus healthStatus;
     @Column(name = "last_health_check_at") private Instant lastHealthCheckAt;
+    @Column(name = "last_health_error_category", length = 60) private String lastHealthErrorCategory;
+    @Column(name = "last_health_error_code", length = 100) private String lastHealthErrorCode;
+    @Column(name = "last_health_latency_ms") private Long lastHealthLatencyMs;
     @Column(name = "credential_ciphertext", nullable = false) private byte[] credentialCiphertext;
     @Column(name = "credential_nonce", nullable = false) private byte[] credentialNonce;
     @Column(name = "credential_format_version", nullable = false) private short credentialFormatVersion;
@@ -54,12 +57,22 @@ public class HksAccount {
         this.accountMode = mode;
     }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public void recordHealth(boolean healthy, Instant now, Long latencyMs, String errorCategory, String errorCode) {
+        this.healthStatus = healthy ? HksAccountHealthStatus.HEALTHY : HksAccountHealthStatus.UNHEALTHY;
+        this.lastHealthCheckAt = now;
+        this.lastHealthLatencyMs = latencyMs;
+        this.lastHealthErrorCategory = healthy ? null : trimToNull(errorCategory);
+        this.lastHealthErrorCode = healthy ? null : trimToNull(errorCode);
+    }
     public void rotateCredentials(EncryptedHksCredentials credentials, Instant now) {
         setEncrypted(credentials);
         credentialVersion++;
         credentialsUpdatedAt = now;
         healthStatus = HksAccountHealthStatus.NOT_CHECKED;
         lastHealthCheckAt = null;
+        lastHealthErrorCategory = null;
+        lastHealthErrorCode = null;
+        lastHealthLatencyMs = null;
     }
     public EncryptedHksCredentials encryptedCredentials() {
         return new EncryptedHksCredentials(credentialCiphertext, credentialNonce,
@@ -84,6 +97,9 @@ public class HksAccount {
     public boolean isEnabled() { return enabled; }
     public HksAccountHealthStatus getHealthStatus() { return healthStatus; }
     public Instant getLastHealthCheckAt() { return lastHealthCheckAt; }
+    public String getLastHealthErrorCategory() { return lastHealthErrorCategory; }
+    public String getLastHealthErrorCode() { return lastHealthErrorCode; }
+    public Long getLastHealthLatencyMs() { return lastHealthLatencyMs; }
     public int getCredentialKeyVersion() { return credentialKeyVersion; }
     public long getCredentialVersion() { return credentialVersion; }
     public Instant getCredentialsUpdatedAt() { return credentialsUpdatedAt; }

@@ -60,6 +60,7 @@ import { PlatformDashboardPage } from './features/platform/PlatformDashboardPage
 import { PlatformOrganizationDetailPage } from './features/platform/PlatformOrganizationDetailPage'
 import { PlatformPaymentSettingsPage } from './features/platform/PlatformPaymentSettingsPage'
 import { PlatformSubscriptionOrdersPage } from './features/platform/PlatformSubscriptionOrdersPage'
+import { HksReadOnlyPage } from './features/hks/HksReadOnlyPage'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -132,6 +133,7 @@ export default function App(): React.JSX.Element {
         <Route path="definitions/branches" element={<BranchListPage />} />
         <Route path="definitions/branches/new" element={<NewBranchPage />} />
         <Route path="definitions/branches/:branchId" element={<BranchDetailPage />} />
+        <Route path="definitions/hks" element={<HksReadOnlyPage />} />
         <Route path="users" element={<UsersListPage />} />
         <Route path="users/new" element={<NewUserPage />} />
         <Route path="users/:userId" element={<UserDetailPage />} />

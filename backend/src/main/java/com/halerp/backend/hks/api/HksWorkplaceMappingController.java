@@ -2,6 +2,7 @@ package com.halerp.backend.hks.api;
 
 import com.halerp.backend.hks.api.dto.*;
 import com.halerp.backend.hks.application.HksWorkplaceMappingService;
+import com.halerp.backend.hks.application.HksWorkplaceVerificationService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,7 +17,11 @@ import java.util.UUID;
 @PreAuthorize("hasRole('ORG_ADMIN')")
 public class HksWorkplaceMappingController {
     private final HksWorkplaceMappingService service;
-    public HksWorkplaceMappingController(HksWorkplaceMappingService service) { this.service = service; }
+    private final HksWorkplaceVerificationService verificationService;
+    public HksWorkplaceMappingController(HksWorkplaceMappingService service,
+                                         HksWorkplaceVerificationService verificationService) {
+        this.service = service; this.verificationService = verificationService;
+    }
     @PostMapping
     public ResponseEntity<HksWorkplaceMappingResponse> create(
             @Valid @RequestBody CreateHksWorkplaceMappingRequest request) {
@@ -32,5 +37,10 @@ public class HksWorkplaceMappingController {
     }
     @PostMapping("/{id}/deactivate") public HksWorkplaceMappingResponse deactivate(@PathVariable UUID id) {
         return service.deactivate(id);
+    }
+    @PostMapping("/{id}/remote-verification")
+    public HksWorkplaceMappingResponse verifyRemote(@PathVariable UUID id,
+            @Valid @RequestBody VerifyHksWorkplaceRequest request) {
+        return verificationService.verify(id, request.tcKimlikVergiNo());
     }
 }

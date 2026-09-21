@@ -30,7 +30,9 @@ public class AuditService {
             "planCode", "fromExpiresAt", "toExpiresAt", "fromDestination", "toDestination",
             "fromOperatingModePolicy", "toOperatingModePolicy", "fromDefaultBusinessMode",
             "toDefaultBusinessMode", "accountMode", "fromAccountMode", "toAccountMode",
-            "credentialVersion", "environmentProfile", "externalWorkplaceType", "mappingStatus");
+            "credentialVersion", "environmentProfile", "externalWorkplaceType", "mappingStatus",
+            "operation", "dataset", "resultCount", "syncStatus", "failureCategory",
+            "remoteVerificationStatus", "hksProductId", "mappingId", "healthStatus", "latencyMs");
     private final AuditEventRepository repository;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;

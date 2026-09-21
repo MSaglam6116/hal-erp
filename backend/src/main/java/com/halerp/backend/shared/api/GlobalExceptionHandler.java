@@ -185,6 +185,29 @@ public class GlobalExceptionHandler {
                 "HKS credential encryption is not configured for this deployment", request, Map.of());
     }
 
+    @ExceptionHandler(com.halerp.backend.hks.integration.soap.HksIntegrationException.class)
+    public ResponseEntity<ApiErrorResponse> handleHksIntegration(
+            com.halerp.backend.hks.integration.soap.HksIntegrationException exception,
+            HttpServletRequest request) {
+        HttpStatus status = exception.category()
+                == com.halerp.backend.hks.integration.soap.HksFailureCategory.TRANSPORT_DISABLED
+                ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY;
+        return response(status, "HKS salt-okuma isteği tamamlanamadı (" + exception.category().name() + ")",
+                request, Map.of());
+    }
+
+    @ExceptionHandler(com.halerp.backend.hks.integration.contract.HksOperationBlockedException.class)
+    public ResponseEntity<ApiErrorResponse> handleHksOperationBlocked(RuntimeException exception,
+                                                                       HttpServletRequest request) {
+        return response(HttpStatus.FORBIDDEN, "HKS yazma işlemleri bu sürümde devre dışıdır", request, Map.of());
+    }
+
+    @ExceptionHandler(com.halerp.backend.hks.application.HksInvalidRequestException.class)
+    public ResponseEntity<ApiErrorResponse> handleHksInvalidRequest(RuntimeException exception,
+                                                                    HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
+    }
+
     @ExceptionHandler({InvalidCustomerRiskRequestException.class, InvalidSubscriptionRequestException.class})
     public ResponseEntity<ApiErrorResponse> handleInvalidCustomerRiskRequest(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.BAD_REQUEST,exception.getMessage(),request,Map.of());}
 

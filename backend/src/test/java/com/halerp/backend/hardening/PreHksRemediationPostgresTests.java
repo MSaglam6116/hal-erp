@@ -90,7 +90,7 @@ class PreHksRemediationPostgresTests {
         // JPA qualifies its tables; JDBC uses SET LOCAL inside transaction() below.
         properties.add("spring.datasource.hikari.connection-init-sql", () -> "SET search_path TO public");
         properties.add("spring.jpa.properties.hibernate.default_schema", () -> schema);
-        // The context starts at V38 so the test can rehearse V39+V40 against populated data.
+        // The context starts at V38 so the test can rehearse V39+V40+V41 against populated data.
         // Entity SQL is used only after the explicit upgrade in @BeforeAll.
         properties.add("spring.jpa.hibernate.ddl-auto", () -> "none");
         properties.add("spring.flyway.target", () -> "38");
@@ -144,9 +144,9 @@ class PreHksRemediationPostgresTests {
         });
         upgradeBefore = snapshotBusinessTables();
         removeV40CompatibilityColumnsBeforeMigration();
-        var flyway = Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).target("40").load();
+        var flyway = Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).target("41").load();
         assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("38");
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
         upgradeAfter = snapshotBusinessTables();
         assertThat(upgradeAfter).isEqualTo(upgradeBefore);
         assertThat(jdbc.queryForObject("select count(*) from " + schema + ".create_submissions", Long.class)).isZero();
@@ -156,11 +156,14 @@ class PreHksRemediationPostgresTests {
         assertThat(jdbc.queryForObject("select count(*) from " + schema + ".consignment_receipts", Long.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from " + schema + ".hks_accounts", Long.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from " + schema + ".hks_workplace_mappings", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from " + schema + ".hks_reference_entries", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from " + schema + ".hks_reference_sync_states", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from " + schema + ".hks_product_mappings", Long.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from " + schema + ".lots where acquisition_type <> 'PURCHASE'", Long.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from " + schema + ".branches where operating_mode_policy <> 'TRADER_ONLY' or default_business_mode <> 'TRADER'", Long.class)).isZero();
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
-        System.out.println("V40_UPGRADE: populated V38 -> V40 applied 2; historical business rows preserved; Phase 1 tables empty; lot/branch defaults verified; validate OK; repeat 0. Tables=" + upgradeBefore);
+        System.out.println("V41_UPGRADE: populated V38 -> V41 applied 3; historical business rows preserved; Phase 1/2 tables empty; lot/branch defaults verified; validate OK; repeat 0. Tables=" + upgradeBefore);
     }
 
     private void installV40CompatibilityColumnsForFixture() {
@@ -179,7 +182,7 @@ class PreHksRemediationPostgresTests {
         jdbc.execute("alter table " + schema + ".branches drop column operating_mode_policy");
     }
 
-    @Test void populatedV38UpgradeToV40PreservesEveryExistingBusinessRow() {
+    @Test void populatedV38UpgradeToV41PreservesEveryExistingBusinessRow() {
         assertThat(upgradeAfter).isEqualTo(upgradeBefore);
         for (String table : List.of("customers", "producers", "goods_receipts", "sales", "inventory_movements", "financial_movements", "organization_subscriptions"))
             assertThat(upgradeBefore.get(table)).as(table).doesNotStartWith("0:");
@@ -187,7 +190,7 @@ class PreHksRemediationPostgresTests {
 
     private Map<String, String> snapshotBusinessTables() {
         Map<String, String> result = new TreeMap<>();
-        var tables = jdbc.queryForList("select table_name from information_schema.tables where table_schema=? and table_type='BASE TABLE' and table_name not in ('flyway_schema_history','create_submissions','consignment_receipts','consignment_receipt_items','hks_accounts','hks_workplace_mappings') order by table_name", String.class, schema);
+        var tables = jdbc.queryForList("select table_name from information_schema.tables where table_schema=? and table_type='BASE TABLE' and table_name not in ('flyway_schema_history','create_submissions','consignment_receipts','consignment_receipt_items','hks_accounts','hks_workplace_mappings','hks_reference_entries','hks_reference_sync_states','hks_product_mappings') order by table_name", String.class, schema);
         for (String table : tables) {
             if (!table.matches("[a-z_]+")) throw new IllegalStateException("Unexpected test table");
             // Only count/hash output is materialized; no credentials or row payloads leave the database.
@@ -503,7 +506,7 @@ class PreHksRemediationPostgresTests {
         transaction(f, () -> sales.complete(saved.id()));
     }
 
-    @Test void flywayRestartValidatesV40AndDoesNotReapplyIt() {
+    @Test void flywayRestartValidatesV41AndDoesNotReapplyIt() {
         var flyway = Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).load();
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();

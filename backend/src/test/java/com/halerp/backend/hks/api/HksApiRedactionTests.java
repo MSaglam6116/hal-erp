@@ -21,6 +21,7 @@ class HksApiRedactionTests {
     @Test void responseContainsOnlyConfigurationFlagsAndNeverCredentialMaterial() throws Exception {
         HksAccountResponse response = new HksAccountResponse(UUID.randomUUID(), UUID.randomUUID(), "Primary", null,
                 HksAccountMode.READ_ONLY, false, HksAccountHealthStatus.NOT_CHECKED, null,
+                null, null, null,
                 true, true, true, true, 3, 4, Instant.now(), Instant.now(), Instant.now());
         String json = JsonMapper.builder().build().writeValueAsString(response);
         assertThat(json).contains("usernameConfigured", "passwordConfigured", "servicePasswordConfigured")

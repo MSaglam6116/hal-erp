@@ -114,7 +114,8 @@ public class HksAccountService {
     private static HksAccountResponse toResponse(HksAccount account) {
         return new HksAccountResponse(account.getId(), account.getOrganization().getId(), account.getLabel(),
                 account.getEnvironmentProfile(), account.getAccountMode(), account.isEnabled(),
-                account.getHealthStatus(), account.getLastHealthCheckAt(), true, true, true, true,
+                account.getHealthStatus(), account.getLastHealthCheckAt(), account.getLastHealthErrorCategory(),
+                account.getLastHealthErrorCode(), account.getLastHealthLatencyMs(), true, true, true, true,
                 account.getCredentialKeyVersion(), account.getCredentialVersion(),
                 account.getCredentialsUpdatedAt(), account.getCreatedAt(), account.getUpdatedAt());
     }

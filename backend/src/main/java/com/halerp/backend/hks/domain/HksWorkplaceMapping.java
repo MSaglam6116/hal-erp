@@ -26,6 +26,11 @@ public class HksWorkplaceMapping {
     @Column(nullable = false) private boolean active;
     @Column(name = "verified_at") private Instant verifiedAt;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "verified_by_user_id") private AppUser verifiedBy;
+    @Enumerated(EnumType.STRING) @Column(name = "remote_verification_status", nullable = false, length = 30)
+    private HksRemoteVerificationStatus remoteVerificationStatus;
+    @Column(name = "remote_display_name_snapshot", length = 250) private String remoteDisplayNameSnapshot;
+    @Column(name = "remotely_observed_at") private Instant remotelyObservedAt;
+    @Column(name = "last_remote_verified_at") private Instant lastRemoteVerifiedAt;
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
     @Column(name = "updated_at", nullable = false) private Instant updatedAt;
     @Version @Column(nullable = false) private long version;
@@ -45,6 +50,7 @@ public class HksWorkplaceMapping {
         this.externalId = require(externalId, "External workplace ID");
         this.displayNameSnapshot = trimToNull(displayNameSnapshot);
         this.verificationStatus = HksWorkplaceVerificationStatus.UNVERIFIED;
+        this.remoteVerificationStatus = HksRemoteVerificationStatus.NOT_CHECKED;
         this.active = false;
     }
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
@@ -56,6 +62,20 @@ public class HksWorkplaceMapping {
         this.active = true;
     }
     public void deactivate() { this.active = false; }
+    public void recordRemoteVerification(boolean observed, String remoteDisplayName, Instant now) {
+        this.lastRemoteVerifiedAt = now;
+        if (!observed) {
+            this.remoteVerificationStatus = HksRemoteVerificationStatus.MISSING;
+            return;
+        }
+        String cleanRemoteName = trimToNull(remoteDisplayName);
+        this.remotelyObservedAt = now;
+        this.remoteDisplayNameSnapshot = cleanRemoteName;
+        this.remoteVerificationStatus = displayNameSnapshot != null && cleanRemoteName != null
+                && !displayNameSnapshot.equals(cleanRemoteName)
+                ? HksRemoteVerificationStatus.CHANGED : HksRemoteVerificationStatus.OBSERVED;
+    }
+    public void requireRemoteReview() { this.remoteVerificationStatus = HksRemoteVerificationStatus.REQUIRES_REVIEW; }
     private static String require(String value, String label) {
         if (value == null || value.isBlank()) throw new IllegalArgumentException(label + " is required");
         return value.trim();
@@ -72,6 +92,10 @@ public class HksWorkplaceMapping {
     public boolean isActive() { return active; }
     public Instant getVerifiedAt() { return verifiedAt; }
     public AppUser getVerifiedBy() { return verifiedBy; }
+    public HksRemoteVerificationStatus getRemoteVerificationStatus() { return remoteVerificationStatus; }
+    public String getRemoteDisplayNameSnapshot() { return remoteDisplayNameSnapshot; }
+    public Instant getRemotelyObservedAt() { return remotelyObservedAt; }
+    public Instant getLastRemoteVerifiedAt() { return lastRemoteVerifiedAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

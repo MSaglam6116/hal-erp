@@ -95,6 +95,28 @@ public class HksWorkplaceMappingService {
         return toResponse(mapping);
     }
 
+    @Transactional(readOnly = true)
+    public VerificationTarget verificationTarget(UUID id) {
+        HksWorkplaceMapping mapping = get(id);
+        return new VerificationTarget(mapping.getId(), mapping.getAccount().getId(),
+                mapping.getExternalWorkplaceType(), mapping.getExternalId(), mapping.getDisplayNameSnapshot());
+    }
+
+    @Transactional
+    public HksWorkplaceMappingResponse recordRemoteVerification(UUID id, boolean observed, String remoteDisplayName) {
+        HksWorkplaceMapping mapping = getForUpdate(id);
+        mapping.recordRemoteVerification(observed, remoteDisplayName, Instant.now());
+        mapping = repository.saveAndFlush(mapping);
+        auditService.record(currentUser.organizationId(), mapping.getBranch().getId(),
+                AuditEntityType.HKS_WORKPLACE_MAPPING, id, AuditAction.VERIFY,
+                Map.of("externalWorkplaceType", mapping.getExternalWorkplaceType(),
+                        "remoteVerificationStatus", mapping.getRemoteVerificationStatus()));
+        return toResponse(mapping);
+    }
+
+    public record VerificationTarget(UUID mappingId, UUID accountId, String externalWorkplaceType,
+                                     String externalId, String displayNameSnapshot) {}
+
     private HksWorkplaceMapping get(UUID id) {
         return repository.findByIdAndOrganizationId(id, currentUser.organizationId())
                 .orElseThrow(HksResourceNotFoundException::new);
@@ -109,6 +131,8 @@ public class HksWorkplaceMappingService {
                 mapping.getExternalId(), mapping.getDisplayNameSnapshot(), mapping.getVerificationStatus(),
                 mapping.isActive(), mapping.getVerifiedAt(),
                 mapping.getVerifiedBy() == null ? null : mapping.getVerifiedBy().getId(),
-                mapping.getCreatedAt(), mapping.getUpdatedAt());
+                mapping.getCreatedAt(), mapping.getUpdatedAt(), mapping.getRemoteVerificationStatus(),
+                mapping.getRemoteDisplayNameSnapshot(), mapping.getRemotelyObservedAt(),
+                mapping.getLastRemoteVerifiedAt());
     }
 }
