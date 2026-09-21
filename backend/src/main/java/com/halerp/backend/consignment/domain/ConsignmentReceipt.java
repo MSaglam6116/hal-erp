@@ -46,6 +46,8 @@ public class ConsignmentReceipt {
     private Instant reversedAt;
     @Column(name = "reversal_reason", length = 500)
     private String reversalReason;
+    @Column(name = "inbound_shipment_draft_id", updatable = false)
+    private UUID inboundShipmentDraftId;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
     @Column(name = "updated_at", nullable = false)
@@ -82,6 +84,13 @@ public class ConsignmentReceipt {
         this.status = ConsignmentReceiptStatus.COMPLETED;
     }
 
+    public void attachInboundShipmentDraft(UUID draftId) {
+        if (status != ConsignmentReceiptStatus.DRAFT || inboundShipmentDraftId != null || draftId == null) {
+            throw new IllegalStateException("Inbound source can be attached exactly once while draft");
+        }
+        inboundShipmentDraftId = draftId;
+    }
+
     public void reverse(AppUser actor, Instant reversedAt, String reason) {
         requireStatus(ConsignmentReceiptStatus.COMPLETED);
         if (reason == null || reason.isBlank()) throw new IllegalArgumentException("Reversal reason is required");
@@ -110,6 +119,7 @@ public class ConsignmentReceipt {
     public AppUser getReversedBy() { return reversedBy; }
     public Instant getReversedAt() { return reversedAt; }
     public String getReversalReason() { return reversalReason; }
+    public UUID getInboundShipmentDraftId() { return inboundShipmentDraftId; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

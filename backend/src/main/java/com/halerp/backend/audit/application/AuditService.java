@@ -32,7 +32,11 @@ public class AuditService {
             "toDefaultBusinessMode", "accountMode", "fromAccountMode", "toAccountMode",
             "credentialVersion", "environmentProfile", "externalWorkplaceType", "mappingStatus",
             "operation", "dataset", "resultCount", "syncStatus", "failureCategory",
-            "remoteVerificationStatus", "hksProductId", "mappingId", "healthStatus", "latencyMs");
+            "remoteVerificationStatus", "hksProductId", "mappingId", "healthStatus", "latencyMs",
+            "observationCount", "newObservationCount", "replayCount", "changedObservationCount",
+            "draftStatus", "sourceCount", "lineCount", "groupingAmbiguous", "resolutionStatus",
+            "acceptedQuantity", "rejectedQuantity", "discrepancyQuantity", "discrepancyReason",
+            "receiptType", "convertedReceiptId", "remoteChanged");
     private final AuditEventRepository repository;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;

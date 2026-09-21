@@ -108,6 +108,12 @@ public class GoodsReceiptService {
 
     @Transactional
     public GoodsReceiptResponse create(UUID branchId, CreateGoodsReceiptRequest request) {
+        return createFromInboundDraft(branchId, request, null);
+    }
+
+    @Transactional
+    public GoodsReceiptResponse createFromInboundDraft(UUID branchId, CreateGoodsReceiptRequest request,
+                                                        UUID inboundShipmentDraftId) {
         Branch branch = branchRepository.findByIdForUpdate(branchId).or(() -> branchRepository.findById(branchId))
                 .orElseThrow(() -> new BranchNotFoundException(branchId));
         Company company = branch.getCompany();
@@ -127,6 +133,7 @@ public class GoodsReceiptService {
         ReceivingItemValidator.validate(request.items(), products);
         GoodsReceipt receipt = new GoodsReceipt(organization, company, branch, producer,
                 null, request.receiptDate(), trimToNull(request.notes()));
+        if (inboundShipmentDraftId != null) receipt.attachInboundShipmentDraft(inboundShipmentDraftId);
         receiptRepository.saveAndFlush(receipt);
 
         List<GoodsReceiptItem> items = request.items().stream()

@@ -45,6 +45,8 @@ public class GoodsReceipt {
     private BigDecimal chargeTotal;
     @Column(name = "producer_payable_amount", precision = 19, scale = 2)
     private BigDecimal producerPayableAmount;
+    @Column(name = "inbound_shipment_draft_id", updatable = false)
+    private UUID inboundShipmentDraftId;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
     @Column(name = "updated_at", nullable = false)
@@ -80,6 +82,12 @@ public class GoodsReceipt {
         this.chargeTotal = new BigDecimal("0.00");
         this.producerPayableAmount = null;
     }
+    public void attachInboundShipmentDraft(UUID draftId) {
+        if (status != GoodsReceiptStatus.DRAFT || inboundShipmentDraftId != null || draftId == null) {
+            throw new IllegalStateException("Inbound source can be attached exactly once while draft");
+        }
+        inboundShipmentDraftId = draftId;
+    }
     public void cancel() { status = GoodsReceiptStatus.CANCELLED; }
     public void reverse() {
         if (status != GoodsReceiptStatus.COMPLETED) {
@@ -99,6 +107,7 @@ public class GoodsReceipt {
     public BigDecimal getPurchaseSubtotal() { return purchaseSubtotal; }
     public BigDecimal getChargeTotal() { return chargeTotal; }
     public BigDecimal getProducerPayableAmount() { return producerPayableAmount; }
+    public UUID getInboundShipmentDraftId() { return inboundShipmentDraftId; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

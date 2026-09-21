@@ -61,6 +61,7 @@ import { PlatformOrganizationDetailPage } from './features/platform/PlatformOrga
 import { PlatformPaymentSettingsPage } from './features/platform/PlatformPaymentSettingsPage'
 import { PlatformSubscriptionOrdersPage } from './features/platform/PlatformSubscriptionOrdersPage'
 import { HksReadOnlyPage } from './features/hks/HksReadOnlyPage'
+import { HksIncomingPage } from './features/hks/HksIncomingPage'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -79,6 +80,7 @@ export default function App(): React.JSX.Element {
         <Route path="receiving/consignments/new" element={<ConsignmentReceiptFormPage />} />
         <Route path="receiving/consignments/:receiptId" element={<ConsignmentReceiptDetailPage />} />
         <Route path="receiving/consignments/:receiptId/edit" element={<ConsignmentReceiptFormPage />} />
+        <Route path="receiving/hks-incoming" element={<HksIncomingPage />} />
         <Route path="sales" element={<SalesListPage />} />
         <Route path="sales/new" element={<NewSalePage />} />
         <Route path="sales/:saleId" element={<SaleDetailPage />} />

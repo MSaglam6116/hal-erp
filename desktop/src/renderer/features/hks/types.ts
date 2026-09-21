@@ -23,3 +23,32 @@ export interface HksQueryValue { presence:'VALUE'|'NIL'; lexicalValue:string|nul
 export interface HksQueryRow { externalIdentity:string|null; values:Record<string,HksQueryValue> }
 export interface HksQueryResult { queryType:HksQueryType; readOnly:true; truncated:boolean
   remoteErrorCodes:string[]; rows:HksQueryRow[] }
+
+export type InboundShipmentStatus = 'DRAFT'|'REQUIRES_REVIEW'|'READY_FOR_VERIFICATION'|'VERIFIED'|'CONVERTED'|'CANCELLED'
+export type InboundResolutionStatus = 'MATCHED'|'UNMATCHED'|'AMBIGUOUS'|'REQUIRES_REVIEW'
+export type InboundVerificationStatus = 'PENDING'|'VERIFIED'
+export type InboundReceiptType = 'PURCHASE'|'CONSIGNMENT'
+export type InboundDiscrepancyReason = 'SHORTAGE'|'EXCESS'|'DAMAGED'|'REJECTED'|'WRONG_PRODUCT'|'QUALITY_REJECTION'|'UNIT_MISMATCH'|'OTHER'
+export interface HksIncomingObservation { id:string; accountId:string; sourceOperation:string; observationSequence:number
+  supersedesObservationId:string|null; remoteUniqueId:string|null; externalKunyeNo:string|null; notificationDateRaw:string|null
+  vehiclePlate:string|null; documentNumber:string|null; senderName:string|null; producerName:string|null; ownerName:string|null
+  productExternalId:string|null; varietyExternalId:string|null; productName:string|null; varietyName:string|null
+  quantityUnitExternalId:string|null; quantityUnitName:string|null; declaredQuantity:string|number|null
+  remainingQuantity:string|number|null; remotePurchasePrice:string|number|null; observedAt:string }
+export interface InboundShipmentLine { id:string; sourceObservationId:string; externalKunyeNo:string|null
+  remoteProductId:string|null; remoteVarietyId:string|null; remoteQuantityUnitId:string|null; productId:string|null
+  productResolutionStatus:InboundResolutionStatus; declaredQuantity:string|number|null; declaredUnit:string|null
+  measuredGrossWeight:string|number|null; measuredTareWeight:string|number|null; measuredNetWeight:string|number|null
+  acceptedQuantity:string|number|null; rejectedQuantity:string|number|null; missingQuantity:string|number|null
+  excessQuantity:string|number|null; discrepancyQuantity:string|number|null; discrepancyReason:InboundDiscrepancyReason|null
+  verificationNote:string|null; verificationStatus:InboundVerificationStatus; verifiedAt:string|null }
+export interface InboundShipmentDraft { id:string; accountId:string; branchId:string; workplaceMappingId:string|null
+  producerId:string|null; status:InboundShipmentStatus; vehiclePlate:string|null; documentNumber:string|null
+  notificationDateRaw:string|null; senderSummary:string|null; partyResolutionStatus:InboundResolutionStatus
+  workplaceResolutionStatus:InboundResolutionStatus; ambiguousGrouping:boolean; remoteChangedAfterVerification:boolean
+  convertedReceiptType:InboundReceiptType|null; convertedReceiptId:string|null; convertedAt:string|null
+  verifiedAt:string|null; createdAt:string; sourceObservationIds:string[]; lines:InboundShipmentLine[] }
+export interface HksIncomingImportResult { receivedCount:number; newObservationCount:number; replayCount:number
+  changedObservationCount:number; truncated:boolean; observationIds:string[] }
+export interface HksWorkplaceMapping { id:string; accountId:string; branchId:string; externalWorkplaceType:string
+  externalId:string; displayNameSnapshot:string|null; verificationStatus:string; active:boolean }

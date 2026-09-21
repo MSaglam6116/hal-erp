@@ -81,6 +81,12 @@ public class ConsignmentReceiptService {
 
     @Transactional
     public ConsignmentReceiptResponse create(UUID branchId, ConsignmentReceiptRequest request) {
+        return createFromInboundDraft(branchId, request, null);
+    }
+
+    @Transactional
+    public ConsignmentReceiptResponse createFromInboundDraft(UUID branchId, ConsignmentReceiptRequest request,
+                                                              UUID inboundShipmentDraftId) {
         Branch branch = branchRepository.findByIdForUpdate(branchId).orElseThrow(() -> new BranchNotFoundException(branchId));
         requireBranchAccess(branch);
         validateActiveHierarchy(branch);
@@ -91,6 +97,7 @@ public class ConsignmentReceiptService {
         AppUser actor = entityManager.getReference(AppUser.class, currentUser.userId());
         ConsignmentReceipt receipt = new ConsignmentReceipt(branch.getCompany().getOrganization(),
                 branch.getCompany(), branch, producer, request.receiptDate(), trimToNull(request.notes()), actor);
+        if (inboundShipmentDraftId != null) receipt.attachInboundShipmentDraft(inboundShipmentDraftId);
         receiptRepository.saveAndFlush(receipt);
         List<ConsignmentReceiptItem> items = createItems(receipt, request.items(), products);
         itemRepository.saveAll(items);

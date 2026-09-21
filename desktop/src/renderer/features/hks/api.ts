@@ -1,5 +1,5 @@
 import { apiRequest } from '../../api/client'
-import type { HksAccount, HksHealth, HksQueryResult, HksQueryType, HksReferenceSync } from './types'
+import type { HksAccount, HksHealth, HksIncomingImportResult, HksIncomingObservation, HksQueryResult, HksQueryType, HksReferenceSync, InboundDiscrepancyReason, InboundReceiptType, InboundShipmentDraft } from './types'
 
 interface Credentials { username:string; password:string; servicePassword:string }
 export const hksApi = {
@@ -16,5 +16,28 @@ export const hksApi = {
   sync: (id:string,dataset:string,criteria:Record<string,string>) => apiRequest<HksReferenceSync>(
     `/api/hks/accounts/${id}/references/${dataset}/sync`,{method:'POST',body:JSON.stringify({criteria})}),
   query: (id:string,type:HksQueryType,criteria:Record<string,string>) => apiRequest<HksQueryResult>(
-    `/api/hks/accounts/${id}/queries/${type}`,{method:'POST',body:JSON.stringify({criteria})})
+    `/api/hks/accounts/${id}/queries/${type}`,{method:'POST',body:JSON.stringify({criteria})}),
+  incomingAccounts: () => apiRequest<HksAccount[]>('/api/hks/incoming/accounts'),
+  importIncoming: (accountId:string,from:string,to:string) => apiRequest<HksIncomingImportResult>(
+    `/api/hks/accounts/${accountId}/incoming/import`,{method:'POST',body:JSON.stringify({from,to})}),
+  incomingObservations: (accountId:string,limit=200) => apiRequest<HksIncomingObservation[]>(
+    `/api/hks/accounts/${accountId}/incoming/observations?limit=${limit}`),
+  createInboundDraft: (accountId:string,branchId:string,observationIds:string[]) => apiRequest<InboundShipmentDraft>(
+    `/api/hks/accounts/${accountId}/inbound-drafts`,{method:'POST',body:JSON.stringify({branchId,observationIds})}),
+  inboundDrafts: (branchId:string,status='') => apiRequest<InboundShipmentDraft[]>(
+    `/api/hks/inbound-drafts?branchId=${branchId}${status?`&status=${status}`:''}`),
+  inboundDraft: (id:string) => apiRequest<InboundShipmentDraft>(`/api/hks/inbound-drafts/${id}`),
+  resolveInbound: (id:string,producerId:string|null) => apiRequest<InboundShipmentDraft>(
+    `/api/hks/inbound-drafts/${id}/resolution`,{method:'PUT',body:JSON.stringify({producerId,workplaceMappingId:null})}),
+  verifyInboundLine: (draftId:string,lineId:string,payload:{measuredGrossWeight:string|null;measuredTareWeight:string|null
+    measuredNetWeight:string|null;acceptedQuantity:string;rejectedQuantity:string|null
+    discrepancyReason:InboundDiscrepancyReason|null;note:string|null}) => apiRequest<InboundShipmentDraft>(
+      `/api/hks/inbound-drafts/${draftId}/lines/${lineId}/physical-verification`,{method:'PUT',body:JSON.stringify(payload)}),
+  enrichBulkKunye: (id:string) => apiRequest<InboundShipmentDraft>(`/api/hks/inbound-drafts/${id}/enrich/toplu-kunye`,{method:'POST'}),
+  enrichNotificationLabel: (id:string) => apiRequest<InboundShipmentDraft>(`/api/hks/inbound-drafts/${id}/enrich/bildirim-etiket`,{method:'POST'}),
+  acknowledgeRemoteChange: (id:string) => apiRequest<InboundShipmentDraft>(`/api/hks/inbound-drafts/${id}/acknowledge-remote-change`,{method:'POST'}),
+  convertInbound: (id:string,receiptType:InboundReceiptType,receiptDate:string) => apiRequest<InboundShipmentDraft>(
+    `/api/hks/inbound-drafts/${id}/convert`,{method:'POST',body:JSON.stringify({receiptType,receiptDate})}),
+  cancelInbound: (id:string,reason:string) => apiRequest<InboundShipmentDraft>(
+    `/api/hks/inbound-drafts/${id}/cancel`,{method:'POST',body:JSON.stringify({reason})})
 }
