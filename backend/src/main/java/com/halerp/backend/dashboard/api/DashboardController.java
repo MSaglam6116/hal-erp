@@ -1,6 +1,7 @@
 package com.halerp.backend.dashboard.api;
 
 import com.halerp.backend.dashboard.api.dto.DashboardResponse;
+import com.halerp.backend.dashboard.api.dto.DashboardTrendResponse;
 import com.halerp.backend.dashboard.application.DashboardQueryService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,5 +23,11 @@ public class DashboardController {
     @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','RECEIVING','CASHIER') and @accessControl.branch(#branchId)")
     public DashboardResponse getDashboard(@RequestParam UUID branchId) {
         return dashboardQueryService.getDashboard(branchId);
+    }
+
+    @GetMapping("/trend")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','MANAGER','SALES','RECEIVING','CASHIER') and @accessControl.branch(#branchId)")
+    public DashboardTrendResponse getTrend(@RequestParam UUID branchId, @RequestParam(defaultValue = "30") int days) {
+        return dashboardQueryService.getTrend(branchId, days);
     }
 }

@@ -355,7 +355,8 @@ class PreHksRemediationPostgresTests {
     }
 
     @Test void flywayRestartValidatesV39AndDoesNotReapplyIt() {
-        var flyway = Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).load();
+        // This schema is built up to V39 on purpose; later migrations belong to other tests.
+        var flyway = Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).target("39").load();
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
     }

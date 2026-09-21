@@ -4,12 +4,12 @@ import com.halerp.backend.audit.application.AuditService; import com.halerp.back
  private final TreasuryAccountRepository accounts; private final TreasuryMovementRepository movements; private final BranchRepository branches; private final CurrentUser currentUser; private final AccessControlService access; private final AuditService audit; private final TreasuryLedgerService ledger;
  public TreasuryAccountService(TreasuryAccountRepository a,TreasuryMovementRepository m,BranchRepository b,CurrentUser c,AccessControlService x,AuditService u,TreasuryLedgerService l){accounts=a;movements=m;branches=b;currentUser=c;access=x;audit=u;ledger=l;}
  @Transactional public TreasuryAccountResponse create(CreateTreasuryAccountRequest request){
-  Organization org=currentUser.organization(); String code=normalizeCode(request.code()); String name=request.name().trim();
-  if(accounts.existsByOrganizationIdAndCode(org.getId(),code))throw new TreasuryConflictException("Bu kasa / hesap kodu zaten kullanılıyor.");
+  Organization org=currentUser.organization(); String code=request.code()==null||request.code().isBlank()?null:normalizeCode(request.code()); String name=request.name().trim();
+  if(code!=null&&accounts.existsByOrganizationIdAndCode(org.getId(),code))throw new TreasuryConflictException("Bu kasa / hesap kodu zaten kullanılıyor.");
   Branch branch=request.branchId()==null?null:branches.findById(request.branchId()).orElseThrow(()->new TreasuryNotFoundException(request.branchId()));
   if(branch!=null&&(!branch.getCompany().getOrganization().getId().equals(org.getId())||!access.branch(branch.getId())))throw new TreasuryTenantBoundaryException();
   if(branch!=null&&(!branch.isActive()||!branch.getCompany().isActive()))throw new TreasuryConflictException("Kasa / hesap için etkin bir şirket ve şube seçilmelidir.");
-  TreasuryAccount account=accounts.saveAndFlush(new TreasuryAccount(org,branch,code,name,request.accountType())); audit.record(org.getId(),branch==null?null:branch.getId(),AuditEntityType.TREASURY_ACCOUNT,account.getId(),AuditAction.CREATE,Map.of("code",code,"type",request.accountType())); return response(account,BigDecimal.ZERO,true);
+  TreasuryAccount account=accounts.saveAndFlush(new TreasuryAccount(org,branch,code,name,request.accountType())); if(account.getCode()==null)account.assignGeneratedCode(accounts.findCodeById(account.getId())); audit.record(org.getId(),branch==null?null:branch.getId(),AuditEntityType.TREASURY_ACCOUNT,account.getId(),AuditAction.CREATE,Map.of("code",account.getCode(),"type",request.accountType())); return response(account,BigDecimal.ZERO,true);
  }
  @Transactional(readOnly=true) public List<TreasuryAccountResponse> list(UUID branchId,TreasuryAccountType type,Boolean active){
   if(branchId!=null&&!access.branch(branchId))throw new TreasuryTenantBoundaryException();

@@ -1,5 +1,6 @@
 package com.halerp.backend.dashboard.application;
 
+import com.halerp.backend.dashboard.persistence.DashboardTrendRepository;
 import com.halerp.backend.financial.persistence.*;
 import com.halerp.backend.inventory.persistence.*;
 import com.halerp.backend.organization.domain.*;
@@ -14,6 +15,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -27,8 +31,9 @@ class DashboardQueryServiceTests {
     private final InventoryMovementRepository inventoryRepository = mock(InventoryMovementRepository.class);
     private final FinancialMovementRepository financialRepository = mock(FinancialMovementRepository.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
+    private final DashboardTrendRepository trendRepository = mock(DashboardTrendRepository.class);
     private final DashboardQueryService service = new DashboardQueryService(branchRepository, receiptRepository,
-            saleRepository, inventoryRepository, financialRepository, currentUser);
+            saleRepository, inventoryRepository, financialRepository, currentUser, trendRepository);
 
     @Test
     void mapsAllAdministratorAggregates() {
@@ -160,6 +165,73 @@ class DashboardQueryServiceTests {
         assertThatThrownBy(() -> service.getDashboard(branchId)).isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(receiptRepository, saleRepository, inventoryRepository, financialRepository);
     }
+
+    @Test
+    void trendFillsQuietDaysWithZeroAndClampsTheWindow() {
+        UUID organizationId = UUID.randomUUID(), branchId = UUID.randomUUID();
+        allow(branchId, organizationId, UserRole.ORG_ADMIN);
+        LocalDate today = LocalDate.now();
+        when(trendRepository.dailySales(eq(organizationId), eq(branchId), any(), any())).thenReturn(Map.of(today, new BigDecimal("1250.5")));
+        when(trendRepository.dailyReceipts(eq(organizationId), eq(branchId), any(), any())).thenReturn(Map.of());
+        when(trendRepository.dailyCollections(eq(organizationId), any(), any())).thenReturn(Map.of(today.minusDays(1), new BigDecimal("300")));
+        when(trendRepository.dailyPayments(eq(organizationId), any(), any())).thenReturn(Map.of());
+        when(trendRepository.topProducts(eq(organizationId), eq(branchId), any(), any(), eq(5))).thenReturn(List.of());
+
+        var response = service.getTrend(branchId, 5000);
+
+        assertThat(response.days()).as("window is capped at 90 days").isEqualTo(90);
+        assertThat(response.points()).hasSize(90);
+        assertThat(response.to()).isEqualTo(today);
+        assertThat(response.points().get(89).saleTotal()).isEqualByComparingTo("1250.50").hasScaleOf(2);
+        assertThat(response.points().get(88).saleTotal()).isEqualByComparingTo("0").hasScaleOf(2);
+        assertThat(response.points().get(88).collections()).isEqualByComparingTo("300.00");
+        assertThat(service.getTrend(branchId, 1).days()).as("and never below a week").isEqualTo(7);
+    }
+
+    @Test
+    void trendHidesSeriesTheRoleMayNotSee() {
+        UUID organizationId = UUID.randomUUID(), branchId = UUID.randomUUID();
+        allow(branchId, organizationId, UserRole.SALES);
+        when(trendRepository.dailySales(eq(organizationId), eq(branchId), any(), any())).thenReturn(Map.of());
+        when(trendRepository.topProducts(eq(organizationId), eq(branchId), any(), any(), eq(5))).thenReturn(List.of());
+
+        var response = service.getTrend(branchId, 30);
+
+        assertThat(response.points()).allSatisfy(point -> {
+            assertThat(point.saleTotal()).isNotNull();
+            assertThat(point.receiptTotal()).isNull();
+            assertThat(point.collections()).isNull();
+            assertThat(point.payments()).isNull();
+        });
+        assertThat(response.topProducts()).isNotNull();
+        verifyNoInteractions(financialRepositoryUnused());
+        verify(trendRepository, never()).dailyReceipts(any(), any(), any(), any());
+        verify(trendRepository, never()).dailyCollections(any(), any(), any());
+        verify(trendRepository, never()).dailyPayments(any(), any(), any());
+    }
+
+    @Test
+    void trendForACashierOnlyReturnsEmptySeries() {
+        UUID organizationId = UUID.randomUUID(), branchId = UUID.randomUUID();
+        allow(branchId, organizationId, UserRole.CASHIER);
+
+        var response = service.getTrend(branchId, 30);
+
+        assertThat(response.points()).allSatisfy(point -> assertThat(point.saleTotal()).isNull());
+        assertThat(response.topProducts()).isNull();
+        verifyNoInteractions(trendRepository);
+    }
+
+    @Test
+    void trendRejectsABranchOfAnotherOrganization() {
+        UUID branchId = UUID.randomUUID();
+        allow(branchId, UUID.randomUUID(), UserRole.ORG_ADMIN);
+        when(currentUser.organizationId()).thenReturn(UUID.randomUUID());
+
+        assertThatThrownBy(() -> service.getTrend(branchId, 30)).isInstanceOf(AccessDeniedException.class);
+    }
+
+    private Object financialRepositoryUnused() { return financialRepository; }
 
     private void allow(UUID branchId, UUID organizationId, UserRole role) {
         Branch allowedBranch = branch(branchId, organizationId);
