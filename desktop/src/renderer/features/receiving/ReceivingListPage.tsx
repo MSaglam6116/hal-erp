@@ -143,9 +143,11 @@ export function ReceivingListPage(): React.JSX.Element {
   return (
     <div ref={pageRef} className="feature-page receiving-list">
       <header className="page-header">
-        <div><div className="title-row"><h1>Mal Kabul</h1><RefreshButton onClick={refresh} loading={loading} /></div></div>
-<div className="toolbar-actions">
-          <Link className="primary-link" to="/app/receiving/new">+ Yeni Mal Kabul <kbd className="link-kbd">Ctrl+Alt+G</kbd></Link>
+        <div><p className="eyebrow">Satın Alma / Tüccar</p><div className="title-row"><h1>Satın Alma Mal Kabulleri</h1><RefreshButton onClick={refresh} loading={loading} /></div></div>
+        <div className="toolbar-actions">
+          <Link className="secondary-link" to="/app/receiving/hks-incoming">HKS'den Gelenler</Link>
+          <Link className="secondary-link" to="/app/receiving/consignments">Emanet Kabuller</Link>
+          <Link className="primary-link" to="/app/receiving/new">+ Yeni Satın Alma <kbd className="link-kbd">Ctrl+Alt+G</kbd></Link>
         </div>
       </header>
       {error && <div className="page-error" role="alert">{error}</div>}

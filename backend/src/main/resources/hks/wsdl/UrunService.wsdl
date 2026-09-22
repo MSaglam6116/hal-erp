@@ -1,0 +1,157 @@
+<wsdl:definitions name="UrunService" targetNamespace="http://www.gtb.gov.tr//WebServices" xmlns="" xmlns:i0="https://gtb.gov.tr/hks/WebServices" xmlns:msc="http://schemas.microsoft.com/ws/2005/12/wsdl/contract" xmlns:q1="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.ServiceContract" xmlns:q19="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.Model" xmlns:q2="http://schemas.datacontract.org/2004/07/GTB.HKS.Core.ServiceContract" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/" xmlns:soapenc="http://schemas.xmlsoap.org/soap/encoding/" xmlns:tns="http://www.gtb.gov.tr//WebServices" xmlns:tns_="http://schemas.microsoft.com/2003/10/Serialization/" xmlns:wsa="http://schemas.xmlsoap.org/ws/2004/08/addressing" xmlns:wsa10="http://www.w3.org/2005/08/addressing" xmlns:wsam="http://www.w3.org/2007/05/addressing/metadata" xmlns:wsap="http://schemas.xmlsoap.org/ws/2004/08/addressing/policy" xmlns:wsaw="http://www.w3.org/2006/05/addressing/wsdl" xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:wsp="http://schemas.xmlsoap.org/ws/2004/09/policy" xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd" xmlns:wsx="http://schemas.xmlsoap.org/ws/2004/09/mex" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <wsdl:types>
+    <xsd:schema elementFormDefault="qualified" targetNamespace="http://www.gtb.gov.tr//WebServices" xmlns:xsd="http://www.w3.org/2001/XMLSchema"><xsd:element name="BaseRequestMessageOf_MalinNiteligiIstek"><xsd:complexType><xsd:sequence><xsd:element minOccurs="0" name="Istek" nillable="true" type="q1:MalinNiteligiIstek" xmlns:q1="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.ServiceContract"/><xsd:element minOccurs="0" name="Password" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="ServicePassword" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="UserName" nillable="true" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="BaseResponseMessageOf_MalinNiteligiCevap"><xsd:complexType><xsd:sequence><xsd:element minOccurs="0" name="HataKodlari" nillable="true" type="q2:ArrayOfErrorModel" xmlns:q2="http://schemas.datacontract.org/2004/07/GTB.HKS.Core.ServiceContract"/><xsd:element minOccurs="0" name="IslemKodu" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="Sonuc" nillable="true" type="q3:MalinNiteligiCevap" xmlns:q3="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.ServiceContract"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="BaseRequestMessageOf_UrunlerIstek"><xsd:complexType><xsd:sequence><xsd:element minOccurs="0" name="Istek" nillable="true" type="q4:UrunlerIstek" xmlns:q4="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.ServiceContract"/><xsd:element minOccurs="0" name="Password" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="ServicePassword" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="UserName" nillable="true" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="BaseResponseMessageOf_UrunlerCevap"><xsd:complexType><xsd:sequence><xsd:element minOccurs="0" name="HataKodlari" nillable="true" type="q5:ArrayOfErrorModel" xmlns:q5="http://schemas.datacontract.org/2004/07/GTB.HKS.Core.ServiceContract"/><xsd:element minOccurs="0" name="IslemKodu" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="Sonuc" nillable="true" type="q6:UrunlerCevap" xmlns:q6="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.ServiceContract"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="BaseRequestMessageOf_UrunBirimleriIstek"><xsd:complexType><xsd:sequence><xsd:element minOccurs="0" name="Istek" nillable="true" type="q7:UrunBirimleriIstek" xmlns:q7="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.ServiceContract"/><xsd:element minOccurs="0" name="Password" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="ServicePassword" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="UserName" nillable="true" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="BaseResponseMessageOf_UrunBirimleriCevap"><xsd:complexType><xsd:sequence><xsd:element minOccurs="0" name="HataKodlari" nillable="true" type="q8:ArrayOfErrorModel" xmlns:q8="http://schemas.datacontract.org/2004/07/GTB.HKS.Core.ServiceContract"/><xsd:element minOccurs="0" name="IslemKodu" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="Sonuc" nillable="true" type="q9:UrunBirimleriCevap" xmlns:q9="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.ServiceContract"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="BaseRequestMessageOf_UretimSekilleriIstek"><xsd:complexType><xsd:sequence><xsd:element minOccurs="0" name="Istek" nillable="true" type="q10:UretimSekilleriIstek" xmlns:q10="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.ServiceContract"/><xsd:element minOccurs="0" name="Password" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="ServicePassword" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="UserName" nillable="true" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="BaseResponseMessageOf_UretimSekilleriCevap"><xsd:complexType><xsd:sequence><xsd:element minOccurs="0" name="HataKodlari" nillable="true" type="q11:ArrayOfErrorModel" xmlns:q11="http://schemas.datacontract.org/2004/07/GTB.HKS.Core.ServiceContract"/><xsd:element minOccurs="0" name="IslemKodu" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="Sonuc" nillable="true" type="q12:UretimSekilleriCevap" xmlns:q12="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.ServiceContract"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="BaseRequestMessageOf_UrunCinsleriIstek"><xsd:complexType><xsd:sequence><xsd:element minOccurs="0" name="Istek" nillable="true" type="q13:UrunCinsleriIstek" xmlns:q13="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.ServiceContract"/><xsd:element minOccurs="0" name="Password" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="ServicePassword" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="UserName" nillable="true" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="BaseResponseMessageOf_UrunCinsleriCevap"><xsd:complexType><xsd:sequence><xsd:element minOccurs="0" name="HataKodlari" nillable="true" type="q14:ArrayOfErrorModel" xmlns:q14="http://schemas.datacontract.org/2004/07/GTB.HKS.Core.ServiceContract"/><xsd:element minOccurs="0" name="IslemKodu" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="Sonuc" nillable="true" type="q15:UrunCinsleriCevap" xmlns:q15="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.ServiceContract"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="BaseRequestMessageOf_UrunMiktarBirimleriIstek"><xsd:complexType><xsd:sequence><xsd:element minOccurs="0" name="Istek" nillable="true" type="q16:UrunMiktarBirimleriIstek" xmlns:q16="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.ServiceContract"/><xsd:element minOccurs="0" name="Password" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="ServicePassword" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="UserName" nillable="true" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="BaseResponseMessageOf_UrunMiktarBirimleriCevap"><xsd:complexType><xsd:sequence><xsd:element minOccurs="0" name="HataKodlari" nillable="true" type="q17:ArrayOfErrorModel" xmlns:q17="http://schemas.datacontract.org/2004/07/GTB.HKS.Core.ServiceContract"/><xsd:element minOccurs="0" name="IslemKodu" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="Sonuc" nillable="true" type="q18:UrunMiktarBirimleriCevap" xmlns:q18="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.ServiceContract"/></xsd:sequence></xsd:complexType></xsd:element></xsd:schema>
+    <xsd:schema elementFormDefault="qualified" targetNamespace="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.ServiceContract" xmlns:tns="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.ServiceContract" xmlns:xsd="http://www.w3.org/2001/XMLSchema"><xsd:complexType name="MalinNiteligiIstek"><xsd:sequence/></xsd:complexType><xsd:element name="MalinNiteligiIstek" nillable="true" type="tns:MalinNiteligiIstek"/><xsd:complexType name="MalinNiteligiCevap"><xsd:sequence><xsd:element minOccurs="0" name="HataKodu" type="xsd:int"/><xsd:element minOccurs="0" name="MalinNitelikleri" nillable="true" type="q19:ArrayOfMalinNiteligiDTO" xmlns:q19="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.Model"/><xsd:element minOccurs="0" name="Mesaj" nillable="true" type="xsd:string"/></xsd:sequence></xsd:complexType><xsd:element name="MalinNiteligiCevap" nillable="true" type="tns:MalinNiteligiCevap"/><xsd:complexType name="UrunlerIstek"><xsd:sequence/></xsd:complexType><xsd:element name="UrunlerIstek" nillable="true" type="tns:UrunlerIstek"/><xsd:complexType name="UrunlerCevap"><xsd:sequence><xsd:element minOccurs="0" name="HataKodu" type="xsd:int"/><xsd:element minOccurs="0" name="Mesaj" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="Urunler" nillable="true" type="q20:ArrayOfUrunDTO" xmlns:q20="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.Model"/></xsd:sequence></xsd:complexType><xsd:element name="UrunlerCevap" nillable="true" type="tns:UrunlerCevap"/><xsd:complexType name="UrunBirimleriIstek"><xsd:sequence/></xsd:complexType><xsd:element name="UrunBirimleriIstek" nillable="true" type="tns:UrunBirimleriIstek"/><xsd:complexType name="UrunBirimleriCevap"><xsd:sequence><xsd:element minOccurs="0" name="HataKodu" type="xsd:int"/><xsd:element minOccurs="0" name="Mesaj" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="UrunBirimleri" nillable="true" type="q21:ArrayOfUrunBirimiDTO" xmlns:q21="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.Model"/></xsd:sequence></xsd:complexType><xsd:element name="UrunBirimleriCevap" nillable="true" type="tns:UrunBirimleriCevap"/><xsd:complexType name="UretimSekilleriIstek"><xsd:sequence/></xsd:complexType><xsd:element name="UretimSekilleriIstek" nillable="true" type="tns:UretimSekilleriIstek"/><xsd:complexType name="UretimSekilleriCevap"><xsd:sequence><xsd:element minOccurs="0" name="HataKodu" type="xsd:int"/><xsd:element minOccurs="0" name="Mesaj" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="UretimSekilleri" nillable="true" type="q22:ArrayOfUretimSekliDTO" xmlns:q22="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.Model"/></xsd:sequence></xsd:complexType><xsd:element name="UretimSekilleriCevap" nillable="true" type="tns:UretimSekilleriCevap"/><xsd:complexType name="UrunCinsleriIstek"><xsd:sequence><xsd:element minOccurs="0" name="UrunId" type="xsd:int"/></xsd:sequence></xsd:complexType><xsd:element name="UrunCinsleriIstek" nillable="true" type="tns:UrunCinsleriIstek"/><xsd:complexType name="UrunCinsleriCevap"><xsd:sequence><xsd:element minOccurs="0" name="HataKodu" type="xsd:int"/><xsd:element minOccurs="0" name="Mesaj" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="UrunCinsleri" nillable="true" type="q23:ArrayOfUrunCinsiDTO" xmlns:q23="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.Model"/></xsd:sequence></xsd:complexType><xsd:element name="UrunCinsleriCevap" nillable="true" type="tns:UrunCinsleriCevap"/><xsd:complexType name="UrunMiktarBirimleriIstek"><xsd:sequence/></xsd:complexType><xsd:element name="UrunMiktarBirimleriIstek" nillable="true" type="tns:UrunMiktarBirimleriIstek"/><xsd:complexType name="UrunMiktarBirimleriCevap"><xsd:sequence><xsd:element minOccurs="0" name="HataKodu" type="xsd:int"/><xsd:element minOccurs="0" name="Mesaj" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="UrunMiktarBirimleri" nillable="true" type="q24:ArrayOfUrunMiktarBirimleriDTO" xmlns:q24="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.Model"/></xsd:sequence></xsd:complexType><xsd:element name="UrunMiktarBirimleriCevap" nillable="true" type="tns:UrunMiktarBirimleriCevap"/></xsd:schema>
+    <xsd:schema elementFormDefault="qualified" targetNamespace="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.Model" xmlns:tns="http://schemas.datacontract.org/2004/07/GTB.HKS.Urun.Model" xmlns:xsd="http://www.w3.org/2001/XMLSchema"><xsd:complexType name="ArrayOfMalinNiteligiDTO"><xsd:sequence><xsd:element maxOccurs="unbounded" minOccurs="0" name="MalinNiteligiDTO" nillable="true" type="tns:MalinNiteligiDTO"/></xsd:sequence></xsd:complexType><xsd:element name="ArrayOfMalinNiteligiDTO" nillable="true" type="tns:ArrayOfMalinNiteligiDTO"/><xsd:complexType name="MalinNiteligiDTO"><xsd:sequence><xsd:element minOccurs="0" name="Id" type="xsd:int"/><xsd:element minOccurs="0" name="MalinNiteligiAdi" nillable="true" type="xsd:string"/></xsd:sequence></xsd:complexType><xsd:element name="MalinNiteligiDTO" nillable="true" type="tns:MalinNiteligiDTO"/><xsd:complexType name="ArrayOfUrunDTO"><xsd:sequence><xsd:element maxOccurs="unbounded" minOccurs="0" name="UrunDTO" nillable="true" type="tns:UrunDTO"/></xsd:sequence></xsd:complexType><xsd:element name="ArrayOfUrunDTO" nillable="true" type="tns:ArrayOfUrunDTO"/><xsd:complexType name="UrunDTO"><xsd:sequence><xsd:element minOccurs="0" name="Id" type="xsd:int"/><xsd:element minOccurs="0" name="UrunAdi" nillable="true" type="xsd:string"/></xsd:sequence></xsd:complexType><xsd:element name="UrunDTO" nillable="true" type="tns:UrunDTO"/><xsd:complexType name="ArrayOfUrunBirimiDTO"><xsd:sequence><xsd:element maxOccurs="unbounded" minOccurs="0" name="UrunBirimiDTO" nillable="true" type="tns:UrunBirimiDTO"/></xsd:sequence></xsd:complexType><xsd:element name="ArrayOfUrunBirimiDTO" nillable="true" type="tns:ArrayOfUrunBirimiDTO"/><xsd:complexType name="UrunBirimiDTO"><xsd:sequence><xsd:element minOccurs="0" name="Id" type="xsd:int"/><xsd:element minOccurs="0" name="UrunBirimAdi" nillable="true" type="xsd:string"/></xsd:sequence></xsd:complexType><xsd:element name="UrunBirimiDTO" nillable="true" type="tns:UrunBirimiDTO"/><xsd:complexType name="ArrayOfUretimSekliDTO"><xsd:sequence><xsd:element maxOccurs="unbounded" minOccurs="0" name="UretimSekliDTO" nillable="true" type="tns:UretimSekliDTO"/></xsd:sequence></xsd:complexType><xsd:element name="ArrayOfUretimSekliDTO" nillable="true" type="tns:ArrayOfUretimSekliDTO"/><xsd:complexType name="UretimSekliDTO"><xsd:sequence><xsd:element minOccurs="0" name="Id" type="xsd:int"/><xsd:element minOccurs="0" name="UretimSekliAdi" nillable="true" type="xsd:string"/></xsd:sequence></xsd:complexType><xsd:element name="UretimSekliDTO" nillable="true" type="tns:UretimSekliDTO"/><xsd:complexType name="ArrayOfUrunCinsiDTO"><xsd:sequence><xsd:element maxOccurs="unbounded" minOccurs="0" name="UrunCinsiDTO" nillable="true" type="tns:UrunCinsiDTO"/></xsd:sequence></xsd:complexType><xsd:element name="ArrayOfUrunCinsiDTO" nillable="true" type="tns:ArrayOfUrunCinsiDTO"/><xsd:complexType name="UrunCinsiDTO"><xsd:sequence><xsd:element minOccurs="0" name="Id" type="xsd:int"/><xsd:element minOccurs="0" name="Ithalmi" type="xsd:boolean"/><xsd:element minOccurs="0" name="UretimSekliId" type="xsd:int"/><xsd:element minOccurs="0" name="UrunCinsiAdi" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="UrunId" type="xsd:int"/><xsd:element minOccurs="0" name="UrunKodu" nillable="true" type="xsd:string"/></xsd:sequence></xsd:complexType><xsd:element name="UrunCinsiDTO" nillable="true" type="tns:UrunCinsiDTO"/><xsd:complexType name="ArrayOfUrunMiktarBirimleriDTO"><xsd:sequence><xsd:element maxOccurs="unbounded" minOccurs="0" name="UrunMiktarBirimleriDTO" nillable="true" type="tns:UrunMiktarBirimleriDTO"/></xsd:sequence></xsd:complexType><xsd:element name="ArrayOfUrunMiktarBirimleriDTO" nillable="true" type="tns:ArrayOfUrunMiktarBirimleriDTO"/><xsd:complexType name="UrunMiktarBirimleriDTO"><xsd:sequence><xsd:element minOccurs="0" name="MiktarBirimAd" nillable="true" type="xsd:string"/><xsd:element minOccurs="0" name="MiktarBirimId" type="xsd:int"/><xsd:element minOccurs="0" name="UrunId" type="xsd:int"/></xsd:sequence></xsd:complexType><xsd:element name="UrunMiktarBirimleriDTO" nillable="true" type="tns:UrunMiktarBirimleriDTO"/></xsd:schema>
+    <xsd:schema elementFormDefault="qualified" targetNamespace="http://schemas.datacontract.org/2004/07/GTB.HKS.Core.ServiceContract" xmlns:tns="http://schemas.datacontract.org/2004/07/GTB.HKS.Core.ServiceContract" xmlns:xsd="http://www.w3.org/2001/XMLSchema"><xsd:complexType name="ArrayOfErrorModel"><xsd:sequence><xsd:element maxOccurs="unbounded" minOccurs="0" name="ErrorModel" nillable="true" type="tns:ErrorModel"/></xsd:sequence></xsd:complexType><xsd:element name="ArrayOfErrorModel" nillable="true" type="tns:ArrayOfErrorModel"/><xsd:complexType name="ErrorModel"><xsd:sequence><xsd:element minOccurs="0" name="HataKodu" type="xsd:int"/><xsd:element minOccurs="0" name="Mesaj" nillable="true" type="xsd:string"/></xsd:sequence></xsd:complexType><xsd:element name="ErrorModel" nillable="true" type="tns:ErrorModel"/></xsd:schema>
+    <xs:schema attributeFormDefault="qualified" elementFormDefault="qualified" targetNamespace="http://schemas.microsoft.com/2003/10/Serialization/" xmlns:tns="http://schemas.microsoft.com/2003/10/Serialization/" xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="anyType" nillable="true" type="xs:anyType"/><xs:element name="anyURI" nillable="true" type="xs:anyURI"/><xs:element name="base64Binary" nillable="true" type="xs:base64Binary"/><xs:element name="boolean" nillable="true" type="xs:boolean"/><xs:element name="byte" nillable="true" type="xs:byte"/><xs:element name="dateTime" nillable="true" type="xs:dateTime"/><xs:element name="decimal" nillable="true" type="xs:decimal"/><xs:element name="double" nillable="true" type="xs:double"/><xs:element name="float" nillable="true" type="xs:float"/><xs:element name="int" nillable="true" type="xs:int"/><xs:element name="long" nillable="true" type="xs:long"/><xs:element name="QName" nillable="true" type="xs:QName"/><xs:element name="short" nillable="true" type="xs:short"/><xs:element name="string" nillable="true" type="xs:string"/><xs:element name="unsignedByte" nillable="true" type="xs:unsignedByte"/><xs:element name="unsignedInt" nillable="true" type="xs:unsignedInt"/><xs:element name="unsignedLong" nillable="true" type="xs:unsignedLong"/><xs:element name="unsignedShort" nillable="true" type="xs:unsignedShort"/><xs:element name="char" nillable="true" type="tns:char"/><xs:simpleType name="char"><xs:restriction base="xs:int"/></xs:simpleType><xs:element name="duration" nillable="true" type="tns:duration"/><xs:simpleType name="duration"><xs:restriction base="xs:duration"><xs:pattern value="\-?P(\d*D)?(T(\d*H)?(\d*M)?(\d*(\.\d*)?S)?)?"/><xs:minInclusive value="-P10675199DT2H48M5.4775808S"/><xs:maxInclusive value="P10675199DT2H48M5.4775807S"/></xs:restriction></xs:simpleType><xs:element name="guid" nillable="true" type="tns:guid"/><xs:simpleType name="guid"><xs:restriction base="xs:string"><xs:pattern value="[\da-fA-F]{8}-[\da-fA-F]{4}-[\da-fA-F]{4}-[\da-fA-F]{4}-[\da-fA-F]{12}"/></xs:restriction></xs:simpleType><xs:attribute name="FactoryType" type="xs:QName"/><xs:attribute name="Id" type="xs:ID"/><xs:attribute name="Ref" type="xs:IDREF"/></xs:schema>
+  </wsdl:types>
+  <wsdl:message name="BaseResponseMessageOf_UrunCinsleriCevap">
+    <wsdl:part element="tns:BaseResponseMessageOf_UrunCinsleriCevap" name="parameters">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="BaseResponseMessageOf_UrunBirimleriCevap">
+    <wsdl:part element="tns:BaseResponseMessageOf_UrunBirimleriCevap" name="parameters">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="BaseRequestMessageOf_UrunlerIstek">
+    <wsdl:part element="tns:BaseRequestMessageOf_UrunlerIstek" name="parameters">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="BaseRequestMessageOf_UretimSekilleriIstek">
+    <wsdl:part element="tns:BaseRequestMessageOf_UretimSekilleriIstek" name="parameters">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="BaseResponseMessageOf_UrunMiktarBirimleriCevap">
+    <wsdl:part element="tns:BaseResponseMessageOf_UrunMiktarBirimleriCevap" name="parameters">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="BaseRequestMessageOf_UrunBirimleriIstek">
+    <wsdl:part element="tns:BaseRequestMessageOf_UrunBirimleriIstek" name="parameters">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="BaseRequestMessageOf_MalinNiteligiIstek">
+    <wsdl:part element="tns:BaseRequestMessageOf_MalinNiteligiIstek" name="parameters">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="BaseRequestMessageOf_UrunCinsleriIstek">
+    <wsdl:part element="tns:BaseRequestMessageOf_UrunCinsleriIstek" name="parameters">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="BaseRequestMessageOf_UrunMiktarBirimleriIstek">
+    <wsdl:part element="tns:BaseRequestMessageOf_UrunMiktarBirimleriIstek" name="parameters">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="BaseResponseMessageOf_MalinNiteligiCevap">
+    <wsdl:part element="tns:BaseResponseMessageOf_MalinNiteligiCevap" name="parameters">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="BaseResponseMessageOf_UrunlerCevap">
+    <wsdl:part element="tns:BaseResponseMessageOf_UrunlerCevap" name="parameters">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="BaseResponseMessageOf_UretimSekilleriCevap">
+    <wsdl:part element="tns:BaseResponseMessageOf_UretimSekilleriCevap" name="parameters">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:portType name="IUrunService">
+    <wsdl:operation name="UrunServiceMalinNiteligi">
+      <wsdl:input message="tns:BaseRequestMessageOf_MalinNiteligiIstek" name="BaseRequestMessageOf_MalinNiteligiIstek">
+    </wsdl:input>
+      <wsdl:output message="tns:BaseResponseMessageOf_MalinNiteligiCevap" name="BaseResponseMessageOf_MalinNiteligiCevap">
+    </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="UrunServiceUretimSekilleri">
+      <wsdl:input message="tns:BaseRequestMessageOf_UretimSekilleriIstek" name="BaseRequestMessageOf_UretimSekilleriIstek">
+    </wsdl:input>
+      <wsdl:output message="tns:BaseResponseMessageOf_UretimSekilleriCevap" name="BaseResponseMessageOf_UretimSekilleriCevap">
+    </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="UrunServiceUrunBirimleri">
+      <wsdl:input message="tns:BaseRequestMessageOf_UrunBirimleriIstek" name="BaseRequestMessageOf_UrunBirimleriIstek">
+    </wsdl:input>
+      <wsdl:output message="tns:BaseResponseMessageOf_UrunBirimleriCevap" name="BaseResponseMessageOf_UrunBirimleriCevap">
+    </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="UrunServiceUrunCinsleri">
+      <wsdl:input message="tns:BaseRequestMessageOf_UrunCinsleriIstek" name="BaseRequestMessageOf_UrunCinsleriIstek">
+    </wsdl:input>
+      <wsdl:output message="tns:BaseResponseMessageOf_UrunCinsleriCevap" name="BaseResponseMessageOf_UrunCinsleriCevap">
+    </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="UrunServiceUrunMiktarBirimleri">
+      <wsdl:input message="tns:BaseRequestMessageOf_UrunMiktarBirimleriIstek" name="BaseRequestMessageOf_UrunMiktarBirimleriIstek">
+    </wsdl:input>
+      <wsdl:output message="tns:BaseResponseMessageOf_UrunMiktarBirimleriCevap" name="BaseResponseMessageOf_UrunMiktarBirimleriCevap">
+    </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="UrunServiceUrunler">
+      <wsdl:input message="tns:BaseRequestMessageOf_UrunlerIstek" name="BaseRequestMessageOf_UrunlerIstek">
+    </wsdl:input>
+      <wsdl:output message="tns:BaseResponseMessageOf_UrunlerCevap" name="BaseResponseMessageOf_UrunlerCevap">
+    </wsdl:output>
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="BasicHttpBinding_IUrunService" type="tns:IUrunService">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="UrunServiceMalinNiteligi">
+      <soap:operation soapAction="http://www.gtb.gov.tr//WebServices/IUrunService/UrunServiceMalinNiteligi" style="document"/>
+      <wsdl:input name="BaseRequestMessageOf_MalinNiteligiIstek">
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output name="BaseResponseMessageOf_MalinNiteligiCevap">
+        <soap:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="UrunServiceUretimSekilleri">
+      <soap:operation soapAction="http://www.gtb.gov.tr//WebServices/IUrunService/UrunServiceUretimSekilleri" style="document"/>
+      <wsdl:input name="BaseRequestMessageOf_UretimSekilleriIstek">
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output name="BaseResponseMessageOf_UretimSekilleriCevap">
+        <soap:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="UrunServiceUrunBirimleri">
+      <soap:operation soapAction="http://www.gtb.gov.tr//WebServices/IUrunService/UrunServiceUrunBirimleri" style="document"/>
+      <wsdl:input name="BaseRequestMessageOf_UrunBirimleriIstek">
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output name="BaseResponseMessageOf_UrunBirimleriCevap">
+        <soap:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="UrunServiceUrunCinsleri">
+      <soap:operation soapAction="http://www.gtb.gov.tr//WebServices/IUrunService/UrunServiceUrunCinsleri" style="document"/>
+      <wsdl:input name="BaseRequestMessageOf_UrunCinsleriIstek">
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output name="BaseResponseMessageOf_UrunCinsleriCevap">
+        <soap:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="UrunServiceUrunMiktarBirimleri">
+      <soap:operation soapAction="http://www.gtb.gov.tr//WebServices/IUrunService/UrunServiceUrunMiktarBirimleri" style="document"/>
+      <wsdl:input name="BaseRequestMessageOf_UrunMiktarBirimleriIstek">
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output name="BaseResponseMessageOf_UrunMiktarBirimleriCevap">
+        <soap:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="UrunServiceUrunler">
+      <soap:operation soapAction="http://www.gtb.gov.tr//WebServices/IUrunService/UrunServiceUrunler" style="document"/>
+      <wsdl:input name="BaseRequestMessageOf_UrunlerIstek">
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output name="BaseResponseMessageOf_UrunlerCevap">
+        <soap:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="UrunService">
+    <wsdl:port binding="tns:BasicHttpBinding_IUrunService" name="BasicHttpBinding_IUrunService">
+      <soap:address location="https://ws.gtb.gov.tr:8443/HKSUrunService"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

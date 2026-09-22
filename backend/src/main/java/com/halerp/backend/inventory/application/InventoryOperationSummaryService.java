@@ -46,7 +46,9 @@ public class InventoryOperationSummaryService {
                         PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100)))
                 .map(row -> new InventoryOperationSummaryResponse(row.getProductId(), row.getProductCode(),
                         row.getProductName(), UnitOfMeasure.valueOf(row.getUnit()), row.getOpeningStock(),
-                        row.getReceived(), row.getGoodsReceiptReversed(), row.getSold(), row.getSaleReturned(),
+                        row.getReceived(), row.getGoodsReceiptReversed(),
+                        row.getConsignmentReceived(), row.getConsignmentReceiptReversed(),
+                        row.getSold(), row.getSaleReturned(),
                         row.getAdjustmentIn(), row.getAdjustmentOut(), row.getWaste(), row.getAdjustmentInReversed(),
                         row.getAdjustmentOutReversed(), row.getWasteReversed(), row.getTransferIn(),
                         row.getTransferOut(), row.getTransferInReversed(), row.getTransferOutReversed(),

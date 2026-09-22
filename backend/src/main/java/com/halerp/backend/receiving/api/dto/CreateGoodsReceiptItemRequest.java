@@ -18,4 +18,4 @@ public record CreateGoodsReceiptItemRequest(
         @DecimalMin("0") @DecimalMax("1000000") @Digits(integer = 16, fraction = 3) BigDecimal netWeightKg,
         @DecimalMin("0") @DecimalMax("1000000") @Digits(integer = 15, fraction = 4) BigDecimal unitCost,
         @Size(max = 500) @SafeText String notes
-) {}
+) implements com.halerp.backend.receiving.application.InboundReceiptItemData {}

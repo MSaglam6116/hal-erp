@@ -111,3 +111,28 @@ halerp:
     directory: ${PRODUCT_MEDIA_DIRECTORY:./var/product-media}
   subscription-receipts:
     directory: ${SUBSCRIPTION_RECEIPT_DIRECTORY:./var/subscription-receipts}
+  hks:
+    transport:
+      # Live reads require an explicit deployment opt-in after account-owner approval.
+      # Read SOAP transport still rejects the sole write SOAPAction.
+      enabled: ${HALERP_HKS_TRANSPORT_ENABLED:false}
+      connect-timeout: ${HALERP_HKS_CONNECT_TIMEOUT:10s}
+      read-timeout: ${HALERP_HKS_READ_TIMEOUT:30s}
+      max-response-bytes: ${HALERP_HKS_MAX_RESPONSE_BYTES:2000000}
+      max-result-items: ${HALERP_HKS_MAX_RESULT_ITEMS:2000}
+      max-query-window-days: ${HALERP_HKS_MAX_QUERY_WINDOW_DAYS:31}
+      max-person-identifiers: ${HALERP_HKS_MAX_PERSON_IDENTIFIERS:100}
+      bildirim-endpoint: ${HALERP_HKS_BILDIRIM_ENDPOINT:https://ws.gtb.gov.tr:8443/HKSBildirimService}
+      genel-endpoint: ${HALERP_HKS_GENEL_ENDPOINT:https://ws.gtb.gov.tr:8443/HKSGenelService}
+      urun-endpoint: ${HALERP_HKS_URUN_ENDPOINT:https://ws.gtb.gov.tr:8443/HKSUrunService}
+    write:
+      # Both switches are OFF by default. Account READ_WRITE alone never enables network writes.
+      dispatch-enabled: ${HALERP_HKS_WRITE_DISPATCH_ENABLED:false}
+      scheduling-enabled: ${HALERP_HKS_WRITE_SCHEDULING_ENABLED:false}
+      poll-interval: ${HALERP_HKS_WRITE_POLL_INTERVAL:PT30S}
+      claim-batch-size: ${HALERP_HKS_WRITE_CLAIM_BATCH_SIZE:10}
+      lease-duration: ${HALERP_HKS_WRITE_LEASE_DURATION:PT2M}
+      max-safe-retry-attempts: ${HALERP_HKS_WRITE_MAX_SAFE_RETRY_ATTEMPTS:4}
+      base-retry-delay: ${HALERP_HKS_WRITE_BASE_RETRY_DELAY:PT30S}
+      max-retry-delay: ${HALERP_HKS_WRITE_MAX_RETRY_DELAY:PT15M}
+      worker-id: ${HALERP_HKS_WRITE_WORKER_ID:halerp-hks-writer}

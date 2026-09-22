@@ -4,11 +4,14 @@ import com.halerp.backend.shared.validation.InputRules;
 
 import com.halerp.backend.organization.api.dto.BranchResponse;
 import com.halerp.backend.organization.api.dto.CreateBranchRequest;
+import com.halerp.backend.organization.api.dto.UpdateOperatingModeRequest;
 import com.halerp.backend.organization.domain.Branch;
 import com.halerp.backend.organization.domain.Company;
 import com.halerp.backend.organization.persistence.BranchRepository;
 import com.halerp.backend.receiving.domain.GoodsReceiptStatus;
 import com.halerp.backend.receiving.persistence.GoodsReceiptRepository;
+import com.halerp.backend.consignment.domain.ConsignmentReceiptStatus;
+import com.halerp.backend.consignment.persistence.ConsignmentReceiptRepository;
 import com.halerp.backend.sale.domain.SaleStatus;
 import com.halerp.backend.sale.persistence.SaleRepository;
 import com.halerp.backend.inventory.domain.StockTransferStatus;
@@ -31,18 +34,21 @@ public class BranchService {
     private final BranchRepository branchRepository;
     private final CompanyService companyService;
     private final GoodsReceiptRepository receiptRepository;
+    private final ConsignmentReceiptRepository consignmentReceiptRepository;
     private final SaleRepository saleRepository;
     private final StockTransferRepository transferRepository;
     private final InventoryMovementRepository movementRepository;
     private final AuditService auditService;
 
     public BranchService(BranchRepository branchRepository, CompanyService companyService,
-                         GoodsReceiptRepository receiptRepository, SaleRepository saleRepository,
+                         GoodsReceiptRepository receiptRepository,
+                         ConsignmentReceiptRepository consignmentReceiptRepository, SaleRepository saleRepository,
                          StockTransferRepository transferRepository, InventoryMovementRepository movementRepository,
                          AuditService auditService) {
         this.branchRepository = branchRepository;
         this.companyService = companyService;
         this.receiptRepository = receiptRepository;
+        this.consignmentReceiptRepository = consignmentReceiptRepository;
         this.saleRepository = saleRepository;
         this.transferRepository = transferRepository;
         this.movementRepository = movementRepository;
@@ -118,10 +124,35 @@ public class BranchService {
         return toResponse(branch);
     }
 
+    @Transactional
+    public BranchResponse updateOperatingMode(UUID id, UpdateOperatingModeRequest request) {
+        Branch branch = branchRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new BranchNotFoundException(id));
+        companyService.getCompanyForUpdate(branch.getCompany().getId());
+        var previousPolicy = branch.getOperatingModePolicy();
+        var previousDefault = branch.getDefaultBusinessMode();
+        try {
+            branch.configureOperatingMode(request.policy(), request.defaultMode());
+        } catch (IllegalArgumentException exception) {
+            throw new OrganizationStructureConflictException(exception.getMessage());
+        }
+        branch = branchRepository.saveAndFlush(branch);
+        auditService.record(branch.getCompany().getOrganization().getId(), branch.getId(),
+                AuditEntityType.BRANCH, branch.getId(), AuditAction.UPDATE,
+                java.util.Map.of("fromOperatingModePolicy", previousPolicy,
+                        "toOperatingModePolicy", branch.getOperatingModePolicy(),
+                        "fromDefaultBusinessMode", previousDefault,
+                        "toDefaultBusinessMode", branch.getDefaultBusinessMode()));
+        return toResponse(branch);
+    }
+
     private void ensureDeactivationAllowed(Branch branch) {
         UUID id = branch.getId();
         if (receiptRepository.existsByBranchIdAndStatus(id, GoodsReceiptStatus.DRAFT))
             throw new OrganizationStructureConflictException("Şubede taslak mal kabul bulunduğu için pasife alınamaz.");
+        if (consignmentReceiptRepository.existsByBranchIdAndStatus(id, ConsignmentReceiptStatus.DRAFT))
+            throw new OrganizationStructureConflictException(
+                    "Şubede taslak emanet mal kabul bulunduğu için pasife alınamaz.");
         if (saleRepository.existsByBranchIdAndStatus(id, SaleStatus.DRAFT))
             throw new OrganizationStructureConflictException("Şubede taslak satış bulunduğu için pasife alınamaz.");
         if (transferRepository.existsByStatusAndSourceBranchIdOrStatusAndDestinationBranchId(
@@ -152,6 +183,7 @@ public class BranchService {
         return new BranchResponse(
                 branch.getId(), branch.getCompany().getId(), branch.getName(), branch.getCode(),
                 branch.getCity(), branch.getDistrict(), branch.getAddress(), branch.getPhone(),
-                branch.isActive(), branch.getCreatedAt(), branch.getUpdatedAt());
+                branch.isActive(), branch.getOperatingModePolicy(), branch.getDefaultBusinessMode(),
+                branch.getCreatedAt(), branch.getUpdatedAt());
     }
 }

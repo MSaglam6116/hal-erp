@@ -22,6 +22,8 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
                    coalesce(sum(case when cast(:fromTime as timestamptz) is not null and m.occurred_at < :fromTime then m.quantity else 0 end), 0) as "openingStock",
                    coalesce(sum(case when m.movement_type = 'GOODS_RECEIPT' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then m.quantity else 0 end), 0) as "received",
                    coalesce(sum(case when m.movement_type = 'GOODS_RECEIPT_REVERSAL' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then -m.quantity else 0 end), 0) as "goodsReceiptReversed",
+                   coalesce(sum(case when m.movement_type = 'CONSIGNMENT_RECEIPT' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then m.quantity else 0 end), 0) as "consignmentReceived",
+                   coalesce(sum(case when m.movement_type = 'CONSIGNMENT_RECEIPT_REVERSAL' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then -m.quantity else 0 end), 0) as "consignmentReceiptReversed",
                    coalesce(sum(case when m.movement_type = 'SALE' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then -m.quantity else 0 end), 0) as "sold",
                    coalesce(sum(case when m.movement_type = 'SALE_RETURN' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then m.quantity else 0 end), 0) as "saleReturned",
                    coalesce(sum(case when m.movement_type = 'ADJUSTMENT_IN' and m.occurred_at >= :fromTime and m.occurred_at < :toTime then m.quantity else 0 end), 0) as "adjustmentIn",
@@ -116,7 +118,10 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
                    movement.product.id as productId, movement.branch.id as branchId,
                    receipt.id as goodsReceiptId,
                    receiptItem.id as goodsReceiptItemId,
+                   consignmentReceipt.id as consignmentReceiptId,
+                   consignmentReceiptItem.id as consignmentReceiptItemId,
                    movement.lot.originType as originType,
+                   movement.lot.acquisitionType as acquisitionType,
                    stockAdjustment.id as stockAdjustmentId,
                    stockTransfer.id as stockTransferId, sourceLot.id as sourceLotId,
                    openingInventory.id as openingInventoryId,
@@ -129,6 +134,8 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
             from InventoryMovement movement
             left join movement.lot.goodsReceipt receipt
             left join movement.lot.goodsReceiptItem receiptItem
+            left join movement.lot.consignmentReceipt consignmentReceipt
+            left join movement.lot.consignmentReceiptItem consignmentReceiptItem
             left join movement.lot.stockAdjustment stockAdjustment
             left join movement.lot.stockTransfer stockTransfer
             left join movement.lot.sourceLot sourceLot
@@ -137,7 +144,9 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
               and (:unit is null or movement.unit = :unit)
             group by movement.lot.id, movement.lot.lotNumber, movement.product.id,
                      movement.branch.id, receipt.id,
-                     receiptItem.id, movement.lot.originType, stockAdjustment.id, stockTransfer.id, sourceLot.id, movement.unit,
+                     receiptItem.id, consignmentReceipt.id, consignmentReceiptItem.id,
+                     movement.lot.originType, movement.lot.acquisitionType,
+                     stockAdjustment.id, stockTransfer.id, sourceLot.id, movement.unit,
                      openingInventory.id, movement.lot.openingUnitCost, movement.lot.receivedAt, movement.lot.active
             having sum(movement.quantity) > 0
             order by movement.lot.receivedAt asc, movement.lot.id asc
@@ -161,7 +170,8 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
     boolean existsByLotIdInAndMovementTypeNot(Collection<UUID> lotIds, InventoryMovementType movementType);
     long countByLotIdIn(Collection<UUID> lotIds);
 
-    @EntityGraph(attributePaths = {"branch", "product", "lot", "lot.goodsReceipt", "lot.openingInventory"})
+    @EntityGraph(attributePaths = {"branch", "product", "lot", "lot.goodsReceipt",
+            "lot.consignmentReceipt", "lot.openingInventory"})
     @Query("""
             select movement from InventoryMovement movement left join movement.lot searchedLot
             where movement.branch.id = :branchId

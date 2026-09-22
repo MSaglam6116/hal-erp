@@ -33,6 +33,13 @@ import com.halerp.backend.product.application.InvalidProductImageException;
 import com.halerp.backend.product.application.ProductImageNotFoundException;
 import com.halerp.backend.product.application.ProductMediaStorageException;
 import com.halerp.backend.receiving.application.DuplicateReceiptNumberException;
+import com.halerp.backend.consignment.application.ConsignmentReceiptNotFoundException;
+import com.halerp.backend.consignment.application.ConsignmentReceiptConflictException;
+import com.halerp.backend.consignment.application.InvalidConsignmentReceiptStateException;
+import com.halerp.backend.hks.application.HksResourceNotFoundException;
+import com.halerp.backend.hks.application.HksConfigurationConflictException;
+import com.halerp.backend.hks.integration.security.HksKeyUnavailableException;
+import com.halerp.backend.organization.application.OperatingModeViolationException;
 import com.halerp.backend.receiving.application.GoodsReceiptNotFoundException;
 import com.halerp.backend.receiving.application.GoodsReceiptReversalConflictException;
 import com.halerp.backend.receiving.application.InactiveMasterDataException;
@@ -110,6 +117,8 @@ public class GlobalExceptionHandler {
             ProductNotFoundException.class,
             ProductImageNotFoundException.class,
             GoodsReceiptNotFoundException.class,
+            ConsignmentReceiptNotFoundException.class,
+            HksResourceNotFoundException.class,
             LotNotFoundException.class,
             StockAdjustmentNotFoundException.class,
             StockTransferNotFoundException.class,
@@ -135,6 +144,10 @@ public class GlobalExceptionHandler {
             ProductUnitMismatchException.class,
             ReceiptCompletionConflictException.class,
             GoodsReceiptReversalConflictException.class,
+            ConsignmentReceiptConflictException.class,
+            InvalidConsignmentReceiptStateException.class,
+            OperatingModeViolationException.class,
+            HksConfigurationConflictException.class,
             DuplicateSaleNumberException.class,
             InvalidSaleStateException.class,
             SaleProductUnitMismatchException.class,
@@ -163,6 +176,36 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleDuplicateCode(RuntimeException exception,
                                                                  HttpServletRequest request) {
         return response(HttpStatus.CONFLICT, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(HksKeyUnavailableException.class)
+    public ResponseEntity<ApiErrorResponse> handleHksKeyUnavailable(RuntimeException exception,
+                                                                     HttpServletRequest request) {
+        return response(HttpStatus.SERVICE_UNAVAILABLE,
+                "HKS credential encryption is not configured for this deployment", request, Map.of());
+    }
+
+    @ExceptionHandler(com.halerp.backend.hks.integration.soap.HksIntegrationException.class)
+    public ResponseEntity<ApiErrorResponse> handleHksIntegration(
+            com.halerp.backend.hks.integration.soap.HksIntegrationException exception,
+            HttpServletRequest request) {
+        HttpStatus status = exception.category()
+                == com.halerp.backend.hks.integration.soap.HksFailureCategory.TRANSPORT_DISABLED
+                ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY;
+        return response(status, "HKS salt-okuma isteği tamamlanamadı (" + exception.category().name() + ")",
+                request, Map.of());
+    }
+
+    @ExceptionHandler(com.halerp.backend.hks.integration.contract.HksOperationBlockedException.class)
+    public ResponseEntity<ApiErrorResponse> handleHksOperationBlocked(RuntimeException exception,
+                                                                       HttpServletRequest request) {
+        return response(HttpStatus.FORBIDDEN, "HKS yazma işlemleri bu sürümde devre dışıdır", request, Map.of());
+    }
+
+    @ExceptionHandler(com.halerp.backend.hks.application.HksInvalidRequestException.class)
+    public ResponseEntity<ApiErrorResponse> handleHksInvalidRequest(RuntimeException exception,
+                                                                    HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
     }
 
     @ExceptionHandler({InvalidCustomerRiskRequestException.class, InvalidSubscriptionRequestException.class})
@@ -300,8 +343,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> handleDataIntegrity(DataIntegrityViolationException exception,
                                                                  HttpServletRequest request) {
-        LOG.warn("Data integrity violation on {} {}: {}", request.getMethod(), request.getRequestURI(),
-                exception.getMostSpecificCause().getMessage());
         String constraint = null;
         for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
             if (cause instanceof ConstraintViolationException hibernate) {
@@ -310,6 +351,10 @@ public class GlobalExceptionHandler {
             }
             if (cause.getCause() == cause) break;
         }
+        // Database diagnostics can contain the entire rejected row. Never copy them into application logs;
+        // HKS rows contain ciphertext and nonces which are intentionally unavailable outside persistence.
+        LOG.warn("Data integrity violation on {} {} (constraint={})", request.getMethod(),
+                request.getRequestURI(), constraint == null ? "unknown" : constraint);
         UniqueFieldMessages.Entry known = UniqueFieldMessages.find(constraint);
         if (known != null) return conflict(request, known.field(), known.message());
         if (exception instanceof DuplicateKeyException || (constraint != null && constraint.startsWith("uk_"))) {

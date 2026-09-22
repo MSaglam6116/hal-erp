@@ -55,5 +55,7 @@ export interface CommercialRulePreviewItemResponse { ruleId:string; code:string;
 export interface CommercialRulePreviewResponse { transactionType:TransactionType; transactionDate:string; baseAmount:string; matchingRules:CommercialRulePreviewItemResponse[]; totalCommercialAdjustment:string }
 export interface CompanyResponse { id:string; organizationId:string; name:string; legalName:string|null; taxNumber:string|null; taxOffice:string|null; phone:string|null; email:string|null; active:boolean; createdAt:string; updatedAt:string }
 export type CreateCompanyRequest = Pick<CompanyResponse,'name'|'legalName'|'taxNumber'|'taxOffice'|'phone'|'email'>
-export interface BranchResponse { id:string; companyId:string; name:string; code:string; city:string; district:string|null; address:string|null; phone:string|null; active:boolean; createdAt:string; updatedAt:string }
+export type OperatingModePolicy = 'TRADER_ONLY' | 'COMMISSION_AGENT_ONLY' | 'MIXED'
+export type BusinessMode = 'TRADER' | 'COMMISSION_AGENT'
+export interface BranchResponse { id:string; companyId:string; name:string; code:string; city:string; district:string|null; address:string|null; phone:string|null; active:boolean; operatingModePolicy:OperatingModePolicy; defaultBusinessMode:BusinessMode; createdAt:string; updatedAt:string }
 export type CreateBranchRequest = Pick<BranchResponse,'name'|'code'|'city'|'district'|'address'|'phone'>

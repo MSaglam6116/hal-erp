@@ -21,6 +21,7 @@ function signedQuantity(row: InventoryMovementResponse): string {
 }
 function source(row: InventoryMovementResponse): string {
   if (row.sourceType === 'GOODS_RECEIPT') return `Mal Kabul · ${row.sourceNumber ?? ''}`
+  if (row.sourceType === 'CONSIGNMENT_RECEIPT') return `Emanet Mal Kabul · ${row.sourceNumber ?? ''}`
   if (row.sourceType === 'SALE') return `Satış · ${row.sourceNumber ?? ''}`
   if (row.sourceType === 'STOCK_ADJUSTMENT') return `Manuel Stok Düzeltme · ${row.sourceNumber ?? ''}`
   if (row.sourceType === 'STOCK_TRANSFER') return `Şubeler Arası Stok Transferi · ${row.sourceNumber ?? ''}`
@@ -29,13 +30,14 @@ function source(row: InventoryMovementResponse): string {
 function sourcePath(row: InventoryMovementResponse): string | null {
   if (!row.sourceId) return null
   if (row.sourceType === 'GOODS_RECEIPT') return `/app/receiving/${row.sourceId}`
+  if (row.sourceType === 'CONSIGNMENT_RECEIPT') return `/app/receiving/consignments/${row.sourceId}`
   if (row.sourceType === 'SALE') return `/app/sales/${row.sourceId}`
   if (row.sourceType === 'STOCK_ADJUSTMENT') return `/app/inventory/adjustments/${row.sourceId}`
   if (row.sourceType === 'STOCK_TRANSFER') return `/app/inventory/transfers/${row.sourceId}`
   return null
 }
 function referenceLabel(value: string): string {
-  const labels: Record<string, string> = { GOODS_RECEIPT_ITEM: 'Mal Kabul Kalemi', SALE_ITEM_ALLOCATION: 'Satış FIFO Tahsisi',
+  const labels: Record<string, string> = { GOODS_RECEIPT_ITEM: 'Mal Kabul Kalemi', CONSIGNMENT_RECEIPT_ITEM: 'Emanet Kabul Kalemi', SALE_ITEM_ALLOCATION: 'Satış FIFO Tahsisi',
     INVENTORY_MOVEMENT: 'Stok Hareketi Ters Kaydı', SALE_MOVEMENT_REVERSAL: 'Satış Hareketi Ters Kaydı',
     STOCK_ADJUSTMENT_ALLOCATION: 'Manuel Stok Düzeltme' }
   return labels[value] ?? value.replaceAll('_', ' ')

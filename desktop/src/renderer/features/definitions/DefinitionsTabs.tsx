@@ -8,7 +8,8 @@ const tabs: { label: string; path: string; roles: TenantUserRole[] }[] = [
   { label: 'Ürünler', path: '/app/definitions/products', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING'] },
   { label: 'Ticari Kurallar', path: '/app/definitions/commercial-rules', roles: ['ORG_ADMIN', 'MANAGER'] },
   { label: 'Şirketler', path: '/app/definitions/companies', roles: ['ORG_ADMIN'] },
-  { label: 'Şubeler', path: '/app/definitions/branches', roles: ['ORG_ADMIN'] }
+  { label: 'Şubeler', path: '/app/definitions/branches', roles: ['ORG_ADMIN'] },
+  { label: 'HKS Salt-Okuma', path: '/app/definitions/hks', roles: ['ORG_ADMIN'] }
 ]
 
 /** Moves between definition lists without going back to the landing page; each tab respects the same roles as the landing cards. */

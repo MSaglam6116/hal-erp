@@ -11,6 +11,8 @@ public interface InventoryOperationSummaryProjection {
     BigDecimal getOpeningStock();
     BigDecimal getReceived();
     BigDecimal getGoodsReceiptReversed();
+    BigDecimal getConsignmentReceived();
+    BigDecimal getConsignmentReceiptReversed();
     BigDecimal getSold();
     BigDecimal getSaleReturned();
     BigDecimal getAdjustmentIn();

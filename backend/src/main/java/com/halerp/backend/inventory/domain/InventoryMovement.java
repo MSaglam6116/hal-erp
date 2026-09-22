@@ -73,6 +73,7 @@ public class InventoryMovement {
 
     private static void validateQuantitySign(InventoryMovementType type, BigDecimal quantity) {
         boolean incoming = type == InventoryMovementType.GOODS_RECEIPT
+                || type == InventoryMovementType.CONSIGNMENT_RECEIPT
                 || type == InventoryMovementType.OPENING_INVENTORY
                 || type == InventoryMovementType.SALE_RETURN
                 || type == InventoryMovementType.ADJUSTMENT_IN

@@ -1,6 +1,6 @@
 import { apiRequest } from '../../api/client'
 import type {
-  CommercialRulePreviewResponse, CreateGoodsReceiptRequest, GoodsReceiptResponse, ManualCommercialRuleSummary, PageResponse, ProducerResponse, ProductResponse, UpdateGoodsReceiptRequest
+  CommercialRulePreviewResponse, ConsignmentReceiptRequest, ConsignmentReceiptResponse, CreateGoodsReceiptRequest, GoodsReceiptResponse, ManualCommercialRuleSummary, PageResponse, ProducerResponse, ProductResponse, UpdateGoodsReceiptRequest
 } from './types'
 
 export const receivingApi = {
@@ -24,6 +24,22 @@ export const receivingApi = {
     apiRequest<GoodsReceiptResponse>(`/api/goods-receipts/${receiptId}/reverse`, { method: 'POST' }),
   cancelReceipt: (receiptId: string) =>
     apiRequest<GoodsReceiptResponse>(`/api/goods-receipts/${receiptId}/cancel`, { method: 'POST' }),
+  searchConsignmentReceipts: (branchId: string, query: string) =>
+    apiRequest<PageResponse<ConsignmentReceiptResponse>>(`/api/branches/${branchId}/consignment-receipts/search?${query}`),
+  createConsignmentReceipt: (branchId: string, payload: ConsignmentReceiptRequest, submissionKey?: string) =>
+    apiRequest<ConsignmentReceiptResponse>(`/api/branches/${branchId}/consignment-receipts`, {
+      method: 'POST', headers: submissionKey ? { 'Idempotency-Key': submissionKey } : undefined, body: JSON.stringify(payload)
+    }),
+  getConsignmentReceipt: (id: string) =>
+    apiRequest<ConsignmentReceiptResponse>(`/api/consignment-receipts/${id}`),
+  updateConsignmentReceipt: (id: string, payload: ConsignmentReceiptRequest) =>
+    apiRequest<ConsignmentReceiptResponse>(`/api/consignment-receipts/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  completeConsignmentReceipt: (id: string) =>
+    apiRequest<ConsignmentReceiptResponse>(`/api/consignment-receipts/${id}/complete`, { method: 'POST' }),
+  reverseConsignmentReceipt: (id: string, reason: string) =>
+    apiRequest<ConsignmentReceiptResponse>(`/api/consignment-receipts/${id}/reverse`, {
+      method: 'POST', body: JSON.stringify({ reason })
+    }),
   listProducers: (organizationId: string) =>
     apiRequest<ProducerResponse[]>(`/api/organizations/${organizationId}/producers`),
   listProducts: (organizationId: string) =>

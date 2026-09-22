@@ -7,6 +7,7 @@ import { GoodsReceiptDetailPage } from './features/receiving/GoodsReceiptDetailP
 import { NewGoodsReceiptPage } from './features/receiving/NewGoodsReceiptPage'
 import { EditGoodsReceiptPage } from './features/receiving/EditGoodsReceiptPage'
 import { ReceivingListPage } from './features/receiving/ReceivingListPage'
+import { ConsignmentReceiptDetailPage, ConsignmentReceiptFormPage, ConsignmentReceiptListPage } from './features/receiving/ConsignmentReceiptPages'
 import { NewSalePage } from './features/sales/NewSalePage'
 import { SaleDetailPage } from './features/sales/SaleDetailPage'
 import { EditSalePage } from './features/sales/EditSalePage'
@@ -59,6 +60,9 @@ import { PlatformDashboardPage } from './features/platform/PlatformDashboardPage
 import { PlatformOrganizationDetailPage } from './features/platform/PlatformOrganizationDetailPage'
 import { PlatformPaymentSettingsPage } from './features/platform/PlatformPaymentSettingsPage'
 import { PlatformSubscriptionOrdersPage } from './features/platform/PlatformSubscriptionOrdersPage'
+import { HksReadOnlyPage } from './features/hks/HksReadOnlyPage'
+import { HksNotificationQueuePage } from './features/hks/HksNotificationQueuePage'
+import { HksIncomingPage } from './features/hks/HksIncomingPage'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -73,6 +77,11 @@ export default function App(): React.JSX.Element {
         <Route path="receiving/new" element={<NewGoodsReceiptPage />} />
         <Route path="receiving/:receiptId" element={<GoodsReceiptDetailPage />} />
         <Route path="receiving/:receiptId/edit" element={<EditGoodsReceiptPage />} />
+        <Route path="receiving/consignments" element={<ConsignmentReceiptListPage />} />
+        <Route path="receiving/consignments/new" element={<ConsignmentReceiptFormPage />} />
+        <Route path="receiving/consignments/:receiptId" element={<ConsignmentReceiptDetailPage />} />
+        <Route path="receiving/consignments/:receiptId/edit" element={<ConsignmentReceiptFormPage />} />
+        <Route path="receiving/hks-incoming" element={<HksIncomingPage />} />
         <Route path="sales" element={<SalesListPage />} />
         <Route path="sales/new" element={<NewSalePage />} />
         <Route path="sales/:saleId" element={<SaleDetailPage />} />
@@ -127,6 +136,8 @@ export default function App(): React.JSX.Element {
         <Route path="definitions/branches" element={<BranchListPage />} />
         <Route path="definitions/branches/new" element={<NewBranchPage />} />
         <Route path="definitions/branches/:branchId" element={<BranchDetailPage />} />
+        <Route path="definitions/hks" element={<HksReadOnlyPage />} />
+        <Route path="definitions/hks-notifications" element={<HksNotificationQueuePage />} />
         <Route path="users" element={<UsersListPage />} />
         <Route path="users/new" element={<NewUserPage />} />
         <Route path="users/:userId" element={<UserDetailPage />} />

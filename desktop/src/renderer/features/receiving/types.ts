@@ -1,6 +1,7 @@
 export type ProducerType = 'INDIVIDUAL' | 'COMPANY'
 export type UnitOfMeasure = 'KG' | 'PIECE' | 'CRATE' | 'BOX' | 'BAG' | 'BUNCH'
 export type GoodsReceiptStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED' | 'REVERSED'
+export type ConsignmentReceiptStatus = 'DRAFT' | 'COMPLETED' | 'REVERSED'
 export type CommercialCalculationType = 'PERCENTAGE' | 'FIXED'
 export type CommercialEffect = 'ADD' | 'DEDUCT'
 export interface ManualCommercialRuleSummary { id:string; code:string; name:string; chargeType:'COMMISSION'|'MARKET_FEE'|'SERVICE_FEE'|'OTHER'; calculationType:CommercialCalculationType; effect:CommercialEffect; baseType:'SALE_SUBTOTAL'|'PURCHASE_SUBTOTAL'; ratePercent:string|number|null; fixedAmount:string|number|null; effectiveFrom:string; effectiveTo:string|null; active:boolean; currentlyValid?:boolean; invalidReason?:string|null }
@@ -110,6 +111,57 @@ export interface CreateGoodsReceiptRequest {
 }
 
 export type UpdateGoodsReceiptRequest = CreateGoodsReceiptRequest
+
+export interface ConsignmentReceiptItemResponse {
+  id: string
+  productId: string
+  quantity: string | number
+  unit: UnitOfMeasure
+  unitWeightKg: string | number | null
+  grossWeightKg: string | number | null
+  tareWeightKg: string | number | null
+  netWeightKg: string | number | null
+  notes: string | null
+}
+
+export interface ConsignmentReceiptResponse {
+  id: string
+  organizationId: string
+  companyId: string
+  branchId: string
+  producerId: string
+  receiptNumber: string
+  receiptDate: string
+  status: ConsignmentReceiptStatus
+  notes: string | null
+  createdByUserId: string
+  completedByUserId: string | null
+  completedAt: string | null
+  reversedByUserId: string | null
+  reversedAt: string | null
+  reversalReason: string | null
+  createdAt: string
+  updatedAt: string
+  items: ConsignmentReceiptItemResponse[]
+}
+
+export interface ConsignmentReceiptItemRequest {
+  productId: string
+  quantity: string
+  unit: UnitOfMeasure
+  unitWeightKg: string | null
+  grossWeightKg: string | null
+  tareWeightKg: string | null
+  netWeightKg: string | null
+  notes: string | null
+}
+
+export interface ConsignmentReceiptRequest {
+  producerId: string
+  receiptDate: string
+  notes: string | null
+  items: ConsignmentReceiptItemRequest[]
+}
 
 export interface GoodsReceiptFormValues {
   producerId: string
