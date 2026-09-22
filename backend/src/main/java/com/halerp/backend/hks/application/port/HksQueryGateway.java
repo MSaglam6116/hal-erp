@@ -9,9 +9,12 @@ import java.util.UUID;
 public interface HksQueryGateway {
     QueryResult query(QueryRequest request);
 
-    record QueryRequest(UUID accountId, String queryType, Map<String, String> criteria) {
+    record QueryRequest(UUID organizationId, UUID accountId, String queryType, Map<String, String> criteria) {
         public QueryRequest { criteria = criteria == null ? Map.of() : Map.copyOf(criteria); }
-        @Override public String toString() { return "QueryRequest[accountId=" + accountId + ", queryType=" + queryType + ", criteria=REDACTED]"; }
+        public QueryRequest(UUID accountId, String queryType, Map<String, String> criteria) {
+            this(null, accountId, queryType, criteria);
+        }
+        @Override public String toString() { return "QueryRequest[organizationId=" + organizationId + ", accountId=" + accountId + ", queryType=" + queryType + ", criteria=REDACTED]"; }
     }
     enum ValuePresence { VALUE, NIL }
     record QueryValue(ValuePresence presence, String lexicalValue, BigDecimal decimalValue) {

@@ -36,7 +36,9 @@ public class AuditService {
             "observationCount", "newObservationCount", "replayCount", "changedObservationCount",
             "draftStatus", "sourceCount", "lineCount", "groupingAmbiguous", "resolutionStatus",
             "acceptedQuantity", "rejectedQuantity", "discrepancyQuantity", "discrepancyReason",
-            "receiptType", "convertedReceiptId", "remoteChanged");
+            "receiptType", "convertedReceiptId", "remoteChanged", "commandStatus", "attemptNumber",
+            "deliveryCertainty", "retryDecision", "responseHash", "commandKeyHash", "sourceType",
+            "sourceId", "reasonHash", "writeDispatchEnabled");
     private final AuditEventRepository repository;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;

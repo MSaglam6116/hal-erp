@@ -12,6 +12,8 @@ import java.nio.charset.StandardCharsets;
 public final class HksSoapEnvelopeWriter {
     static final String SOAP_11_NAMESPACE = "http://schemas.xmlsoap.org/soap/envelope/";
     static final String XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
+    static final String ARRAYS_NAMESPACE = "http://schemas.microsoft.com/2003/10/Serialization/Arrays";
+    static final String BILDIRIM_MODEL_NAMESPACE = "http://schemas.datacontract.org/2004/07/GTB.HKS.Bildirim.Model";
 
     public byte[] write(HksSoapRequest request, HksCredentials credentials) {
         try {
@@ -29,6 +31,12 @@ public final class HksSoapEnvelopeWriter {
             xml.writeStartElement("", "Istek", HksService.WEB_SERVICES_NAMESPACE);
             xml.writeNamespace("a", request.operation().service().contractNamespace());
             xml.writeNamespace("i", XSI_NAMESPACE);
+            if (request.requestFields().stream().anyMatch(field -> usesNamespace(field, ARRAYS_NAMESPACE))) {
+                xml.writeNamespace("b", ARRAYS_NAMESPACE);
+            }
+            if (request.requestFields().stream().anyMatch(field -> usesNamespace(field, BILDIRIM_MODEL_NAMESPACE))) {
+                xml.writeNamespace("c", BILDIRIM_MODEL_NAMESPACE);
+            }
             for (HksSoapElement field : request.requestFields()) writeElement(xml, field);
             xml.writeEndElement();
 
@@ -46,19 +54,21 @@ public final class HksSoapEnvelopeWriter {
         }
     }
 
+    private static boolean usesNamespace(HksSoapElement element, String namespace) {
+        return namespace.equals(element.namespace())
+                || element.children().stream().anyMatch(child -> usesNamespace(child, namespace));
+    }
+
     private static void writeElement(XMLStreamWriter xml, HksSoapElement element) throws XMLStreamException {
         String namespace = element.namespace();
         String prefix = namespace == null || namespace.isBlank() ? "a"
-                : namespace.equals("http://schemas.microsoft.com/2003/10/Serialization/Arrays") ? "b" : "a";
+                : namespace.equals(ARRAYS_NAMESPACE) ? "b"
+                : namespace.equals(BILDIRIM_MODEL_NAMESPACE) ? "c" : "a";
         String effectiveNamespace = namespace == null || namespace.isBlank()
                 ? xml.getNamespaceContext().getNamespaceURI("a") : namespace;
+        boolean declareNamespace = !effectiveNamespace.equals(xml.getNamespaceContext().getNamespaceURI(prefix));
         xml.writeStartElement(prefix, element.name(), effectiveNamespace);
-        boolean containsArrayChildren = element.children().stream().anyMatch(child ->
-                "http://schemas.microsoft.com/2003/10/Serialization/Arrays".equals(child.namespace()));
-        if (containsArrayChildren) {
-            xml.writeNamespace("b", "http://schemas.microsoft.com/2003/10/Serialization/Arrays");
-        } else if ("b".equals(prefix)
-                && !effectiveNamespace.equals(xml.getNamespaceContext().getNamespaceURI("b"))) {
+        if (declareNamespace) {
             xml.writeNamespace(prefix, effectiveNamespace);
         }
         if (element.nil()) {

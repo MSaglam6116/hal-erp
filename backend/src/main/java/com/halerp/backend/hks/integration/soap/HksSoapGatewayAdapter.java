@@ -40,12 +40,17 @@ public class HksSoapGatewayAdapter implements HksReferenceGateway, HksQueryGatew
         HksOperation operation = HksOperation.byOperationName(request.queryType())
                 .filter(value -> value.classification() == HksOperationClassification.READ)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown or non-readable HKS query operation"));
-        HksSoapResponse response = invoke(request.accountId(), operation, request.criteria());
+        UUID organizationId = request.organizationId() == null ? currentUser.organizationId() : request.organizationId();
+        HksSoapResponse response = invoke(organizationId, request.accountId(), operation, request.criteria());
         return new QueryResult(response.rows(), response.truncated(), response.envelopeErrorCodes());
     }
 
     public HksSoapResponse invoke(UUID accountId, HksOperation operation, Map<String, String> criteria) {
-        HksAccount account = accountRepository.findByIdAndOrganizationId(accountId, currentUser.organizationId())
+        return invoke(currentUser.organizationId(), accountId, operation, criteria);
+    }
+
+    private HksSoapResponse invoke(UUID organizationId, UUID accountId, HksOperation operation, Map<String, String> criteria) {
+        HksAccount account = accountRepository.findByIdAndOrganizationId(accountId, organizationId)
                 .orElseThrow(HksResourceNotFoundException::new);
         return client.invoke(account, requestFactory.create(operation, criteria));
     }

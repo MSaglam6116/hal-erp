@@ -10,6 +10,8 @@ import java.util.UUID;
 public interface HksReferenceEntryRepository extends JpaRepository<HksReferenceEntry, UUID> {
     boolean existsByOrganizationIdAndAccountIdAndDatasetAndExternalIdAndParentExternalId(
             UUID organizationId, UUID accountId, String dataset, String externalId, String parentExternalId);
+    boolean existsByOrganizationIdAndAccountIdAndDatasetAndExternalIdAndParentExternalIdAndCurrentlyObservedTrue(
+            UUID organizationId, UUID accountId, String dataset, String externalId, String parentExternalId);
     Optional<HksReferenceEntry> findByOrganizationIdAndAccountIdAndDatasetAndExternalIdAndParentExternalId(
             UUID organizationId, UUID accountId, String dataset, String externalId, String parentExternalId);
     List<HksReferenceEntry> findAllByOrganizationIdAndAccountIdAndDatasetAndParentExternalIdOrderByDisplayNameAscExternalIdAsc(

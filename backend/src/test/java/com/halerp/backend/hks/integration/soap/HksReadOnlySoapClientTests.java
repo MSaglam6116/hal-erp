@@ -39,7 +39,7 @@ class HksReadOnlySoapClientTests {
         assertThat(response.toString()).doesNotContain("client-password", "client-service", "client-user");
     }
 
-    @Test void readWriteAccountIsRejectedBeforeNetworkInPhaseTwo() {
+    @Test void readWriteAccountRetainsReadAccessForPhaseFourReconciliation() {
         HksCredentialVault vault = vault();
         HksAccount account = account(vault);
         account.changeMode(com.halerp.backend.hks.domain.HksAccountMode.READ_WRITE);
@@ -51,10 +51,10 @@ class HksReadOnlySoapClientTests {
         HksOperationGuard guard = new HksOperationGuard();
         HksReadOnlySoapClient client = new HksReadOnlySoapClient(guard, vault,
                 new HksReadOnlyTransport(properties, guard, exchange), properties);
-        assertThatThrownBy(() -> client.invoke(account,
-                new HksSoapRequest(HksOperation.ILLER, List.of())))
-                .isInstanceOf(HksIntegrationException.class);
-        assertThat(networkCount).hasValue(0);
+        HksSoapResponse response = client.invoke(account,
+                new HksSoapRequest(HksOperation.BILDIRIM_TURLERI, List.of()));
+        assertThat(response.operation()).isEqualTo(HksOperation.BILDIRIM_TURLERI);
+        assertThat(networkCount).hasValue(1);
     }
 
     @Test void normalizesHttpAuthenticationAndServerErrorsWithoutBodyLeakage() {

@@ -24,6 +24,7 @@
     "test:subscription-purchase": "node --test tests/subscriptionPurchase.test.mjs",
     "test:hks-read-only": "node --test tests/hksReadOnly.test.mjs",
     "test:hks-incoming": "node --test --experimental-test-isolation=none tests/hksIncoming.test.mjs",
+    "test:hks-write": "node --test --experimental-test-isolation=none tests/hksWrite.test.mjs",
     "package:win": "npm run build && electron-builder --win nsis"
   },
   "devDependencies": {

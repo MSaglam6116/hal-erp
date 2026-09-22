@@ -1,7 +1,6 @@
 package com.halerp.backend.hks.integration.soap;
 
 import com.halerp.backend.hks.domain.HksAccount;
-import com.halerp.backend.hks.domain.HksAccountMode;
 import com.halerp.backend.hks.integration.contract.HksOperationGuard;
 import com.halerp.backend.hks.integration.security.HksCredentialVault;
 import com.halerp.backend.hks.integration.security.HksCredentials;
@@ -31,10 +30,8 @@ public class HksReadOnlySoapClient {
             throw new HksIntegrationException(HksFailureCategory.AUTHENTICATION_FAILURE,
                     "HKS account is disabled");
         }
-        if (account.getAccountMode() != HksAccountMode.READ_ONLY) {
-            throw new HksIntegrationException(HksFailureCategory.AUTHENTICATION_FAILURE,
-                    "Phase 2 reads require an HKS account in READ_ONLY mode");
-        }
+        // READ_WRITE widens command eligibility only. Both account modes retain read access,
+        // including the reconciliation reads required after an uncertain write outcome.
         HksCredentials credentials = credentialVault.open(account.encryptedCredentials());
         byte[] envelope = writer.write(request, credentials);
         try {

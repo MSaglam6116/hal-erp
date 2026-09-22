@@ -1,0 +1,16 @@
+package com.halerp.backend.hks.domain;
+
+public enum HksSubmissionOutcome {
+    CONFIRMED,
+    BUSINESS_REJECTION,
+    SOAP_FAULT,
+    HTTP_ERROR,
+    AUTHENTICATION_FAILURE,
+    TLS_ERROR,
+    CONNECTION_FAILURE,
+    TIMEOUT,
+    MALFORMED_RESPONSE,
+    DATA_QUALITY_ERROR,
+    WORKER_CRASH,
+    MAPPING_CHANGED
+}

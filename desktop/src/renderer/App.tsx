@@ -61,6 +61,7 @@ import { PlatformOrganizationDetailPage } from './features/platform/PlatformOrga
 import { PlatformPaymentSettingsPage } from './features/platform/PlatformPaymentSettingsPage'
 import { PlatformSubscriptionOrdersPage } from './features/platform/PlatformSubscriptionOrdersPage'
 import { HksReadOnlyPage } from './features/hks/HksReadOnlyPage'
+import { HksNotificationQueuePage } from './features/hks/HksNotificationQueuePage'
 import { HksIncomingPage } from './features/hks/HksIncomingPage'
 
 export default function App(): React.JSX.Element {
@@ -136,6 +137,7 @@ export default function App(): React.JSX.Element {
         <Route path="definitions/branches/new" element={<NewBranchPage />} />
         <Route path="definitions/branches/:branchId" element={<BranchDetailPage />} />
         <Route path="definitions/hks" element={<HksReadOnlyPage />} />
+        <Route path="definitions/hks-notifications" element={<HksNotificationQueuePage />} />
         <Route path="users" element={<UsersListPage />} />
         <Route path="users/new" element={<NewUserPage />} />
         <Route path="users/:userId" element={<UserDetailPage />} />

@@ -1,18 +1,38 @@
 package com.halerp.backend.hks.application.port;
 
-import java.util.Map;
+import com.halerp.backend.hks.domain.HksNotificationPayload;
+
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 /**
- * HAL-owned future write port. It has no Phase 1 implementation, bean, controller, worker or caller.
- * Phase 4 must invoke it only behind the outbox/reconciliation lifecycle.
+ * HAL-owned mutation port. Its production adapter permits only BildirimServisBildirimKaydet.
  */
 public interface HksCommandGateway {
     CommandResult submit(CommandRequest request);
 
-    record CommandRequest(UUID accountId, UUID localNotificationId, String commandType,
-                          String idempotencyKey, Map<String, String> values) {
-        public CommandRequest { values = values == null ? Map.of() : Map.copyOf(values); }
+    record CommandRequest(UUID organizationId, UUID accountId, UUID localNotificationId,
+                          List<HksNotificationPayload> items) {
+        public CommandRequest {
+            if (organizationId == null || accountId == null || localNotificationId == null) {
+                throw new IllegalArgumentException("HKS command context is required");
+            }
+            items = items == null ? List.of() : List.copyOf(items);
+            if (items.size() != 1) throw new IllegalArgumentException("Exactly one HKS notification item is required");
+        }
+        public static CommandRequest one(UUID organizationId, UUID accountId, UUID localNotificationId,
+                                         HksNotificationPayload payload) {
+            return new CommandRequest(organizationId, accountId, localNotificationId, List.of(payload));
+        }
+        @Override public String toString() {
+            return "CommandRequest[organizationId=" + organizationId + ", accountId=" + accountId
+                    + ", localNotificationId=" + localNotificationId + ", items=REDACTED]";
+        }
     }
-    record CommandResult(String externalUniqueId, String externalKunyeNumber, String outcomeCode) {}
+    record CommandResult(boolean businessSuccess, String processCode, List<String> remoteCodes,
+                         String remoteMessageCode, String externalUniqueId, String externalKunyeNumber,
+                         BigDecimal remoteRusumAmount, String responseHash, Integer httpStatus) {
+        public CommandResult { remoteCodes = remoteCodes == null ? List.of() : List.copyOf(remoteCodes); }
+    }
 }

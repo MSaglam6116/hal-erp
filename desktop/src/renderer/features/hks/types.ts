@@ -52,3 +52,15 @@ export interface HksIncomingImportResult { receivedCount:number; newObservationC
   changedObservationCount:number; truncated:boolean; observationIds:string[] }
 export interface HksWorkplaceMapping { id:string; accountId:string; branchId:string; externalWorkplaceType:string
   externalId:string; displayNameSnapshot:string|null; verificationStatus:string; active:boolean }
+export type HksNotificationStatus = 'DRAFT'|'READY'|'SENDING'|'RETRY_WAIT'|'CONFIRMED'|'FAILED_FINAL'|
+  'UNKNOWN_OUTCOME'|'REQUIRES_REVIEW'|'CANCELLED_BEFORE_SEND'
+export interface HksNotification { id:string; accountId:string; branchId:string; sourceType:string; sourceId:string
+  commandVersion:number; status:HksNotificationStatus; attemptCount:number; nextAttemptAt:string|null
+  lastErrorCategory:string|null; lastErrorCode:string|null; confirmedAt:string|null
+  returnedUniqueId:string|null; returnedKunyeNo:string|null; returnedRusumMiktari:string|null
+  createdAt:string; updatedAt:string }
+export interface HksSubmissionAttempt { id:string; attemptNumber:number; claimedAt:string; dispatchStartedAt:string|null
+  completedAt:string|null; deliveryCertainty:string; outcome:string|null; httpStatus:number|null
+  returnedKunyeNo:string|null; returnedRusumMiktari:string|null; retryDecision:string|null
+  failureCategory:string|null; failureCode:string|null }
+export interface HksWriteRuntimeStatus { dispatchEnabled:boolean; schedulingEnabled:boolean }

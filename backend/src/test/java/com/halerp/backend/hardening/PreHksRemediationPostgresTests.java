@@ -15,6 +15,9 @@ import com.halerp.backend.financial.domain.PaymentMethod;
 import com.halerp.backend.hks.api.dto.*;
 import com.halerp.backend.hks.application.*;
 import com.halerp.backend.hks.domain.HksAccountMode;
+import com.halerp.backend.hks.domain.HksNotificationStatus;
+import com.halerp.backend.hks.integration.soap.HksWriteProperties;
+import com.halerp.backend.hks.persistence.HksNotificationRepository;
 import com.halerp.backend.inventory.api.dto.*;
 import com.halerp.backend.inventory.application.StockAdjustmentService;
 import com.halerp.backend.inventory.application.StockTransferService;
@@ -74,6 +77,9 @@ class PreHksRemediationPostgresTests {
     @Autowired ConsignmentReceiptService consignments;
     @Autowired HksAccountService hksAccounts;
     @Autowired HksWorkplaceMappingService hksWorkplaces;
+    @Autowired HksNotificationRepository hksNotifications;
+    @Autowired HksDispatchTransactions hksDispatch;
+    @Autowired HksWriteProperties hksWriteProperties;
     @Autowired SaleService sales;
     @Autowired StockAdjustmentService adjustments;
     @Autowired StockTransferService transfers;
@@ -90,7 +96,7 @@ class PreHksRemediationPostgresTests {
         // JPA qualifies its tables; JDBC uses SET LOCAL inside transaction() below.
         properties.add("spring.datasource.hikari.connection-init-sql", () -> "SET search_path TO public");
         properties.add("spring.jpa.properties.hibernate.default_schema", () -> schema);
-        // The context starts at V38 so the test can rehearse V39 through V42 against populated data.
+        // The context starts at V38 so the test can rehearse V39 through V43 against populated data.
         // Entity SQL is used only after the explicit upgrade in @BeforeAll.
         properties.add("spring.jpa.hibernate.ddl-auto", () -> "none");
         properties.add("spring.flyway.target", () -> "38");
@@ -144,9 +150,9 @@ class PreHksRemediationPostgresTests {
         });
         upgradeBefore = snapshotBusinessTables();
         removeV40CompatibilityColumnsBeforeMigration();
-        var flyway = Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).target("42").load();
+        var flyway = Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).target("43").load();
         assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("38");
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(5);
         upgradeAfter = snapshotBusinessTables();
         assertThat(upgradeAfter).isEqualTo(upgradeBefore);
         assertThat(jdbc.queryForObject("select count(*) from " + schema + ".create_submissions", Long.class)).isZero();
@@ -163,11 +169,15 @@ class PreHksRemediationPostgresTests {
         assertThat(jdbc.queryForObject("select count(*) from " + schema + ".inbound_shipment_drafts", Long.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from " + schema + ".inbound_shipment_lines", Long.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from " + schema + ".inbound_shipment_sources", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from " + schema + ".hks_notifications", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from " + schema + ".hks_submission_attempts", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from " + schema + ".hks_notification_status_history", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from " + schema + ".hks_reconciliation_attempts", Long.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from " + schema + ".lots where acquisition_type <> 'PURCHASE'", Long.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from " + schema + ".branches where operating_mode_policy <> 'TRADER_ONLY' or default_business_mode <> 'TRADER'", Long.class)).isZero();
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
-        System.out.println("V42_UPGRADE: populated V38 -> V42 applied 4; historical business rows preserved; Phase 1/2/3 tables empty; lot/branch defaults verified; validate OK; repeat 0. Tables=" + upgradeBefore);
+        System.out.println("V43_UPGRADE: populated V38 -> V43 applied 5; historical business rows preserved; Phase 1/2/3/4 tables empty; lot/branch defaults verified; validate OK; repeat 0. Tables=" + upgradeBefore);
     }
 
     private void installV40CompatibilityColumnsForFixture() {
@@ -188,7 +198,7 @@ class PreHksRemediationPostgresTests {
         jdbc.execute("alter table " + schema + ".goods_receipts drop column inbound_shipment_draft_id");
     }
 
-    @Test void populatedV38UpgradeToV42PreservesEveryExistingBusinessRow() {
+    @Test void populatedV38UpgradeToV43PreservesEveryExistingBusinessRow() {
         assertThat(upgradeAfter).isEqualTo(upgradeBefore);
         for (String table : List.of("customers", "producers", "goods_receipts", "sales", "inventory_movements", "financial_movements", "organization_subscriptions"))
             assertThat(upgradeBefore.get(table)).as(table).doesNotStartWith("0:");
@@ -196,7 +206,7 @@ class PreHksRemediationPostgresTests {
 
     private Map<String, String> snapshotBusinessTables() {
         Map<String, String> result = new TreeMap<>();
-        var tables = jdbc.queryForList("select table_name from information_schema.tables where table_schema=? and table_type='BASE TABLE' and table_name not in ('flyway_schema_history','create_submissions','consignment_receipts','consignment_receipt_items','hks_accounts','hks_workplace_mappings','hks_reference_entries','hks_reference_sync_states','hks_product_mappings','hks_incoming_observations','inbound_shipment_drafts','inbound_shipment_lines','inbound_shipment_sources') order by table_name", String.class, schema);
+        var tables = jdbc.queryForList("select table_name from information_schema.tables where table_schema=? and table_type='BASE TABLE' and table_name not in ('flyway_schema_history','create_submissions','consignment_receipts','consignment_receipt_items','hks_accounts','hks_workplace_mappings','hks_reference_entries','hks_reference_sync_states','hks_product_mappings','hks_incoming_observations','inbound_shipment_drafts','inbound_shipment_lines','inbound_shipment_sources','hks_notifications','hks_submission_attempts','hks_notification_status_history','hks_reconciliation_attempts') order by table_name", String.class, schema);
         for (String table : tables) {
             if (!table.matches("[a-z_]+")) throw new IllegalStateException("Unexpected test table");
             // Only count/hash output is materialized; no credentials or row payloads leave the database.
@@ -513,10 +523,82 @@ class PreHksRemediationPostgresTests {
         transaction(f, () -> sales.complete(saved.id()));
     }
 
-    @Test void flywayRestartValidatesV42AndDoesNotReapplyIt() {
+    @Test void flywayRestartValidatesV43AndDoesNotReapplyIt() {
         var flyway = Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).load();
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
+    }
+
+    @Test void phaseFourClaimQuerySkipsLockedCommandAndRetainsTenantScope() throws Exception {
+        Fixture owner = fixture();
+        Fixture foreign = fixture();
+        var producer = transaction(owner, () -> producers.create(owner.org, producer("Claim fixture producer")));
+        UUID product = product(owner);
+        var receipt = transaction(owner, () -> receipts.create(owner.branch, receipt(producer.id(), product, "1")));
+        var account = transaction(owner, () -> hksAccounts.create(new CreateHksAccountRequest(
+                "Claim fixture HKS", "LOCAL-TEST-PROFILE", new HksCredentialsRequest("synthetic-user", "synthetic-password", "synthetic-service"))));
+        transaction(owner, () -> {
+            hksAccounts.changeMode(account.id(), new UpdateHksAccountModeRequest(HksAccountMode.READ_WRITE));
+            hksAccounts.changeEnabled(account.id(), new UpdateHksAccountEnabledRequest(true));
+            UUID notification = UUID.randomUUID();
+            jdbc.update("""
+                    insert into hks_notifications(id,organization_id,account_id,branch_id,source_type,source_id,
+                    command_version,business_command_key,payload_hash,mapping_snapshot_hash,payload_schema_version,
+                    payload_ciphertext,payload_nonce,payload_format_version,payload_key_version,status,attempt_count,
+                    next_attempt_at,created_by_user_id,approved_by_user_id,approved_at,created_at,updated_at,version)
+                    values(?,?,?,?,'GOODS_RECEIPT',?,1,?,?,?,1,?,?,1,1,'READY',0,now(),?,?,now(),now(),now(),0)
+                    """, notification, owner.org, account.id(), owner.branch, receipt.id(),
+                    "a".repeat(64), "b".repeat(64), "c".repeat(64), new byte[17], new byte[12], owner.actor, owner.actor);
+            assertThat(hksNotifications.claimCandidates(java.time.Instant.now().plusSeconds(1), 10))
+                    .extracting(com.halerp.backend.hks.domain.HksNotification::getId).contains(notification);
+            return null;
+        });
+        transaction(foreign, () -> {
+            assertThat(hksNotifications.findAllByOrganizationIdOrderByCreatedAtDesc(foreign.org)).isEmpty();
+            return null;
+        });
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(() -> transaction(owner, () -> {
+                assertThat(hksNotifications.claimCandidates(java.time.Instant.now().plusSeconds(1), 10)).hasSize(1);
+                locked.countDown();
+                try { assertThat(release.await(10, TimeUnit.SECONDS)).isTrue(); }
+                catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }
+                return null;
+            }));
+            assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+            var second = workers.submit(() -> transaction(owner, () -> hksNotifications.claimCandidates(
+                    java.time.Instant.now().plusSeconds(1), 10).size()));
+            assertThat(second.get(10, TimeUnit.SECONDS)).isZero();
+            release.countDown();
+            first.get(10, TimeUnit.SECONDS);
+        } finally { release.countDown(); }
+        hksWriteProperties.setDispatchEnabled(true);
+        try {
+            var claim = transaction(owner, () -> hksDispatch.claimEligible()).getFirst();
+            transaction(owner, () -> {
+                assertThat(jdbc.queryForObject("select status from hks_notifications where id=?", String.class,
+                        claim.notificationId())).isEqualTo("SENDING");
+                assertThat(jdbc.queryForObject("select count(*) from hks_submission_attempts where notification_id=?",
+                        Long.class, claim.notificationId())).isEqualTo(1);
+                jdbc.update("update hks_notifications set lease_until=now()-interval '1 second' where id=?", claim.notificationId());
+                return null;
+            });
+            assertThat(transaction(owner, () -> hksDispatch.recoverExpired())).isEqualTo(1);
+            assertThat(transaction(owner, () -> hksNotifications.findByIdAndOrganizationId(claim.notificationId(), owner.org)
+                    .orElseThrow().getStatus())).isEqualTo(HksNotificationStatus.RETRY_WAIT);
+            var secondClaim = transaction(owner, () -> hksDispatch.claimEligible()).getFirst();
+            assertThat(transaction(owner, () -> hksDispatch.markDispatchStarted(secondClaim))).isTrue();
+            transaction(owner, () -> {
+                jdbc.update("update hks_notifications set lease_until=now()-interval '1 second' where id=?", claim.notificationId());
+                return null;
+            });
+            assertThat(transaction(owner, () -> hksDispatch.recoverExpired())).isEqualTo(1);
+            assertThat(transaction(owner, () -> hksNotifications.findByIdAndOrganizationId(claim.notificationId(), owner.org)
+                    .orElseThrow().getStatus())).isEqualTo(HksNotificationStatus.UNKNOWN_OUTCOME);
+            assertThat(transaction(owner, () -> hksDispatch.claimEligible())).isEmpty();
+        } finally { hksWriteProperties.setDispatchEnabled(false); }
     }
 
     private <T> T replay(Fixture f, String operation, Object request, Class<T> type, Supplier<T> create) {

@@ -1,0 +1,10 @@
+package com.halerp.backend.hks.domain;
+
+public enum HksReconciliationDecision {
+    CONFIRMED,
+    NO_MATCH_REQUIRES_REVIEW,
+    MULTIPLE_MATCHES_REQUIRES_REVIEW,
+    CONFLICT_REQUIRES_REVIEW,
+    MISSING_CORRELATION_REQUIRES_REVIEW,
+    QUERY_FAILED_REMAINS_UNKNOWN
+}

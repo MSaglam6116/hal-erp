@@ -5,8 +5,8 @@ import test from 'node:test'
 const page=readFileSync(new URL('../src/renderer/features/hks/HksReadOnlyPage.tsx',import.meta.url),'utf8')
 const api=readFileSync(new URL('../src/renderer/features/hks/api.ts',import.meta.url),'utf8')
 const app=readFileSync(new URL('../src/renderer/App.tsx',import.meta.url),'utf8')
-test('HKS surface is visibly read-only and has no write operation',()=>{
-  assert.ok(page.includes('HKS Salt-Okuma Merkezi'))
+test('HKS query surface remains visibly read-only and has no direct send operation',()=>{
+  assert.ok(page.includes('HKS Ayarları ve Salt-Okuma Sorguları'))
   assert.ok(page.includes('SALT-OKUMA'))
   assert.ok(!page.includes('Bildirim Gönder'))
   assert.ok(!api.includes('BildirimKaydet'))

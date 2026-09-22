@@ -1,5 +1,5 @@
 import { apiRequest } from '../../api/client'
-import type { HksAccount, HksHealth, HksIncomingImportResult, HksIncomingObservation, HksQueryResult, HksQueryType, HksReferenceSync, InboundDiscrepancyReason, InboundReceiptType, InboundShipmentDraft } from './types'
+import type { HksAccount, HksHealth, HksIncomingImportResult, HksIncomingObservation, HksNotification, HksSubmissionAttempt, HksWriteRuntimeStatus, HksQueryResult, HksQueryType, HksReferenceSync, InboundDiscrepancyReason, InboundReceiptType, InboundShipmentDraft } from './types'
 
 interface Credentials { username:string; password:string; servicePassword:string }
 export const hksApi = {
@@ -12,6 +12,17 @@ export const hksApi = {
     method:'PATCH',body:JSON.stringify({enabled})}),
   forceReadOnly: (id:string) => apiRequest<HksAccount>(`/api/hks/accounts/${id}/mode`,{
     method:'PATCH',body:JSON.stringify({mode:'READ_ONLY'})}),
+  setAccountMode: (id:string,mode:'READ_ONLY'|'READ_WRITE') => apiRequest<HksAccount>(`/api/hks/accounts/${id}/mode`,{
+    method:'PATCH',body:JSON.stringify({mode})}),
+  notifications: () => apiRequest<HksNotification[]>('/api/hks/notifications'),
+  notificationAttempts: (id:string) => apiRequest<HksSubmissionAttempt[]>(`/api/hks/notifications/${id}/attempts`),
+  writeRuntimeStatus: () => apiRequest<HksWriteRuntimeStatus>('/api/hks/notifications/runtime-write-status'),
+  approveNotification: (id:string) => apiRequest<HksNotification>(`/api/hks/notifications/${id}/approve`,{method:'POST'}),
+  cancelNotification: (id:string,reason:string) => apiRequest<HksNotification>(`/api/hks/notifications/${id}/cancel`,{
+    method:'POST',body:JSON.stringify({reason})}),
+  reconcileNotification: (id:string) => apiRequest<HksNotification>(`/api/hks/notifications/${id}/reconcile`,{method:'POST'}),
+  approveSafeRetry: (id:string,reason:string) => apiRequest<HksNotification>(`/api/hks/notifications/${id}/safe-retry-approval`,{
+    method:'POST',body:JSON.stringify({reason})}),
   health: (id:string) => apiRequest<HksHealth>(`/api/hks/accounts/${id}/connection-check`,{method:'POST'}),
   sync: (id:string,dataset:string,criteria:Record<string,string>) => apiRequest<HksReferenceSync>(
     `/api/hks/accounts/${id}/references/${dataset}/sync`,{method:'POST',body:JSON.stringify({criteria})}),

@@ -10,25 +10,25 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.*;
 
 class HksPhase2BoundaryTests {
-    @Test void readOnlyHksCodeHasNoOperationalOrFinancialRepositoryDependency() throws Exception {
-        String source = hksJavaSources();
+    @Test void phaseTwoReadAdapterHasNoOperationalOrFinancialRepositoryDependency() throws Exception {
+        String source = readOnlySources();
         assertThat(source).doesNotContain(
                 "GoodsReceiptRepository", "ConsignmentReceiptRepository", "LotRepository",
                 "InventoryMovementRepository", "SaleRepository", "FinancialMovementRepository",
                 "ProducerPaymentRepository", "CustomerCollectionRepository");
     }
 
-    @Test void phaseThreeToFiveAggregatesAndWriteRuntimeDoNotExist() throws Exception {
+    @Test void phaseFiveAggregatesRemainAbsentAndPhaseTwoReadTransportStillBlocksWrites() throws Exception {
         List<String> fileNames;
         try (var files = Files.walk(Path.of("src/main/java/com/halerp/backend/hks"))) {
             fileNames = files.filter(Files::isRegularFile).map(path -> path.getFileName().toString()).toList();
         }
         assertThat(fileNames).noneMatch(name -> name.startsWith("HksKunye")
-                || name.startsWith("HksNotification") || name.startsWith("HksSubmissionAttempt")
-                || name.contains("Outbox") || name.contains("Settlement") || name.contains("Rusum"));
-        String source = hksJavaSources();
+                || name.contains("Settlement") || name.contains("Rusum"));
+        String source = readOnlySources();
         assertThat(source).doesNotContain("implements HksCommandGateway", "BildirimKaydetController",
                 "WebClient", "RestClient", "URLConnection");
+        assertThat(source).contains("HksOperationGuard");
     }
 
     @Test void migrationAndConfigurationKeepPhaseTwoBoundaryAndFlywayValidation() throws Exception {
@@ -46,6 +46,16 @@ class HksPhase2BoundaryTests {
             for (Path path : files.filter(Files::isRegularFile).filter(path -> path.toString().endsWith(".java")).toList()) {
                 result.append(Files.readString(path, StandardCharsets.UTF_8));
             }
+        }
+        return result.toString();
+    }
+
+    private static String readOnlySources() throws IOException {
+        StringBuilder result = new StringBuilder();
+        for (String name : List.of("HksReadOnlyTransport.java", "HksReadOnlySoapClient.java",
+                "HksSoapGatewayAdapter.java", "HksSoapRequestFactory.java")) {
+            result.append(Files.readString(Path.of("src/main/java/com/halerp/backend/hks/integration/soap", name),
+                    StandardCharsets.UTF_8));
         }
         return result.toString();
     }
