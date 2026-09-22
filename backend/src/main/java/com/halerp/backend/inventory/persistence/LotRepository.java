@@ -52,4 +52,10 @@ public interface LotRepository extends JpaRepository<Lot, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select lot from Lot lot where lot.openingInventory.id=:openingId")
     Optional<Lot> findByOpeningInventoryIdForUpdate(@Param("openingId") UUID openingId);
+
+    Optional<Lot> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select lot from Lot lot where lot.id=:id and lot.organization.id=:organizationId")
+    Optional<Lot> findForUpdate(@Param("id") UUID id, @Param("organizationId") UUID organizationId);
 }
