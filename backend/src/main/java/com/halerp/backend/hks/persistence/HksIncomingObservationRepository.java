@@ -16,6 +16,8 @@ public interface HksIncomingObservationRepository extends JpaRepository<HksIncom
 
     List<HksIncomingObservation> findAllByIdInAndOrganizationId(Collection<UUID> ids, UUID organizationId);
 
+    Optional<HksIncomingObservation> findByIdAndOrganizationIdAndAccountId(UUID id, UUID organizationId, UUID accountId);
+
     List<HksIncomingObservation> findAllByOrganizationIdAndAccountIdOrderByObservedAtDescIdDesc(
             UUID organizationId, UUID accountId, Pageable pageable);
 

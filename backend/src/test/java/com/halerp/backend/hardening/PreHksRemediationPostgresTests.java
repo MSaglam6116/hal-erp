@@ -524,7 +524,12 @@ class PreHksRemediationPostgresTests {
     }
 
     @Test void flywayRestartValidatesV43AndDoesNotReapplyIt() {
-        var flyway = Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).load();
+        // This schema is deliberately frozen at V43 by the class fixture above to rehearse the
+        // populated V38->V43 upgrade in isolation. Pin the same target("43") here so later,
+        // legitimately-pending migrations (e.g. V44+) are neither validated as out-of-place nor
+        // executed by this restart check; only V43's own checksum and non-reapplication are proven.
+        var flyway = Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).target("43").load();
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("43");
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
     }
