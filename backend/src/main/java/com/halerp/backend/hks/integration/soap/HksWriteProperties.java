@@ -10,6 +10,14 @@ import java.time.Duration;
 public class HksWriteProperties {
     private boolean dispatchEnabled;
     private boolean schedulingEnabled;
+    /**
+     * Fail-closed, source-specific kill switch for {@code SALE_KUNYE_ALLOCATION} notifications
+     * (Phase 5D). The official outbound HKS sales contract is unverified, so sale notifications
+     * must stay local-only - never claimed, never dispatched, never retried - even when
+     * {@link #dispatchEnabled} is already true for the established incoming-goods source types.
+     * Defaults to {@code false}; must be explicitly enabled once the outbound contract is verified.
+     */
+    private boolean saleDispatchEnabled;
     private Duration pollInterval = Duration.ofSeconds(30);
     private int claimBatchSize = 10;
     private Duration leaseDuration = Duration.ofMinutes(2);
@@ -22,6 +30,8 @@ public class HksWriteProperties {
     public void setDispatchEnabled(boolean value) { dispatchEnabled = value; }
     public boolean isSchedulingEnabled() { return schedulingEnabled; }
     public void setSchedulingEnabled(boolean value) { schedulingEnabled = value; }
+    public boolean isSaleDispatchEnabled() { return saleDispatchEnabled; }
+    public void setSaleDispatchEnabled(boolean value) { saleDispatchEnabled = value; }
     public Duration getPollInterval() { return pollInterval; }
     public void setPollInterval(Duration value) { pollInterval = positive(value, "poll interval"); }
     public int getClaimBatchSize() { return claimBatchSize; }

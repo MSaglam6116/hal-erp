@@ -14,6 +14,22 @@ public interface HksKunyeAllocationLotBindingRepository extends JpaRepository<Hk
             UUID organizationId, UUID kunyeAllocationId);
 
     /**
+     * The full sum of physical evidence recorded against one specific allocation, regardless of
+     * which lot(s) it was drawn from. {@code allocatePhysicalBindings} only ever persists bindings
+     * as an all-or-nothing set that exactly covers {@code HksKunyeAllocation.allocatedQuantity} (it
+     * throws before persisting anything if it cannot fully cover the requested amount), so this sum
+     * is structurally either zero or exactly the allocated quantity - but callers that gate a later,
+     * separate action (such as HKS dispatch eligibility) on "this allocation is provably backed"
+     * should recompute and compare this sum explicitly rather than trusting mere row existence,
+     * since existence alone does not by itself prove the recorded amount still covers the current
+     * allocated quantity if that invariant were ever violated by a future change.
+     */
+    @Query("select coalesce(sum(binding.boundQuantity), 0) from HksKunyeAllocationLotBinding binding "
+            + "where binding.organization.id=:organizationId and binding.kunyeAllocation.id=:kunyeAllocationId")
+    BigDecimal sumBoundQuantityForAllocation(@Param("organizationId") UUID organizationId,
+            @Param("kunyeAllocationId") UUID kunyeAllocationId);
+
+    /**
      * The actual provable ceiling on how much of one physical delivery row remains unclaimed:
      * the row's own quantity minus every binding against it so far, across every künye. This -
      * not a per-künye or per-sale-item aggregate - is what prevents two künyes sharing an

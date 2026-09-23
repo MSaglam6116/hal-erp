@@ -44,6 +44,7 @@ public class HksLotAssociationService {
     private final HksLotAssociationRepository repository;
     private final HksKunyeRepository kunyeRepository;
     private final HksKunyeAllocationRepository kunyeAllocationRepository;
+    private final HksKunyeAllocationLotBindingRepository kunyeAllocationBindingRepository;
     private final LotRepository lotRepository;
     private final HksAccountRepository accountRepository;
     private final HksWorkplaceMappingRepository workplaceMappingRepository;
@@ -53,12 +54,14 @@ public class HksLotAssociationService {
 
     public HksLotAssociationService(HksLotAssociationRepository repository, HksKunyeRepository kunyeRepository,
             HksKunyeAllocationRepository kunyeAllocationRepository,
+            HksKunyeAllocationLotBindingRepository kunyeAllocationBindingRepository,
             LotRepository lotRepository, HksAccountRepository accountRepository,
             HksWorkplaceMappingRepository workplaceMappingRepository, CurrentUser currentUser,
             EntityManager entityManager, AuditService auditService) {
         this.repository = repository;
         this.kunyeRepository = kunyeRepository;
         this.kunyeAllocationRepository = kunyeAllocationRepository;
+        this.kunyeAllocationBindingRepository = kunyeAllocationBindingRepository;
         this.lotRepository = lotRepository;
         this.accountRepository = accountRepository;
         this.workplaceMappingRepository = workplaceMappingRepository;
@@ -125,7 +128,10 @@ public class HksLotAssociationService {
         HksKunye kunye = kunyeRepository.findForUpdate(previous.getKunye().getId(), organizationId)
                 .orElseThrow(HksResourceNotFoundException::new);
         BigDecimal reduction = previous.getAssociatedQuantity().subtract(request.quantity());
-        if (reduction.signum() > 0) requireCapacityStillCoversOccupiedAllocations(organizationId, kunye, reduction);
+        if (reduction.signum() > 0) {
+            requireCapacityStillCoversOccupiedAllocations(organizationId, kunye, reduction);
+            requireNewQuantityStillCoversConfirmedBindingsForThisLot(organizationId, previous, request.quantity());
+        }
         AppUser actor = entityManager.getReference(AppUser.class, currentUser.userId());
         previous.supersedeWithCorrection(actor, request.reason(), Instant.now());
         HksLotAssociation corrected = new HksLotAssociation(previous.getOrganization(), previous.getAccount(),
@@ -199,6 +205,28 @@ public class HksLotAssociationService {
             throw new HksConfigurationConflictException(
                     "Releasing or correcting this association would drop the künye's provable capacity "
                             + "below its already-occupied regulatory allocations");
+        }
+    }
+
+    /**
+     * Phase 5D cross-phase check: a downward correction must never leave an ACTIVE association
+     * asserting <em>less</em> quantity than what has already been permanently CONFIRMED against it
+     * for this exact künye/lot pair (see {@code HksKunyeAllocationLotBindingRepository
+     * #sumBoundQuantityForKunyeAndLot}). This is intentionally asymmetric with {@code release()},
+     * which is allowed to drop coverage to zero unconditionally: a RELEASED row makes no ongoing
+     * claim at all, so it can never contradict history, whereas a corrected row remains ACTIVE and
+     * would otherwise assert a smaller ceiling than the amount already proven against it - an
+     * internally-contradictory live record, not merely a historical one. Existing bindings are
+     * never touched or invalidated either way; this only blocks the correction itself.
+     */
+    private void requireNewQuantityStillCoversConfirmedBindingsForThisLot(UUID organizationId,
+            HksLotAssociation previous, BigDecimal newQuantity) {
+        BigDecimal alreadyConfirmedBound = kunyeAllocationBindingRepository.sumBoundQuantityForKunyeAndLot(
+                organizationId, previous.getKunye().getId(), previous.getLot().getId());
+        if (newQuantity.compareTo(alreadyConfirmedBound) < 0) {
+            throw new HksConfigurationConflictException(
+                    "This correction would reduce the association below physical evidence already "
+                            + "confirmed against this exact künye/lot pair");
         }
     }
 

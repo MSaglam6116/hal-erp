@@ -17,6 +17,7 @@ import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -36,6 +37,8 @@ public class HksNotificationService {
     private final GoodsReceiptRepository goodsReceipts;
     private final ConsignmentReceiptRepository consignments;
     private final InboundShipmentDraftRepository inboundDrafts;
+    private final HksKunyeAllocationRepository kunyeAllocations;
+    private final HksKunyeAllocationLotBindingRepository kunyeAllocationBindings;
     private final HksSubmissionPayloadVault payloadVault;
     private final CurrentUser current;
     private final AuditService audit;
@@ -47,13 +50,15 @@ public class HksNotificationService {
             HksAccountRepository accounts, HksProductMappingRepository productMappings,
             HksWorkplaceMappingRepository workplaceMappings, HksReferenceEntryRepository references,
             GoodsReceiptRepository goodsReceipts, ConsignmentReceiptRepository consignments,
-            InboundShipmentDraftRepository inboundDrafts, HksSubmissionPayloadVault payloadVault,
+            InboundShipmentDraftRepository inboundDrafts, HksKunyeAllocationRepository kunyeAllocations,
+            HksKunyeAllocationLotBindingRepository kunyeAllocationBindings, HksSubmissionPayloadVault payloadVault,
             CurrentUser current, AuditService audit, EntityManager entityManager) {
         this.notifications = notifications; this.attempts = attempts; this.history = history;
         this.reconciliations = reconciliations;
         this.accounts = accounts; this.productMappings = productMappings; this.workplaceMappings = workplaceMappings;
         this.references = references; this.goodsReceipts = goodsReceipts; this.consignments = consignments;
-        this.inboundDrafts = inboundDrafts; this.payloadVault = payloadVault; this.current = current;
+        this.inboundDrafts = inboundDrafts; this.kunyeAllocations = kunyeAllocations;
+        this.kunyeAllocationBindings = kunyeAllocationBindings; this.payloadVault = payloadVault; this.current = current;
         this.audit = audit; this.entityManager = entityManager;
     }
 
@@ -62,7 +67,7 @@ public class HksNotificationService {
         UUID organizationId = current.organizationId();
         HksAccount account = accounts.findByIdForUpdate(request.accountId(), organizationId)
                 .orElseThrow(HksResourceNotFoundException::new);
-        Source source = source(request.sourceType(), request.sourceId(), organizationId);
+        Source source = source(request.sourceType(), request.sourceId(), organizationId, account.getId(), request.payload());
         HksProductMapping productMapping = productMappings.findForUpdate(request.productMappingId(), organizationId)
                 .orElseThrow(HksResourceNotFoundException::new);
         validateProductMapping(account, productMapping, request.payload());
@@ -185,7 +190,8 @@ public class HksNotificationService {
         return notifications.findForUpdate(id, current.organizationId()).orElseThrow(HksResourceNotFoundException::new);
     }
 
-    private Source source(HksNotificationSourceType type, UUID id, UUID organizationId) {
+    private Source source(HksNotificationSourceType type, UUID id, UUID organizationId, UUID accountId,
+            HksNotificationPayload payload) {
         return switch (type) {
             case GOODS_RECEIPT -> {
                 GoodsReceipt value = goodsReceipts.findById(id).filter(item -> organizationId.equals(item.getOrganization().getId()))
@@ -201,6 +207,32 @@ public class HksNotificationService {
                 InboundShipmentDraft value = inboundDrafts.findByIdAndOrganizationId(id, organizationId)
                         .orElseThrow(HksResourceNotFoundException::new);
                 yield new Source(value.getBranch());
+            }
+            case SALE_KUNYE_ALLOCATION -> {
+                // Phase 5D: never accept local reservation or confirmation as proof that HKS has
+                // actually been told - this only gates which already-CONFIRMED, physically-bound
+                // allocations are even ELIGIBLE to enter the same durable DRAFT->READY->SENDING->
+                // CONFIRMED outbox lifecycle every other source type already goes through. Actual
+                // delivery certainty still comes only from a real HksSubmissionAttempt outcome.
+                HksKunyeAllocation allocation = kunyeAllocations.findByIdAndOrganizationId(id, organizationId)
+                        .orElseThrow(HksResourceNotFoundException::new);
+                if (!allocation.getAccount().getId().equals(accountId)) throw new HksResourceNotFoundException();
+                if (allocation.getStatus() != HksKunyeAllocationStatus.CONFIRMED) {
+                    throw new HksInvalidRequestException(
+                            "Only a CONFIRMED regulatory allocation can be notified to HKS");
+                }
+                // Full recorded quantity, not merely "a row exists": see
+                // HksKunyeAllocationLotBindingRepository#sumBoundQuantityForAllocation.
+                BigDecimal boundQuantity = kunyeAllocationBindings.sumBoundQuantityForAllocation(organizationId, allocation.getId());
+                if (boundQuantity.compareTo(allocation.getAllocatedQuantity()) < 0) {
+                    throw new HksInvalidRequestException(
+                            "A CONFIRMED allocation requires fully-recorded immutable physical lot binding evidence before it can be notified");
+                }
+                if (payload.goods().quantity().compareTo(allocation.getAllocatedQuantity()) != 0) {
+                    throw new HksInvalidRequestException(
+                            "Notified quantity must exactly match the confirmed regulatory allocation quantity");
+                }
+                yield new Source(allocation.getSaleItem().getSale().getBranch());
             }
         };
     }

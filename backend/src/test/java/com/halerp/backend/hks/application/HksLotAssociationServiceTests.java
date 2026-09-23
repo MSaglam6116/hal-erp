@@ -236,6 +236,63 @@ class HksLotAssociationServiceTests {
         verify(fixture.repository, never()).saveAndFlush(any());
     }
 
+    @Test void correctRejectsADownwardChangeThatWouldDropBelowAlreadyConfirmedBindingsForThisLot() {
+        // Phase 5D cross-phase gap: Phase 5C's per-künye/per-lot binding ceiling means a künye's
+        // ACTIVE association quantity for a specific lot can already have CONFIRMED regulatory
+        // evidence resting on it (an immutable HksKunyeAllocationLotBinding). A downward correction
+        // must not leave the ACTIVE row asserting less than that already-proven amount, even when
+        // künye-wide capacity (checked separately) would otherwise allow it.
+        Fixture fixture = new Fixture();
+        HksKunye kunye = fixture.kunye();
+        Lot lot = fixture.lot(new BigDecimal("100.000"), UnitOfMeasure.KG);
+        HksLotAssociation previous = new HksLotAssociation(fixture.organization, fixture.account, kunye, lot,
+                new BigDecimal("10.000"), UnitOfMeasure.KG, null, fixture.actor);
+        UUID previousId = UUID.randomUUID();
+        ReflectionTestUtils.setField(previous, "id", previousId);
+        when(fixture.repository.findForUpdate(previousId, fixture.organizationId)).thenReturn(Optional.of(previous));
+        when(fixture.lotRepository.findForUpdate(lot.getId(), fixture.organizationId)).thenReturn(Optional.of(lot));
+        when(fixture.repository.sumActiveQuantityForLot(fixture.organizationId, lot.getId(), previousId))
+                .thenReturn(BigDecimal.ZERO);
+        // Künye-wide capacity easily allows this correction (nothing else occupies capacity)...
+        fixture.stubKunyeLockAndCapacity(kunye, new BigDecimal("10.000"), BigDecimal.ZERO);
+        // ...but 7kg of this exact (künye, lot) pair is already CONFIRMED-bound, so correcting down
+        // to 5kg would leave the ACTIVE row asserting less than what has already been proven.
+        when(fixture.kunyeAllocationBindingRepository.sumBoundQuantityForKunyeAndLot(
+                fixture.organizationId, kunye.getId(), lot.getId())).thenReturn(new BigDecimal("7.000"));
+
+        assertThatThrownBy(() -> fixture.service.correct(previousId,
+                new CorrectHksLotAssociationRequest(new BigDecimal("5.000"), UnitOfMeasure.KG, "Measured quantity was wrong")))
+                .isInstanceOf(HksConfigurationConflictException.class);
+        assertThat(previous.getStatus()).isEqualTo(HksLotAssociationStatus.ACTIVE);
+        verify(fixture.repository, never()).saveAndFlush(any());
+    }
+
+    @Test void correctSucceedsWhenNewQuantityExactlyEqualsAlreadyConfirmedBindingsForThisLot() {
+        // Boundary companion: shrinking exactly down to (never below) the already-confirmed amount
+        // must be allowed - the guard is "not less than", not "must stay above".
+        Fixture fixture = new Fixture();
+        HksKunye kunye = fixture.kunye();
+        Lot lot = fixture.lot(new BigDecimal("100.000"), UnitOfMeasure.KG);
+        HksLotAssociation previous = new HksLotAssociation(fixture.organization, fixture.account, kunye, lot,
+                new BigDecimal("10.000"), UnitOfMeasure.KG, null, fixture.actor);
+        UUID previousId = UUID.randomUUID();
+        ReflectionTestUtils.setField(previous, "id", previousId);
+        when(fixture.repository.findForUpdate(previousId, fixture.organizationId)).thenReturn(Optional.of(previous));
+        when(fixture.lotRepository.findForUpdate(lot.getId(), fixture.organizationId)).thenReturn(Optional.of(lot));
+        when(fixture.repository.sumActiveQuantityForLot(fixture.organizationId, lot.getId(), previousId))
+                .thenReturn(BigDecimal.ZERO);
+        fixture.stubKunyeLockAndCapacity(kunye, new BigDecimal("10.000"), BigDecimal.ZERO);
+        when(fixture.kunyeAllocationBindingRepository.sumBoundQuantityForKunyeAndLot(
+                fixture.organizationId, kunye.getId(), lot.getId())).thenReturn(new BigDecimal("7.000"));
+        when(fixture.repository.saveAndFlush(any())).thenAnswer(fixture::persist);
+
+        HksLotAssociationResponse response = fixture.service.correct(previousId,
+                new CorrectHksLotAssociationRequest(new BigDecimal("7.000"), UnitOfMeasure.KG, "Measured quantity was wrong"));
+
+        assertThat(response.status()).isEqualTo(HksLotAssociationStatus.ACTIVE);
+        assertThat(response.associatedQuantity()).isEqualByComparingTo("7.000");
+    }
+
     @Test void findAllByLotRejectsALotFromAnotherTenantWithoutLeakingExistence() {
         Fixture fixture = new Fixture();
         UUID foreignLotId = UUID.randomUUID();
@@ -264,6 +321,7 @@ class HksLotAssociationServiceTests {
         final HksLotAssociationRepository repository = mock(HksLotAssociationRepository.class);
         final HksKunyeRepository kunyeRepository = mock(HksKunyeRepository.class);
         final HksKunyeAllocationRepository kunyeAllocationRepository = mock(HksKunyeAllocationRepository.class);
+        final HksKunyeAllocationLotBindingRepository kunyeAllocationBindingRepository = mock(HksKunyeAllocationLotBindingRepository.class);
         final LotRepository lotRepository = mock(LotRepository.class);
         final HksAccountRepository accountRepository = mock(HksAccountRepository.class);
         final HksWorkplaceMappingRepository workplaceMappingRepository = mock(HksWorkplaceMappingRepository.class);
@@ -288,8 +346,12 @@ class HksLotAssociationServiceTests {
             when(currentUser.userId()).thenReturn(UUID.randomUUID());
             when(accountRepository.findByIdAndOrganizationId(accountId, organizationId)).thenReturn(Optional.of(account));
             when(entityManager.getReference(eq(AppUser.class), any())).thenReturn(actor);
+            // Default: no künye has any CONFIRMED binding against any lot yet, so the new Phase 5D
+            // cross-phase guard is a no-op unless a test explicitly stubs otherwise.
+            when(kunyeAllocationBindingRepository.sumBoundQuantityForKunyeAndLot(any(), any(), any()))
+                    .thenReturn(BigDecimal.ZERO);
             service = new HksLotAssociationService(repository, kunyeRepository, kunyeAllocationRepository,
-                    lotRepository, accountRepository, workplaceMappingRepository,
+                    kunyeAllocationBindingRepository, lotRepository, accountRepository, workplaceMappingRepository,
                     currentUser, entityManager, auditService);
         }
 
