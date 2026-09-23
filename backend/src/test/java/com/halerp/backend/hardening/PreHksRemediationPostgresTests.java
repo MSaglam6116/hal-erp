@@ -85,7 +85,10 @@ class PreHksRemediationPostgresTests {
     @Autowired StockTransferService transfers;
     @Autowired TreasuryTransferService treasuryTransfers;
     @Autowired jakarta.persistence.EntityManager entityManager;
+    @Autowired org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
     private static final String schema = "remediation_test_" + UUID.randomUUID().toString().replace("-", "");
+    /** Plaintext behind fixture()'s app_users row; used to exercise the READ_WRITE confirmation password check for real. */
+    private static final String ACTOR_PASSWORD = "Fixture-Actor-Password-1!";
 
     @DynamicPropertySource static void isolatedSchema(DynamicPropertyRegistry properties) {
         // Flyway creates this schema before Hibernate validates it, including on a fresh database.
@@ -543,7 +546,7 @@ class PreHksRemediationPostgresTests {
         var account = transaction(owner, () -> hksAccounts.create(new CreateHksAccountRequest(
                 "Claim fixture HKS", "LOCAL-TEST-PROFILE", new HksCredentialsRequest("synthetic-user", "synthetic-password", "synthetic-service"))));
         transaction(owner, () -> {
-            hksAccounts.changeMode(account.id(), new UpdateHksAccountModeRequest(HksAccountMode.READ_WRITE));
+            hksAccounts.changeMode(account.id(), new UpdateHksAccountModeRequest(HksAccountMode.READ_WRITE, ACTOR_PASSWORD));
             hksAccounts.changeEnabled(account.id(), new UpdateHksAccountEnabledRequest(true));
             UUID notification = UUID.randomUUID();
             jdbc.update("""
@@ -637,7 +640,7 @@ class PreHksRemediationPostgresTests {
             jdbc.update("insert into organizations(id,name,code,active,created_at,updated_at) values(?,'Test organization',?,true,now(),now())", f.org, "TEST-" + f.org);
             jdbc.update("insert into companies(id,organization_id,name,active,created_at,updated_at) values(?,?,'Test company',true,now(),now())", company, f.org);
             jdbc.update("insert into branches(id,company_id,name,code,city,active,created_at,updated_at) values(?,?,'Test branch','MAIN','Test city',true,now(),now())", f.branch, company);
-            jdbc.update("insert into app_users(id,organization_id,username,password_hash,first_name,last_name,active,created_at,updated_at) values(?,?,'test-actor','unused','Test','Actor',true,now(),now())", f.actor, f.org);
+            jdbc.update("insert into app_users(id,organization_id,username,password_hash,first_name,last_name,active,created_at,updated_at) values(?,?,'test-actor',?,'Test','Actor',true,now(),now())", f.actor, f.org, passwordEncoder.encode(ACTOR_PASSWORD));
             return null;
         });
         return f;

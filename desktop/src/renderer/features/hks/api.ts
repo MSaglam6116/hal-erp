@@ -11,9 +11,9 @@ export const hksApi = {
   setEnabled: (id:string,enabled:boolean) => apiRequest<HksAccount>(`/api/hks/accounts/${id}/enabled`,{
     method:'PATCH',body:JSON.stringify({enabled})}),
   forceReadOnly: (id:string) => apiRequest<HksAccount>(`/api/hks/accounts/${id}/mode`,{
-    method:'PATCH',body:JSON.stringify({mode:'READ_ONLY'})}),
-  setAccountMode: (id:string,mode:'READ_ONLY'|'READ_WRITE') => apiRequest<HksAccount>(`/api/hks/accounts/${id}/mode`,{
-    method:'PATCH',body:JSON.stringify({mode})}),
+    method:'PATCH',body:JSON.stringify({mode:'READ_ONLY',currentPassword:null})}),
+  setAccountMode: (id:string,mode:'READ_ONLY'|'READ_WRITE',currentPassword:string|null=null) => apiRequest<HksAccount>(`/api/hks/accounts/${id}/mode`,{
+    method:'PATCH',body:JSON.stringify({mode,currentPassword})}),
   notifications: () => apiRequest<HksNotification[]>('/api/hks/notifications'),
   notificationAttempts: (id:string) => apiRequest<HksSubmissionAttempt[]>(`/api/hks/notifications/${id}/attempts`),
   writeRuntimeStatus: () => apiRequest<HksWriteRuntimeStatus>('/api/hks/notifications/runtime-write-status'),

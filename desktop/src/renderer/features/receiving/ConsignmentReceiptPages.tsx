@@ -5,6 +5,11 @@ import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { ConfirmDialog } from '../../shared/ConfirmDialog'
 import { EmptyState } from '../../shared/EmptyState'
+import { ExportMenu } from '../../shared/ExportMenu'
+import { PrintLetterhead } from '../../shared/PrintLetterhead'
+import { PrintSignatures } from '../../shared/PrintSignatures'
+import { RefreshButton } from '../../shared/RefreshButton'
+import { StatusBadge } from '../../shared/StatusBadge'
 import { useCreateSubmission } from '../../shared/useCreateSubmission'
 import { useNotify } from '../../shared/notifications'
 import { useUnsavedChanges } from '../../shared/UnsavedChangesContext'
@@ -61,12 +66,12 @@ export function ConsignmentReceiptListPage(): React.JSX.Element {
   if (!selectedBranch) return <EmptyState title="Şube erişimi bulunmuyor" description="Emanet mal kabul için erişilebilir bir şube gereklidir." />
   const producerNames = new Map(producers.map(row => [row.id, row.name]))
   return <div className="feature-page">
-    <header className="page-header"><div><p className="eyebrow">Komisyon / Emanet</p><h1>Emanet Mal Kabulleri</h1><p>Fiziksel stok oluşturur; teslim alma anında müstahsil alacağı oluşturmaz.</p></div><div className="toolbar-actions"><Link className="secondary-link" to="/app/receiving">Satın Alma Kabulleri</Link><Link className="primary-link" to="/app/receiving/consignments/new">Yeni Emanet Kabul</Link></div></header>
+    <header className="page-header"><div><p className="eyebrow">Komisyon / Emanet</p><div className="title-row"><h1>Emanet Mal Kabulleri</h1><RefreshButton onClick={() => void load()} loading={loading} /></div><p>Fiziksel stok oluşturur; teslim alma anında müstahsil alacağı oluşturmaz.</p></div><div className="toolbar-actions"><Link className="secondary-link" to="/app/receiving">Satın Alma Kabulleri</Link><Link className="primary-link" to="/app/receiving/consignments/new">Yeni Emanet Kabul</Link></div></header>
     {error && <div className="page-error" role="alert">{error}</div>}
     <div className="list-filters"><label className="search-field"><span>Fiş no</span><input type="search" maxLength={100} value={search} onChange={event => setSearch(event.target.value)} /></label><label className="search-field"><span>Durum</span><select value={status} onChange={event => setStatus(event.target.value)}><option value="">Tümü</option><option value="DRAFT">Taslak</option><option value="COMPLETED">Tamamlandı</option><option value="REVERSED">Tersine Alındı</option></select></label></div>
     <section className="table-card table-scroll">{loading && rows.length === 0 ? <div className="loading-state">Emanet kabuller yükleniyor…</div> : rows.length === 0
       ? <EmptyState title="Emanet mal kabul bulunmuyor" description="Komisyon için teslim alınan ilk ürünü yeni emanet kabul ile kaydedin." action={<Link className="primary-link" to="/app/receiving/consignments/new">Yeni Emanet Kabul</Link>} />
-      : <table className="data-table"><thead><tr><th>Fiş No</th><th>Tarih</th><th>Müstahsil</th><th>Kalem</th><th>Durum</th><th /></tr></thead><tbody>{rows.map(row => <tr key={row.id} tabIndex={0} onDoubleClick={() => navigate(`/app/receiving/consignments/${row.id}`)}><td><strong>{row.receiptNumber}</strong></td><td>{formatDate(row.receiptDate)}</td><td>{producerNames.get(row.producerId) ?? 'Müstahsil'}</td><td>{row.items.length}</td><td><span className={`status-badge status-${row.status.toLowerCase()}`}>{statusLabels[row.status]}</span></td><td><Link className="table-link" to={`/app/receiving/consignments/${row.id}`}>Detay</Link></td></tr>)}</tbody></table>}
+      : <table className="data-table"><thead><tr><th>Fiş No</th><th>Tarih</th><th>Müstahsil</th><th className="numeric-cell">Kalem</th><th>Durum</th><th /></tr></thead><tbody>{rows.map(row => <tr key={row.id} tabIndex={0} className="clickable-row" onDoubleClick={() => navigate(`/app/receiving/consignments/${row.id}`)}><td><strong>{row.receiptNumber}</strong></td><td>{formatDate(row.receiptDate)}</td><td>{producerNames.get(row.producerId) ?? 'Müstahsil'}</td><td className="numeric-cell">{row.items.length}</td><td><StatusBadge tone={row.status.toLowerCase() as 'draft' | 'completed' | 'reversed'}>{statusLabels[row.status]}</StatusBadge></td><td><Link className="table-link" to={`/app/receiving/consignments/${row.id}`}>Detay</Link></td></tr>)}</tbody></table>}
     </section>
   </div>
 }
@@ -188,11 +193,24 @@ export function ConsignmentReceiptDetailPage(): React.JSX.Element {
   const producer = producers.find(item => item.id === row.producerId)
   const productNames = new Map(products.map(item => [item.id, `${item.code} · ${item.name}`]))
   return <div className="feature-page">
-    <header className="page-header"><div><p className="eyebrow">Komisyon / Emanet</p><div className="title-with-status"><h1>{row.receiptNumber}</h1><span className={`status-badge status-${row.status.toLowerCase()}`}>{statusLabels[row.status]}</span></div><p>{formatDate(row.receiptDate)} · {producer?.name ?? 'Müstahsil'}</p></div><div className="toolbar-actions"><Link className="secondary-link" to="/app/receiving/consignments">Listeye Dön</Link>{row.status === 'DRAFT' && <><Link className="secondary-link" to={`/app/receiving/consignments/${row.id}/edit`}>Düzenle</Link><button className="primary-button compact" onClick={() => setAction('complete')}>Tamamla</button></>}{row.status === 'COMPLETED' && <button className="danger-button" onClick={() => setAction('reverse')}>Tersine Al</button>}</div></header>
+    <PrintLetterhead title={`Emanet Mal Kabul ${row.receiptNumber}`} subtitle={`${producer?.name ?? 'Müstahsil'} · ${formatDate(row.receiptDate)}`} />
+    <header className="page-header"><div><p className="eyebrow">Komisyon / Emanet</p><div className="title-with-status"><h1>{row.receiptNumber}</h1><StatusBadge tone={row.status.toLowerCase() as 'draft' | 'completed' | 'reversed'}>{statusLabels[row.status]}</StatusBadge><RefreshButton onClick={() => void load()} /></div><p>{formatDate(row.receiptDate)} · {producer?.name ?? 'Müstahsil'}</p></div>
+      <div className="toolbar-actions">
+        <ExportMenu fileName={`emanet-mal-kabul-${row.receiptNumber}`} csvHint="Ürün satırları" csvRows={() => [
+          ['Emanet mal kabul no', row.receiptNumber], ['Müstahsil', producer?.name ?? ''], ['Tarih', formatDate(row.receiptDate)], ['Durum', statusLabels[row.status]], [],
+          ['Ürün', 'Miktar', 'Birim', 'Brüt KG', 'Dara KG', 'Net KG', 'Not'],
+          ...row.items.map(item => [productNames.get(item.productId) ?? '', item.quantity, item.unit, item.grossWeightKg ?? '', item.tareWeightKg ?? '', item.netWeightKg ?? '', item.notes ?? ''])
+        ]} />
+        <Link className="secondary-link" to="/app/receiving/consignments">Listeye Dön</Link>
+        {row.status === 'DRAFT' && <><Link className="secondary-link" to={`/app/receiving/consignments/${row.id}/edit`}>Düzenle</Link><button className="primary-button compact" onClick={() => setAction('complete')}>Tamamla</button></>}
+        {row.status === 'COMPLETED' && <button className="danger-button" onClick={() => setAction('reverse')}>Tersine Al</button>}
+      </div>
+    </header>
     {error && <div className="page-error" role="alert">{error}</div>}
     <div className="readonly-note">Bu kayıt emanet fiziksel stoktur. Tamamlama, PRODUCER_PURCHASE hareketi veya müstahsil borcu oluşturmaz; hesaplaşma/icmal sonraki fazdadır.</div>
     <section className="form-card"><div className="detail-cards"><div><span>Müstahsil</span><strong>{producer?.name ?? row.producerId}</strong></div><div><span>Fiş tarihi</span><strong>{formatDate(row.receiptDate)}</strong></div><div><span>Tamamlanma</span><strong>{row.completedAt ? formatDateTime(row.completedAt) : '—'}</strong></div><div><span>Tersine alma</span><strong>{row.reversedAt ? formatDateTime(row.reversedAt) : '—'}</strong></div></div>{row.notes && <p>{row.notes}</p>}{row.reversalReason && <p><strong>Tersine alma nedeni:</strong> {row.reversalReason}</p>}</section>
     <section className="table-card table-scroll"><table className="data-table"><thead><tr><th>Ürün</th><th>Miktar</th><th>Brüt KG</th><th>Dara KG</th><th>Net KG</th><th>Not</th></tr></thead><tbody>{row.items.map(item => <tr key={item.id}><td>{productNames.get(item.productId) ?? 'Ürün'}</td><td>{formatQuantity(item.quantity, item.unit)}</td><td>{item.grossWeightKg == null ? '—' : formatQuantity(item.grossWeightKg, 'KG')}</td><td>{item.tareWeightKg == null ? '—' : formatQuantity(item.tareWeightKg, 'KG')}</td><td>{item.netWeightKg == null ? '—' : formatQuantity(item.netWeightKg, 'KG')}</td><td>{item.notes ?? '—'}</td></tr>)}</tbody></table></section>
+    <PrintSignatures preparedByCurrentUser parties={[{ title: 'Teslim alan', note: 'Hal personeli / HAL ERP kullanıcısı' }, { title: 'Teslim eden', note: producer?.name ?? 'Müstahsil' }]} />
     {action === 'complete' && <ConfirmDialog title="Emanet kabul tamamlansın mı?" confirmLabel="Fiziksel Stoğu Oluştur" busy={busy} onClose={() => setAction(null)} onConfirm={() => void execute()}><p>Her ürün için CONSIGNMENT provenanslı lot ve stok hareketi oluşturulacak.</p><p>Müstahsil alacağı oluşturulmayacak.</p></ConfirmDialog>}
     {action === 'reverse' && <ConfirmDialog title="Emanet kabul tersine alınsın mı?" confirmLabel="Tersine Al" danger busy={busy} onClose={() => { setAction(null); setReason('') }} onConfirm={() => void execute()}><p>Yalnız hiç tüketilmemiş lotlar güvenle tersine alınabilir. Geçmiş silinmez; ters kayıt eklenir.</p><label className="field">Neden *<textarea rows={3} minLength={3} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /></label></ConfirmDialog>}
   </div>

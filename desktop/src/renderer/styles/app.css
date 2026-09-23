@@ -366,6 +366,10 @@ input::placeholder, textarea::placeholder { color: #8a948f; opacity: 1; }
 .confirm-copy > :first-child { margin-top: 0; }
 .confirm-copy > :last-child { margin-bottom: 0; }
 .confirm-copy .field + .field { margin-top: 12px; }
+/* .form-grid already spaces its cells with `gap`; the rule above only fires there because a `+`
+   sibling match ignores grid columns, which stretched the taller row-mate's box and pushed the
+   next field's input down instead of leaving normal row spacing (HKS "Yeni HKS hesabı" dialog). */
+.confirm-copy .form-grid .field + .field { margin-top: 0; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; padding-top: 12px; border-top: 1px solid #edf0ee; }
 
 /* Shared compact patterns used by pilot, reporting and operational screens. */
@@ -983,7 +987,7 @@ input::placeholder, textarea::placeholder { color: var(--color-text-muted); }
 .sidebar-brand span { color: var(--color-brass); font-weight: 600; }
 .nav-item { height: 34px; min-height: 34px; padding: 0 10px; border-radius: 8px; color: #cfe0d6; font-size: 13px; position: relative; }
 .nav-item:hover { color: #fff; background: rgba(255, 255, 255, .06); }
-.nav-item.active { color: #fff; background: var(--color-brass-soft); box-shadow: none; }
+.nav-item.active { color: #fff; background: rgba(184, 146, 90, .26); box-shadow: none; }
 .nav-item.active::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--color-brass); }
 .nav-item kbd, .shortcut-help-link kbd { margin-left: auto; color: #8fb0a0; opacity: 1; font-family: inherit; font-size: 10px; font-weight: 400; letter-spacing: .3px; }
 .nav-item.active kbd { color: #d9c9a6; }
@@ -1825,3 +1829,19 @@ h2 .info-tip, h3 .info-tip { font-weight: 400; }
 .week-day.clickable { cursor: pointer; transition: border-color .12s, box-shadow .12s; }
 .week-day.clickable:hover { border-color: #a9cbb9; box-shadow: 0 3px 12px rgba(29, 52, 41, .08); }
 .week-day.clickable:hover .week-add { opacity: 1; }
+
+/* ---- HKS pages: shared bits ---------------------------------------------------------------------------- */
+.hks-account-panel { display: grid; gap: 14px; }
+.hks-account-select { max-width: 360px; }
+.hks-account-actions { flex-wrap: wrap; }
+.hks-collapse { margin-top: 4px; }
+.hks-secret-hint { grid-column: 1 / -1; margin: 4px 0 0; }
+.hks-query-result { margin-top: 4px; }
+.hks-account-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; padding: 12px 16px; }
+.hks-account-row + .hks-account-row { border-top: 1px solid var(--color-border); }
+.hks-account-row .status-badge { margin-left: auto; }
+.hks-confirm-fields { display: grid; gap: 12px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--color-border); }
+.clickable-row.selected-row td { background: var(--color-brand-50); }
+.hks-mode-flag { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border: 1px solid #a9cbb9; border-radius: 999px; color: #1d5a42; background: #eef6f1; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; }
+.hks-line-inputs { display: grid; gap: 6px; min-width: 190px; }
+.step-chip { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; color: #fff; background: var(--color-brand-700); font-size: 12px; font-weight: 800; vertical-align: middle; }

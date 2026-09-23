@@ -7,7 +7,9 @@ import com.halerp.backend.hks.domain.*;
 import com.halerp.backend.hks.integration.security.HksCredentialVault;
 import com.halerp.backend.hks.persistence.HksAccountRepository;
 import com.halerp.backend.shared.security.CurrentUser;
+import com.halerp.backend.user.persistence.AppUserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,12 +24,16 @@ public class HksAccountService {
     private final HksCredentialVault vault;
     private final CurrentUser currentUser;
     private final AuditService auditService;
-    public HksAccountService(HksAccountRepository repository, HksCredentialVault vault,
-                             CurrentUser currentUser, AuditService auditService) {
+    private final AppUserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    public HksAccountService(HksAccountRepository repository, HksCredentialVault vault, CurrentUser currentUser,
+                             AuditService auditService, AppUserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.repository = repository;
         this.vault = vault;
         this.currentUser = currentUser;
         this.auditService = auditService;
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional
@@ -80,6 +86,15 @@ public class HksAccountService {
 
     @Transactional
     public HksAccountResponse changeMode(UUID id, UpdateHksAccountModeRequest request) {
+        // Enabling write is the step that lets the account eventually reach the real HKS system; require the
+        // caller's own current password so a hijacked session or an unattended screen cannot flip it silently.
+        // Returning to READ_ONLY is always safe and needs no confirmation.
+        if (request.mode() == HksAccountMode.READ_WRITE) {
+            String candidate = request.currentPassword();
+            if (candidate == null || candidate.isBlank()) throw new HksModeConfirmationException();
+            var user = userRepository.findById(currentUser.userId()).orElseThrow(HksModeConfirmationException::new);
+            if (!passwordEncoder.matches(candidate, user.getPasswordHash())) throw new HksModeConfirmationException();
+        }
         HksAccount account = getForUpdate(id);
         HksAccountMode previous = account.getAccountMode();
         account.changeMode(request.mode());

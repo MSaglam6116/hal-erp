@@ -214,6 +214,12 @@ public class GlobalExceptionHandler {
         return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
     }
 
+    @ExceptionHandler(com.halerp.backend.hks.application.HksModeConfirmationException.class)
+    public ResponseEntity<ApiErrorResponse> handleHksModeConfirmation(RuntimeException exception,
+                                                                      HttpServletRequest request) {
+        return response(HttpStatus.UNAUTHORIZED, "Parola doğrulanamadı", request, Map.of());
+    }
+
     @ExceptionHandler({InvalidCustomerRiskRequestException.class, InvalidSubscriptionRequestException.class})
     public ResponseEntity<ApiErrorResponse> handleInvalidCustomerRiskRequest(RuntimeException exception,HttpServletRequest request){return response(HttpStatus.BAD_REQUEST,exception.getMessage(),request,Map.of());}
 

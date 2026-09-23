@@ -15,6 +15,8 @@ export const navigationItems: NavigationItem[] = [
   { label: 'Platform Denetimi', path: '/app/platform/audit', roles: ['SUPER_ADMIN'], subscriptionRequired: false },
   { label: 'Ana Sayfa', path: '/app', roles: tenantRoles, shortcut: 'F8' },
   { label: 'Mal Kabul', path: '/app/receiving', roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING'], shortcut: 'F4' },
+  { label: 'Emanet Mal Kabulleri', path: '/app/receiving/consignments', roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING'] },
+  { label: "HKS'den Gelenler", path: '/app/receiving/hks-incoming', roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING'] },
   { label: 'Satış', path: '/app/sales', roles: ['ORG_ADMIN', 'MANAGER', 'SALES'], shortcut: 'F5' },
   { label: 'Stok', path: '/app/inventory', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING'], shortcut: 'F6' },
   { label: 'Cari', path: '/app/current-accounts', roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'CASHIER'] },
@@ -24,6 +26,8 @@ export const navigationItems: NavigationItem[] = [
   { label: 'Bildirimler', path: '/app/notifications', roles: tenantRoles },
   { label: 'Raporlar', path: '/app/reports', roles: ['ORG_ADMIN', 'MANAGER'], shortcut: 'F9' },
   { label: 'Tanımlar', path: '/app/definitions', roles: tenantRoles },
+  { label: 'HKS Ayarları', path: '/app/definitions/hks', roles: ['ORG_ADMIN'] },
+  { label: 'HKS Bildirim Kuyruğu', path: '/app/definitions/hks-notifications', roles: ['ORG_ADMIN'] },
   { label: 'Kullanıcılar', path: '/app/users', roles: ['ORG_ADMIN'] },
   { label: 'Aboneliğim', path: '/app/subscription', roles: tenantRoles, subscriptionRequired: false },
   { label: 'Veri Aktarımı', path: '/app/admin/onboarding', roles: ['ORG_ADMIN'] },
@@ -34,10 +38,12 @@ export const navigationItems: NavigationItem[] = [
 const navigationGroups: Record<string, NavigationGroup> = {
   '/app/platform': 'PLATFORM', '/app/platform/organizations': 'PLATFORM', '/app/platform/subscriptions': 'PLATFORM',
   '/app/platform/subscription-orders': 'PLATFORM', '/app/platform/payment-settings': 'PLATFORM', '/app/platform/audit': 'PLATFORM',
-  '/app': 'ANA', '/app/receiving': 'TİCARET', '/app/sales': 'TİCARET', '/app/inventory': 'STOK',
+  '/app': 'ANA', '/app/receiving': 'TİCARET', '/app/receiving/consignments': 'TİCARET', '/app/receiving/hks-incoming': 'TİCARET',
+  '/app/sales': 'TİCARET', '/app/inventory': 'STOK',
   '/app/current-accounts': 'CARİ', '/app/treasury': 'FİNANS', '/app/treasury/transfers': 'FİNANS',
   '/app/reminders': 'İŞ TAKİBİ', '/app/notifications': 'İŞ TAKİBİ', '/app/reports': 'ANALİZ',
-  '/app/definitions': 'YÖNETİM', '/app/users': 'YÖNETİM', '/app/subscription': 'YÖNETİM',
+  '/app/definitions': 'YÖNETİM', '/app/definitions/hks': 'YÖNETİM', '/app/definitions/hks-notifications': 'YÖNETİM',
+  '/app/users': 'YÖNETİM', '/app/subscription': 'YÖNETİM',
   '/app/admin/onboarding': 'YÖNETİM', '/app/audit': 'YÖNETİM', '/app/support': 'DESTEK'
 }
 

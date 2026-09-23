@@ -18,10 +18,16 @@ test('HKS command queue is visible but has no direct send or raw SOAP control', 
 
 test('account WRITE mode and dispatch kill switch are shown separately', () => {
   assert.ok(page.includes('setAccountMode'))
-  assert.ok(page.includes('modeAcknowledged'))
   assert.ok(page.includes('runtime.dispatchEnabled'))
   assert.ok(page.includes('runtime.schedulingEnabled'))
   assert.ok(page.includes('lastAttempt?.deliveryCertainty'))
+})
+
+test('switching an account to READ_WRITE requires the operator to re-enter their own password', () => {
+  assert.ok(page.includes('modePassword'))
+  assert.ok(page.includes('PasswordInput'))
+  assert.ok(page.includes("hksApi.setAccountMode(modeTarget.id, 'READ_WRITE', modePassword)"))
+  assert.ok(api.includes('currentPassword'))
 })
 
 test('notification API only exposes durable command and read-reconciliation actions', () => {
