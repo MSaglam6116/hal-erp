@@ -41,7 +41,7 @@ public class AuditService {
             "sourceId", "reasonHash", "writeDispatchEnabled",
             "externalKunyeNo", "kunyeStatus", "uniqueIdConflict",
             "lotId", "kunyeId", "associationStatus", "correctsAssociationId", "releaseReason",
-            "saleItemId", "allocationStatus");
+            "saleItemId", "allocationStatus", "rusumOutcome", "exemptionReason", "classification");
     private final AuditEventRepository repository;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;

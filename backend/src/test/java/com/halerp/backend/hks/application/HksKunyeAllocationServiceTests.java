@@ -538,6 +538,7 @@ class HksKunyeAllocationServiceTests {
         final SaleItemLotAllocationRepository saleItemLotAllocationRepository = mock(SaleItemLotAllocationRepository.class);
         final HksKunyeAllocationLotBindingRepository bindingRepository = mock(HksKunyeAllocationLotBindingRepository.class);
         final SaleRepository saleRepository = mock(SaleRepository.class);
+        final HksRusumCalculationService rusumCalculation = mock(HksRusumCalculationService.class);
         final CurrentUser currentUser = mock(CurrentUser.class);
         final EntityManager entityManager = mock(EntityManager.class);
         final AuditService auditService = mock(AuditService.class);
@@ -569,7 +570,7 @@ class HksKunyeAllocationServiceTests {
             when(bindingRepository.sumBoundQuantityForKunyeAndLot(any(), any(), any())).thenReturn(BigDecimal.ZERO);
             service = new HksKunyeAllocationService(repository, kunyeRepository, lotAssociationRepository,
                     accountRepository, workplaceMappingRepository, saleItemRepository, saleItemLotAllocationRepository,
-                    bindingRepository, saleRepository, currentUser, entityManager, auditService);
+                    bindingRepository, saleRepository, rusumCalculation, currentUser, entityManager, auditService);
         }
 
         HksKunye kunye() {

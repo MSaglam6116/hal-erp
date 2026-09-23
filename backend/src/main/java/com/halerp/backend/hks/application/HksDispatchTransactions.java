@@ -21,14 +21,16 @@ public class HksDispatchTransactions {
     private final HksNotificationStatusHistoryRepository history;
     private final HksKunyeAllocationRepository kunyeAllocations;
     private final HksKunyeAllocationLotBindingRepository kunyeAllocationBindings;
+    private final HksRusumCalculationService rusumCalculation;
     private final HksWriteProperties properties;
 
     public HksDispatchTransactions(HksNotificationRepository notifications,
             HksSubmissionAttemptRepository attempts, HksNotificationStatusHistoryRepository history,
             HksKunyeAllocationRepository kunyeAllocations, HksKunyeAllocationLotBindingRepository kunyeAllocationBindings,
-            HksWriteProperties properties) {
+            HksRusumCalculationService rusumCalculation, HksWriteProperties properties) {
         this.notifications = notifications; this.attempts = attempts; this.history = history;
         this.kunyeAllocations = kunyeAllocations; this.kunyeAllocationBindings = kunyeAllocationBindings;
+        this.rusumCalculation = rusumCalculation;
         this.properties = properties;
     }
 
@@ -160,8 +162,15 @@ public class HksDispatchTransactions {
                 "NO_AUTO_RETRY", outcome.name(), result.remoteMessageCode());
         HksNotificationStatus previous = notification.getStatus();
         if (result.businessSuccess()) {
-            notification.confirmed(Instant.now(), result.externalUniqueId(), result.externalKunyeNumber(),
+            Instant now = Instant.now();
+            notification.confirmed(now, result.externalUniqueId(), result.externalKunyeNumber(),
                     result.remoteRusumAmount(), result.responseHash());
+            if (notification.getSourceType() == HksNotificationSourceType.SALE_KUNYE_ALLOCATION) {
+                // Opaque remote response evidence only - recorded alongside the local calculation
+                // for auditability, never a correction of it and never a financial posting.
+                rusumCalculation.recordOfficialAmount(notification.getOrganization().getId(), notification.getSourceId(),
+                        notification, result.remoteRusumAmount(), now);
+            }
         } else {
             notification.failedFinal(outcome.name(), result.remoteMessageCode());
         }

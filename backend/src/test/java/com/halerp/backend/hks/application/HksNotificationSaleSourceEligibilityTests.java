@@ -48,6 +48,7 @@ class HksNotificationSaleSourceEligibilityTests {
     private final InboundShipmentDraftRepository inboundDrafts = mock(InboundShipmentDraftRepository.class);
     private final HksKunyeAllocationRepository kunyeAllocations = mock(HksKunyeAllocationRepository.class);
     private final HksKunyeAllocationLotBindingRepository kunyeAllocationBindings = mock(HksKunyeAllocationLotBindingRepository.class);
+    private final HksRusumCalculationService rusumCalculation = mock(HksRusumCalculationService.class);
     private final HksSubmissionPayloadVault payloadVault = mock(HksSubmissionPayloadVault.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final AuditService audit = mock(AuditService.class);
@@ -55,7 +56,7 @@ class HksNotificationSaleSourceEligibilityTests {
 
     private final HksNotificationService service = new HksNotificationService(notifications, attempts, history,
             reconciliations, accounts, productMappings, workplaceMappings, references, goodsReceipts, consignments,
-            inboundDrafts, kunyeAllocations, kunyeAllocationBindings, payloadVault, currentUser, audit, entityManager);
+            inboundDrafts, kunyeAllocations, kunyeAllocationBindings, rusumCalculation, payloadVault, currentUser, audit, entityManager);
 
     private final UUID organizationId = UUID.randomUUID();
     private final UUID accountId = UUID.randomUUID();
@@ -165,6 +166,11 @@ class HksNotificationSaleSourceEligibilityTests {
         when(payloadVault.seal(any())).thenReturn(sealed);
         when(notifications.findByOrganizationIdAndBusinessCommandKey(eq(organizationId), any())).thenReturn(Optional.empty());
         when(notifications.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        HksRusumAssessment assessment = mock(HksRusumAssessment.class);
+        when(assessment.getOutcome()).thenReturn(HksRusumOutcome.CALCULATED);
+        when(assessment.getCalculatedAmount()).thenReturn(new BigDecimal("0.05"));
+        when(rusumCalculation.assessNewAllocationNotification(eq(allocation), any(HksNotificationPayload.class), isNull())).thenReturn(assessment);
 
         HksNotificationResponse response = service.create(request(allocation.getId(), new BigDecimal("5.000"), productMappingId));
 

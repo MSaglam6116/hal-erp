@@ -1,6 +1,7 @@
 package com.halerp.backend.hks.persistence;
 
 import com.halerp.backend.hks.domain.HksNotification;
+import com.halerp.backend.hks.domain.HksNotificationSourceType;
 import com.halerp.backend.hks.domain.HksNotificationStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.*;
@@ -14,6 +15,14 @@ public interface HksNotificationRepository extends JpaRepository<HksNotification
     Optional<HksNotification> findByOrganizationIdAndBusinessCommandKey(UUID organizationId, String key);
     List<HksNotification> findAllByOrganizationIdOrderByCreatedAtDesc(UUID organizationId);
     List<HksNotification> findAllByOrganizationIdAndStatusOrderByCreatedAtDesc(UUID organizationId, HksNotificationStatus status);
+
+    /**
+     * The one notification for this source that has not reached the CANCELLED_BEFORE_SEND dead end
+     * - at most one such row can exist per {@code uk_hks_notification_sale_active} (V48), so this is
+     * effectively "the live bildirim, if any" for a SALE_KUNYE_ALLOCATION source.
+     */
+    Optional<HksNotification> findByOrganizationIdAndSourceTypeAndSourceIdAndStatusNot(
+            UUID organizationId, HksNotificationSourceType sourceType, UUID sourceId, HksNotificationStatus excludedStatus);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select notification from HksNotification notification where notification.id=:id and notification.organization.id=:organizationId")

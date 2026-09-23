@@ -65,6 +65,7 @@ public class HksKunyeAllocationService {
     private final SaleItemLotAllocationRepository saleItemLotAllocationRepository;
     private final HksKunyeAllocationLotBindingRepository bindingRepository;
     private final SaleRepository saleRepository;
+    private final HksRusumCalculationService rusumCalculation;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;
     private final AuditService auditService;
@@ -74,6 +75,7 @@ public class HksKunyeAllocationService {
             HksWorkplaceMappingRepository workplaceMappingRepository, SaleItemRepository saleItemRepository,
             SaleItemLotAllocationRepository saleItemLotAllocationRepository,
             HksKunyeAllocationLotBindingRepository bindingRepository, SaleRepository saleRepository,
+            HksRusumCalculationService rusumCalculation,
             CurrentUser currentUser, EntityManager entityManager, AuditService auditService) {
         this.repository = repository;
         this.kunyeRepository = kunyeRepository;
@@ -84,6 +86,7 @@ public class HksKunyeAllocationService {
         this.saleItemLotAllocationRepository = saleItemLotAllocationRepository;
         this.bindingRepository = bindingRepository;
         this.saleRepository = saleRepository;
+        this.rusumCalculation = rusumCalculation;
         this.currentUser = currentUser;
         this.entityManager = entityManager;
         this.auditService = auditService;
@@ -184,8 +187,12 @@ public class HksKunyeAllocationService {
             throw new HksInvalidRequestException("Reversal requires the underlying sale to be cancelled");
         }
         AppUser actor = entityManager.getReference(AppUser.class, currentUser.userId());
-        allocation.reverse(actor, request.reason(), Instant.now());
+        Instant now = Instant.now();
+        allocation.reverse(actor, request.reason(), now);
         repository.saveAndFlush(allocation);
+        // Phase 5E: a cancelled sale must not leave an active, unsupported local rüsum assessment.
+        // This never re-derives or overwrites the original calculation snapshot - only its status.
+        rusumCalculation.reverseForAllocation(organizationId, allocation.getId(), request.reason(), now);
         audit(organizationId, sale.getBranch().getId(), allocation, AuditAction.REVERSE);
         return response(allocation);
     }

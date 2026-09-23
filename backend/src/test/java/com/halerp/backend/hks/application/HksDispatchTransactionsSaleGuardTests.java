@@ -33,9 +33,10 @@ class HksDispatchTransactionsSaleGuardTests {
     private final HksNotificationStatusHistoryRepository history = mock(HksNotificationStatusHistoryRepository.class);
     private final HksKunyeAllocationRepository kunyeAllocations = mock(HksKunyeAllocationRepository.class);
     private final HksKunyeAllocationLotBindingRepository kunyeAllocationBindings = mock(HksKunyeAllocationLotBindingRepository.class);
+    private final HksRusumCalculationService rusumCalculation = mock(HksRusumCalculationService.class);
     private final HksWriteProperties properties = new HksWriteProperties();
     private final HksDispatchTransactions transactions = new HksDispatchTransactions(notifications, attempts,
-            history, kunyeAllocations, kunyeAllocationBindings, properties);
+            history, kunyeAllocations, kunyeAllocationBindings, rusumCalculation, properties);
 
     private final Organization organization = mock(Organization.class);
     private final HksAccount account = mock(HksAccount.class);
