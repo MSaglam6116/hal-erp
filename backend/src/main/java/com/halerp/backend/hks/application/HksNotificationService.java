@@ -17,6 +17,7 @@ import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -36,6 +37,9 @@ public class HksNotificationService {
     private final GoodsReceiptRepository goodsReceipts;
     private final ConsignmentReceiptRepository consignments;
     private final InboundShipmentDraftRepository inboundDrafts;
+    private final HksKunyeAllocationRepository kunyeAllocations;
+    private final HksKunyeAllocationLotBindingRepository kunyeAllocationBindings;
+    private final HksRusumCalculationService rusumCalculation;
     private final HksSubmissionPayloadVault payloadVault;
     private final CurrentUser current;
     private final AuditService audit;
@@ -47,13 +51,16 @@ public class HksNotificationService {
             HksAccountRepository accounts, HksProductMappingRepository productMappings,
             HksWorkplaceMappingRepository workplaceMappings, HksReferenceEntryRepository references,
             GoodsReceiptRepository goodsReceipts, ConsignmentReceiptRepository consignments,
-            InboundShipmentDraftRepository inboundDrafts, HksSubmissionPayloadVault payloadVault,
-            CurrentUser current, AuditService audit, EntityManager entityManager) {
+            InboundShipmentDraftRepository inboundDrafts, HksKunyeAllocationRepository kunyeAllocations,
+            HksKunyeAllocationLotBindingRepository kunyeAllocationBindings, HksRusumCalculationService rusumCalculation,
+            HksSubmissionPayloadVault payloadVault, CurrentUser current, AuditService audit, EntityManager entityManager) {
         this.notifications = notifications; this.attempts = attempts; this.history = history;
         this.reconciliations = reconciliations;
         this.accounts = accounts; this.productMappings = productMappings; this.workplaceMappings = workplaceMappings;
         this.references = references; this.goodsReceipts = goodsReceipts; this.consignments = consignments;
-        this.inboundDrafts = inboundDrafts; this.payloadVault = payloadVault; this.current = current;
+        this.inboundDrafts = inboundDrafts; this.kunyeAllocations = kunyeAllocations;
+        this.kunyeAllocationBindings = kunyeAllocationBindings; this.rusumCalculation = rusumCalculation;
+        this.payloadVault = payloadVault; this.current = current;
         this.audit = audit; this.entityManager = entityManager;
     }
 
@@ -62,7 +69,7 @@ public class HksNotificationService {
         UUID organizationId = current.organizationId();
         HksAccount account = accounts.findByIdForUpdate(request.accountId(), organizationId)
                 .orElseThrow(HksResourceNotFoundException::new);
-        Source source = source(request.sourceType(), request.sourceId(), organizationId);
+        Source source = source(request.sourceType(), request.sourceId(), organizationId, account.getId(), request.payload());
         HksProductMapping productMapping = productMappings.findForUpdate(request.productMappingId(), organizationId)
                 .orElseThrow(HksResourceNotFoundException::new);
         validateProductMapping(account, productMapping, request.payload());
@@ -94,6 +101,15 @@ public class HksNotificationService {
         audit.record(organizationId, source.branch().getId(), AuditEntityType.HKS_NOTIFICATION, notification.getId(),
                 AuditAction.CREATE, Map.of("commandStatus", notification.getStatus(), "commandKeyHash", commandKey,
                         "sourceType", request.sourceType(), "sourceId", request.sourceId()));
+        if (source.allocation() != null) {
+            // Phase 5E: rüsum liability attaches to bildirim completion (Yönetmelik m.44/7), so the
+            // local calculation is snapshotted here, in the same transaction as this notification's
+            // own creation - never earlier (mere reservation/confirmation of the allocation is not a
+            // bildirim) and never later (a retry of this same notification must not recompute it).
+            HksRusumAssessment assessment = rusumCalculation.assessNewAllocationNotification(
+                    source.allocation(), request.payload(), workplace);
+            auditRusum(notification, assessment);
+        }
         return HksNotificationResponse.from(notification);
     }
 
@@ -185,22 +201,49 @@ public class HksNotificationService {
         return notifications.findForUpdate(id, current.organizationId()).orElseThrow(HksResourceNotFoundException::new);
     }
 
-    private Source source(HksNotificationSourceType type, UUID id, UUID organizationId) {
+    private Source source(HksNotificationSourceType type, UUID id, UUID organizationId, UUID accountId,
+            HksNotificationPayload payload) {
         return switch (type) {
             case GOODS_RECEIPT -> {
                 GoodsReceipt value = goodsReceipts.findById(id).filter(item -> organizationId.equals(item.getOrganization().getId()))
                         .orElseThrow(HksResourceNotFoundException::new);
-                yield new Source(value.getBranch());
+                yield new Source(value.getBranch(), null);
             }
             case CONSIGNMENT_RECEIPT -> {
                 ConsignmentReceipt value = consignments.findByIdAndOrganizationId(id, organizationId)
                         .orElseThrow(HksResourceNotFoundException::new);
-                yield new Source(value.getBranch());
+                yield new Source(value.getBranch(), null);
             }
             case INBOUND_SHIPMENT -> {
                 InboundShipmentDraft value = inboundDrafts.findByIdAndOrganizationId(id, organizationId)
                         .orElseThrow(HksResourceNotFoundException::new);
-                yield new Source(value.getBranch());
+                yield new Source(value.getBranch(), null);
+            }
+            case SALE_KUNYE_ALLOCATION -> {
+                // Phase 5D: never accept local reservation or confirmation as proof that HKS has
+                // actually been told - this only gates which already-CONFIRMED, physically-bound
+                // allocations are even ELIGIBLE to enter the same durable DRAFT->READY->SENDING->
+                // CONFIRMED outbox lifecycle every other source type already goes through. Actual
+                // delivery certainty still comes only from a real HksSubmissionAttempt outcome.
+                HksKunyeAllocation allocation = kunyeAllocations.findByIdAndOrganizationId(id, organizationId)
+                        .orElseThrow(HksResourceNotFoundException::new);
+                if (!allocation.getAccount().getId().equals(accountId)) throw new HksResourceNotFoundException();
+                if (allocation.getStatus() != HksKunyeAllocationStatus.CONFIRMED) {
+                    throw new HksInvalidRequestException(
+                            "Only a CONFIRMED regulatory allocation can be notified to HKS");
+                }
+                // Full recorded quantity, not merely "a row exists": see
+                // HksKunyeAllocationLotBindingRepository#sumBoundQuantityForAllocation.
+                BigDecimal boundQuantity = kunyeAllocationBindings.sumBoundQuantityForAllocation(organizationId, allocation.getId());
+                if (boundQuantity.compareTo(allocation.getAllocatedQuantity()) < 0) {
+                    throw new HksInvalidRequestException(
+                            "A CONFIRMED allocation requires fully-recorded immutable physical lot binding evidence before it can be notified");
+                }
+                if (payload.goods().quantity().compareTo(allocation.getAllocatedQuantity()) != 0) {
+                    throw new HksInvalidRequestException(
+                            "Notified quantity must exactly match the confirmed regulatory allocation quantity");
+                }
+                yield new Source(allocation.getSaleItem().getSale().getBranch(), allocation);
             }
         };
     }
@@ -268,6 +311,16 @@ public class HksNotificationService {
                         "attemptNumber", value.getAttemptCount()));
     }
 
+    private void auditRusum(HksNotification notification, HksRusumAssessment assessment) {
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("rusumOutcome", assessment.getOutcome());
+        if (assessment.getOutcome() == HksRusumOutcome.CALCULATED) metadata.put("amount", assessment.getCalculatedAmount());
+        if (assessment.getOutcome() == HksRusumOutcome.NOT_APPLICABLE) metadata.put("exemptionReason", assessment.getExemptionReason());
+        if (assessment.getOutcome() == HksRusumOutcome.NEEDS_REVIEW) metadata.put("reasonHash", hash(assessment.getReviewReason()));
+        audit.record(notification.getOrganization().getId(), notification.getBranch().getId(),
+                AuditEntityType.HKS_RUSUM_ASSESSMENT, assessment.getId(), AuditAction.CREATE, metadata);
+    }
+
     private static String mappingHash(HksProductMapping product, HksWorkplaceMapping workplace) {
         return hash(product.getId() + ":" + product.getVersion() + ":"
                 + (workplace == null ? "NONE" : workplace.getId() + ":" + workplace.getVersion()));
@@ -277,5 +330,5 @@ public class HksNotificationService {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value)); }
         catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
-    private record Source(Branch branch) {}
+    private record Source(Branch branch, HksKunyeAllocation allocation) {}
 }

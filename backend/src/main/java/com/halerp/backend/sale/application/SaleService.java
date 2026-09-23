@@ -67,6 +67,7 @@ public class SaleService {
     private final CurrentUser currentUser;
     private final AccessControlService accessControl;
     private final CustomerRiskService customerRiskService;
+    private final com.halerp.backend.settlement.application.ProducerSettlementService producerSettlementService;
 
     public SaleService(SaleRepository saleRepository, SaleItemRepository itemRepository,
                        SaleItemLotAllocationRepository allocationRepository, BranchRepository branchRepository,
@@ -76,7 +77,8 @@ public class SaleService {
                        CommercialChargeCalculationService commercialCalculationService,
                        ManualCommercialRuleService manualRuleService,
                        FinancialLedgerService financialLedgerService, AuditService auditService,
-                       CurrentUser currentUser, AccessControlService accessControl,CustomerRiskService customerRiskService) {
+                       CurrentUser currentUser, AccessControlService accessControl, CustomerRiskService customerRiskService,
+                       com.halerp.backend.settlement.application.ProducerSettlementService producerSettlementService) {
         this.saleRepository = saleRepository;
         this.itemRepository = itemRepository;
         this.allocationRepository = allocationRepository;
@@ -94,6 +96,7 @@ public class SaleService {
         this.currentUser = currentUser;
         this.accessControl = accessControl;
         this.customerRiskService=customerRiskService;
+        this.producerSettlementService = producerSettlementService;
     }
 
     @Transactional
@@ -319,6 +322,13 @@ public class SaleService {
                     sale.getSaleDate(), "Customer sale cancellation " + sale.getSaleNumber());
             sale.cancel();
             saleRepository.saveAndFlush(sale);
+            // Phase 5F: a settled consignment sale portion must not silently disappear or be
+            // silently corrected just because the local sale is cancelled afterward - flag any
+            // CONFIRMED settlement referencing these allocations for manual review instead. A DRAFT
+            // settlement needs no action: its own next recalculation naturally excludes this sale,
+            // since eligibility requires status=COMPLETED.
+            producerSettlementService.flagForCancelledAllocations(allocationIds,
+                    "Underlying sale " + sale.getSaleNumber() + " was cancelled after being included in this settlement.");
             recordCancellation(sale, SaleStatus.COMPLETED);
             return toResponse(sale, items, groupAllocations(allocations), loadChargesBySale(List.of(sale.getId())), manualRuleService.saleSummaries(List.of(sale)));
         } catch (DataIntegrityViolationException | PessimisticLockingFailureException exception) {

@@ -49,10 +49,12 @@ class SaleUpdateServiceTests {
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final AccessControlService accessControl = mock(AccessControlService.class);
     private final CustomerRiskService customerRiskService=mock(CustomerRiskService.class);
+    private final com.halerp.backend.settlement.application.ProducerSettlementService producerSettlementService =
+            mock(com.halerp.backend.settlement.application.ProducerSettlementService.class);
     private final SaleService service = new SaleService(saleRepository, itemRepository, allocationRepository,
             branchRepository, customerRepository, productRepository, lotRepository, movementRepository,
             chargeRepository, ruleResolver, calculationService, manualRuleService, financialLedgerService, auditService,
-            currentUser, accessControl,customerRiskService);
+            currentUser, accessControl, customerRiskService, producerSettlementService);
 
     @Test
     void replacesDraftHeaderCustomerAndItemsAndRecalculatesTotalsWithoutOperationalEffects() {

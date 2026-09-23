@@ -18,17 +18,15 @@ class HksPhase2BoundaryTests {
                 "ProducerPaymentRepository", "CustomerCollectionRepository");
     }
 
-    @Test void phaseFiveBPlusAggregatesRemainAbsentAndPhaseTwoReadTransportStillBlocksWrites() throws Exception {
-        List<String> fileNames;
-        try (var files = Files.walk(Path.of("src/main/java/com/halerp/backend/hks"))) {
-            fileNames = files.filter(Files::isRegularFile).map(path -> path.getFileName().toString()).toList();
-        }
-        // Phase 5A legitimately introduced the HksKunye regulatory identity/provenance foundation.
-        // Lot association, sale allocation, settlement, rüsum and icmal remain later Phase 5B-5F
-        // work and must still be absent.
-        assertThat(fileNames).noneMatch(name -> name.startsWith("HksLotAssociation")
-                || name.startsWith("HksKunyeAllocation") || name.contains("Settlement")
-                || name.contains("Rusum") || name.contains("Icmal"));
+    @Test void phaseTwoReadTransportStillBlocksWrites() throws Exception {
+        // This test's original purpose was narrower than its old name suggested: not "no later HKS
+        // phase exists yet" (Phases 3-5F have since intentionally introduced HksKunye,
+        // HksLotAssociation, HksKunyeAllocation, HksNotification/BildirimKaydet dispatch, Phase 5E
+        // rüsum assessment, and Phase 5F producer settlement - none of that is a security regression),
+        // but that the Phase 2 read-only SOAP transport itself never gains write-dispatch capability.
+        // That boundary is what remains tested here, unweakened: the read-only transport sources must
+        // never implement a command gateway, a write controller, or reach out via a raw HTTP client,
+        // and must always route through HksOperationGuard.
         String source = readOnlySources();
         assertThat(source).doesNotContain("implements HksCommandGateway", "BildirimKaydetController",
                 "WebClient", "RestClient", "URLConnection");

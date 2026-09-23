@@ -36,6 +36,9 @@ import com.halerp.backend.receiving.application.DuplicateReceiptNumberException;
 import com.halerp.backend.consignment.application.ConsignmentReceiptNotFoundException;
 import com.halerp.backend.consignment.application.ConsignmentReceiptConflictException;
 import com.halerp.backend.consignment.application.InvalidConsignmentReceiptStateException;
+import com.halerp.backend.settlement.application.ProducerSettlementNotFoundException;
+import com.halerp.backend.settlement.application.ProducerSettlementConflictException;
+import com.halerp.backend.settlement.application.InvalidProducerSettlementStateException;
 import com.halerp.backend.hks.application.HksResourceNotFoundException;
 import com.halerp.backend.hks.application.HksConfigurationConflictException;
 import com.halerp.backend.hks.integration.security.HksKeyUnavailableException;
@@ -118,6 +121,7 @@ public class GlobalExceptionHandler {
             ProductImageNotFoundException.class,
             GoodsReceiptNotFoundException.class,
             ConsignmentReceiptNotFoundException.class,
+            ProducerSettlementNotFoundException.class,
             HksResourceNotFoundException.class,
             LotNotFoundException.class,
             StockAdjustmentNotFoundException.class,
@@ -146,6 +150,8 @@ public class GlobalExceptionHandler {
             GoodsReceiptReversalConflictException.class,
             ConsignmentReceiptConflictException.class,
             InvalidConsignmentReceiptStateException.class,
+            ProducerSettlementConflictException.class,
+            InvalidProducerSettlementStateException.class,
             OperatingModeViolationException.class,
             HksConfigurationConflictException.class,
             DuplicateSaleNumberException.class,

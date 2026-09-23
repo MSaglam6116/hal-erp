@@ -8,6 +8,7 @@ import { NewGoodsReceiptPage } from './features/receiving/NewGoodsReceiptPage'
 import { EditGoodsReceiptPage } from './features/receiving/EditGoodsReceiptPage'
 import { ReceivingListPage } from './features/receiving/ReceivingListPage'
 import { ConsignmentReceiptDetailPage, ConsignmentReceiptFormPage, ConsignmentReceiptListPage } from './features/receiving/ConsignmentReceiptPages'
+import { ProducerSettlementDetailPage, ProducerSettlementListPage } from './features/settlement/SettlementPages'
 import { NewSalePage } from './features/sales/NewSalePage'
 import { SaleDetailPage } from './features/sales/SaleDetailPage'
 import { EditSalePage } from './features/sales/EditSalePage'
@@ -102,6 +103,8 @@ export default function App(): React.JSX.Element {
         <Route path="current-accounts/customers/:customerId" element={<CustomerAccountDetailPage />} />
         <Route path="current-accounts/producers" element={<ProducerAccountsPage />} />
         <Route path="current-accounts/producers/:producerId" element={<ProducerAccountDetailPage />} />
+        <Route path="current-accounts/producers/:producerId/settlements" element={<ProducerSettlementListPage />} />
+        <Route path="current-accounts/producers/:producerId/settlements/:settlementId" element={<ProducerSettlementDetailPage />} />
         <Route path="treasury" element={<TreasuryListPage />} />
         <Route path="treasury/new" element={<NewTreasuryAccountPage />} />
         <Route path="treasury/transfers" element={<TreasuryTransferListPage />} />

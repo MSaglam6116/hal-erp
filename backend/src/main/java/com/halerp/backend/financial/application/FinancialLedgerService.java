@@ -98,7 +98,8 @@ public class FinancialLedgerService {
         boolean positive = type == FinancialMovementType.CUSTOMER_SALE
                 || type == FinancialMovementType.CUSTOMER_COLLECTION_REVERSAL
                 || type == FinancialMovementType.PRODUCER_PURCHASE
-                || type == FinancialMovementType.PRODUCER_PAYMENT_REVERSAL;
+                || type == FinancialMovementType.PRODUCER_PAYMENT_REVERSAL
+                || type == FinancialMovementType.PRODUCER_SETTLEMENT;
         if ((positive && amount.signum() < 0) || (!positive && amount.signum() > 0)) {
             throw new FinancialAmountException("Financial amount sign does not match movement type");
         }
