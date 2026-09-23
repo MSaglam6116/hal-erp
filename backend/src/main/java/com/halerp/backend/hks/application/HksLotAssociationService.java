@@ -28,11 +28,22 @@ import java.util.UUID;
  * completion, and never allocates sale quantities. All mutation is serialized by locking the
  * {@code Lot} row first, which already exists for every association attempt (unlike künye
  * discovery in Phase 5A), so no insert-race retry is needed here.
+ *
+ * <p><strong>Cross-module lock order</strong> with {@code HksKunyeAllocationService}: {@link
+ * #release(UUID, ReleaseHksLotAssociationRequest)}/{@link #correct(UUID, CorrectHksLotAssociationRequest)}
+ * lock the target {@code HksLotAssociation} row first and the {@code HksKunye} row second.
+ * {@code HksKunyeAllocationService.confirm()} locks its own {@code HksKunyeAllocation} row, then the
+ * {@code Sale} row, then any relevant {@code HksLotAssociation} row(s) it depends on - it never locks
+ * {@code HksKunye}. This keeps the combined order acyclic: whichever of the two services locks a
+ * given {@code HksLotAssociation} row first is fully serialized ahead of the other, so a release or
+ * downward correction can never observe or invalidate a confirmation's already-recorded physical
+ * evidence mid-flight, and vice versa.</p>
  */
 @Service
 public class HksLotAssociationService {
     private final HksLotAssociationRepository repository;
     private final HksKunyeRepository kunyeRepository;
+    private final HksKunyeAllocationRepository kunyeAllocationRepository;
     private final LotRepository lotRepository;
     private final HksAccountRepository accountRepository;
     private final HksWorkplaceMappingRepository workplaceMappingRepository;
@@ -41,11 +52,13 @@ public class HksLotAssociationService {
     private final AuditService auditService;
 
     public HksLotAssociationService(HksLotAssociationRepository repository, HksKunyeRepository kunyeRepository,
+            HksKunyeAllocationRepository kunyeAllocationRepository,
             LotRepository lotRepository, HksAccountRepository accountRepository,
             HksWorkplaceMappingRepository workplaceMappingRepository, CurrentUser currentUser,
             EntityManager entityManager, AuditService auditService) {
         this.repository = repository;
         this.kunyeRepository = kunyeRepository;
+        this.kunyeAllocationRepository = kunyeAllocationRepository;
         this.lotRepository = lotRepository;
         this.accountRepository = accountRepository;
         this.workplaceMappingRepository = workplaceMappingRepository;
@@ -85,6 +98,13 @@ public class HksLotAssociationService {
     public HksLotAssociationResponse release(UUID id, ReleaseHksLotAssociationRequest request) {
         UUID organizationId = currentUser.organizationId();
         HksLotAssociation association = repository.findForUpdate(id, organizationId).orElseThrow(HksResourceNotFoundException::new);
+        // Lock the künye too (Phase 5C's reserve() locks the same künye row before computing
+        // capacity), so releasing coverage can never race a concurrent regulatory allocation into
+        // an over-allocated state: whichever operation acquires this lock first is fully applied
+        // before the other reads künye-wide capacity.
+        HksKunye kunye = kunyeRepository.findForUpdate(association.getKunye().getId(), organizationId)
+                .orElseThrow(HksResourceNotFoundException::new);
+        requireCapacityStillCoversOccupiedAllocations(organizationId, kunye, association.getAssociatedQuantity());
         AppUser actor = entityManager.getReference(AppUser.class, currentUser.userId());
         association.release(actor, request.reason(), Instant.now());
         repository.saveAndFlush(association);
@@ -99,6 +119,13 @@ public class HksLotAssociationService {
         Lot lot = lotRepository.findForUpdate(previous.getLot().getId(), organizationId).orElseThrow(HksResourceNotFoundException::new);
         requireMatchingUnit(request.unit(), lot);
         requireWithinLotCapacity(organizationId, lot, request.quantity(), previous.getId());
+        // Same cross-phase safeguard as release(): a downward correction reduces this künye's
+        // active coverage just like a release does, so it must not silently drop below whatever
+        // Phase 5C has already allocated against this künye.
+        HksKunye kunye = kunyeRepository.findForUpdate(previous.getKunye().getId(), organizationId)
+                .orElseThrow(HksResourceNotFoundException::new);
+        BigDecimal reduction = previous.getAssociatedQuantity().subtract(request.quantity());
+        if (reduction.signum() > 0) requireCapacityStillCoversOccupiedAllocations(organizationId, kunye, reduction);
         AppUser actor = entityManager.getReference(AppUser.class, currentUser.userId());
         previous.supersedeWithCorrection(actor, request.reason(), Instant.now());
         HksLotAssociation corrected = new HksLotAssociation(previous.getOrganization(), previous.getAccount(),
@@ -150,6 +177,28 @@ public class HksLotAssociationService {
         if (projected.compareTo(lot.getReceivedQuantity()) > 0) {
             throw new HksInvalidRequestException(
                     "Associated quantity would exceed the lot's physical received quantity");
+        }
+    }
+
+    /**
+     * Recomputes this künye's provable capacity as if {@code activeQuantityBeingRemoved} were
+     * already removed from its active lot coverage, and rejects the release/correction if that
+     * would drop capacity below what Phase 5C's HksKunyeAllocation has already reserved/confirmed
+     * against this künye. Must be called only while holding the künye's pessimistic lock.
+     */
+    private void requireCapacityStillCoversOccupiedAllocations(UUID organizationId, HksKunye kunye,
+            BigDecimal activeQuantityBeingRemoved) {
+        BigDecimal remainingActiveSum = repository.sumActiveQuantityForKunye(organizationId, kunye.getId())
+                .subtract(activeQuantityBeingRemoved);
+        BigDecimal projectedCapacity = kunye.getInitialQuantity() == null
+                ? remainingActiveSum
+                : remainingActiveSum.min(kunye.getInitialQuantity());
+        BigDecimal occupied = kunyeAllocationRepository.sumOccupyingQuantityForKunye(
+                organizationId, kunye.getAccount().getId(), kunye.getId());
+        if (occupied.compareTo(projectedCapacity) > 0) {
+            throw new HksConfigurationConflictException(
+                    "Releasing or correcting this association would drop the künye's provable capacity "
+                            + "below its already-occupied regulatory allocations");
         }
     }
 

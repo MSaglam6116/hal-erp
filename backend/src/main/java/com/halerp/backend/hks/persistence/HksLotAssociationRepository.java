@@ -21,6 +21,14 @@ public interface HksLotAssociationRepository extends JpaRepository<HksLotAssocia
     boolean existsByOrganizationIdAndAccountIdAndKunyeIdAndLotIdAndStatus(
             UUID organizationId, UUID accountId, UUID kunyeId, UUID lotId, HksLotAssociationStatus status);
 
+    /**
+     * Unlocked lookup used only to discover which association id(s) are candidates before they are
+     * locked (see {@code HksKunyeAllocationService.allocatePhysicalBindings}); the caller must
+     * re-fetch via {@link #findForUpdate} and re-check status before trusting associatedQuantity.
+     */
+    Optional<HksLotAssociation> findByOrganizationIdAndAccountIdAndKunyeIdAndLotIdAndStatus(
+            UUID organizationId, UUID accountId, UUID kunyeId, UUID lotId, HksLotAssociationStatus status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select association from HksLotAssociation association "
             + "where association.id=:id and association.organization.id=:organizationId")
@@ -32,4 +40,14 @@ public interface HksLotAssociationRepository extends JpaRepository<HksLotAssocia
             + "and (:excludeId is null or association.id <> :excludeId)")
     BigDecimal sumActiveQuantityForLot(@Param("organizationId") UUID organizationId, @Param("lotId") UUID lotId,
             @Param("excludeId") UUID excludeId);
+
+    /**
+     * Sums ACTIVE coverage across every lot linked to a künye - one of the two ingredients (with
+     * {@code HksKunye.initialQuantity}) used to derive Phase 5C's locally provable allocation
+     * capacity, since a künye may be associated with more than one physical lot.
+     */
+    @Query("select coalesce(sum(association.associatedQuantity), 0) from HksLotAssociation association "
+            + "where association.organization.id=:organizationId and association.kunye.id=:kunyeId "
+            + "and association.status = com.halerp.backend.hks.domain.HksLotAssociationStatus.ACTIVE")
+    BigDecimal sumActiveQuantityForKunye(@Param("organizationId") UUID organizationId, @Param("kunyeId") UUID kunyeId);
 }

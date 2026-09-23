@@ -18,16 +18,17 @@ class HksPhase2BoundaryTests {
                 "ProducerPaymentRepository", "CustomerCollectionRepository");
     }
 
-    @Test void phaseFiveCPlusAggregatesRemainAbsentAndPhaseTwoReadTransportStillBlocksWrites() throws Exception {
+    @Test void phaseFiveDPlusAggregatesRemainAbsentAndPhaseTwoReadTransportStillBlocksWrites() throws Exception {
         List<String> fileNames;
         try (var files = Files.walk(Path.of("src/main/java/com/halerp/backend/hks"))) {
             fileNames = files.filter(Files::isRegularFile).map(path -> path.getFileName().toString()).toList();
         }
-        // Phase 5A introduced HksKunye (regulatory identity) and Phase 5B introduced
-        // HksLotAssociation (quantity-aware Lot<->HksKunye coverage). Sale allocation, settlement,
-        // rüsum and icmal remain later Phase 5C-5F work and must still be absent.
-        assertThat(fileNames).noneMatch(name -> name.startsWith("HksKunyeAllocation")
-                || name.contains("Settlement") || name.contains("Rusum") || name.contains("Icmal"));
+        // Phase 5A introduced HksKunye, Phase 5B introduced HksLotAssociation, and Phase 5C
+        // introduced HksKunyeAllocation (regulatory allocation to sale items). HKS sales write
+        // notifications (5D), rüsum (5E) and settlement/icmal (5F) remain later work and must
+        // still be absent, and no live HKS write dispatch may exist yet.
+        assertThat(fileNames).noneMatch(name -> name.contains("Settlement") || name.contains("Rusum")
+                || name.contains("Icmal"));
         String source = readOnlySources();
         assertThat(source).doesNotContain("implements HksCommandGateway", "BildirimKaydetController",
                 "WebClient", "RestClient", "URLConnection");

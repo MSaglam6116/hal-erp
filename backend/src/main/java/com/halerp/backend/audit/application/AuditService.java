@@ -40,7 +40,8 @@ public class AuditService {
             "deliveryCertainty", "retryDecision", "responseHash", "commandKeyHash", "sourceType",
             "sourceId", "reasonHash", "writeDispatchEnabled",
             "externalKunyeNo", "kunyeStatus", "uniqueIdConflict",
-            "lotId", "kunyeId", "associationStatus", "correctsAssociationId", "releaseReason");
+            "lotId", "kunyeId", "associationStatus", "correctsAssociationId", "releaseReason",
+            "saleItemId", "allocationStatus");
     private final AuditEventRepository repository;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;

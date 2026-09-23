@@ -19,6 +19,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -127,12 +128,61 @@ class HksLotAssociationServiceTests {
         UUID id = UUID.randomUUID();
         ReflectionTestUtils.setField(association, "id", id);
         when(fixture.repository.findForUpdate(id, fixture.organizationId)).thenReturn(Optional.of(association));
+        fixture.stubKunyeLockAndCapacity(kunye, new BigDecimal("10.000"), BigDecimal.ZERO);
 
         HksLotAssociationResponse response = fixture.service.release(id, new ReleaseHksLotAssociationRequest("No longer valid"));
 
         assertThat(response.status()).isEqualTo(HksLotAssociationStatus.RELEASED);
         verify(fixture.auditService).record(eq(fixture.organizationId), eq(fixture.branchId), any(), eq(id),
                 eq(AuditAction.CANCEL), any());
+    }
+
+    @Test void releaseRejectsWhenItWouldDropBelowAlreadyOccupiedRegulatoryAllocations() {
+        // Regression: Phase 5C's HksKunyeAllocation locks the künye row before checking capacity;
+        // release()/correct() must join that same lock discipline so a concurrent release can never
+        // silently drop künye capacity below what has already been reserved/confirmed against it.
+        Fixture fixture = new Fixture();
+        HksKunye kunye = fixture.kunye();
+        Lot lot = fixture.lot(new BigDecimal("100.000"), UnitOfMeasure.KG);
+        HksLotAssociation association = new HksLotAssociation(fixture.organization, fixture.account, kunye, lot,
+                new BigDecimal("10.000"), UnitOfMeasure.KG, null, fixture.actor);
+        UUID id = UUID.randomUUID();
+        ReflectionTestUtils.setField(association, "id", id);
+        when(fixture.repository.findForUpdate(id, fixture.organizationId)).thenReturn(Optional.of(association));
+        // Only 10 is actively associated (this row); releasing it would drop capacity to 0, but 6
+        // is already occupied by a regulatory allocation against this künye.
+        fixture.stubKunyeLockAndCapacity(kunye, new BigDecimal("10.000"), new BigDecimal("6.000"));
+
+        assertThatThrownBy(() -> fixture.service.release(id, new ReleaseHksLotAssociationRequest("No longer valid")))
+                .isInstanceOf(HksConfigurationConflictException.class);
+        assertThat(association.getStatus()).isEqualTo(HksLotAssociationStatus.ACTIVE);
+        verify(fixture.repository, never()).saveAndFlush(any());
+        verifyNoInteractions(fixture.auditService);
+    }
+
+    @Test void releaseSucceedsRegardlessOfPastConfirmedAllocationsSincePhysicalProvenanceIsNowImmutable() {
+        // Regression (Phase 5C Case B): a confirmed HksKunyeAllocation's physical proof is now an
+        // immutable, per-physical-row HksKunyeAllocationLotBinding created at confirm() time, not a
+        // live re-check of whether some OTHER active lot association still happens to exist. That
+        // boolean re-check was disproven by Case B (an alternative ACTIVE lot can exist yet have far
+        // too little physical quantity to actually support the confirmed amount), so release() must
+        // no longer query HksKunyeAllocationRepository for CONFIRMED allocations at all - the only
+        // remaining guard is the künye-wide capacity check, which this test isolates.
+        Fixture fixture = new Fixture();
+        HksKunye kunye = fixture.kunye();
+        Lot lot = fixture.lot(new BigDecimal("100.000"), UnitOfMeasure.KG);
+        HksLotAssociation association = new HksLotAssociation(fixture.organization, fixture.account, kunye, lot,
+                new BigDecimal("10.000"), UnitOfMeasure.KG, null, fixture.actor);
+        UUID id = UUID.randomUUID();
+        ReflectionTestUtils.setField(association, "id", id);
+        when(fixture.repository.findForUpdate(id, fixture.organizationId)).thenReturn(Optional.of(association));
+        fixture.stubKunyeLockAndCapacity(kunye, new BigDecimal("10.000"), BigDecimal.ZERO);
+
+        HksLotAssociationResponse response = fixture.service.release(id, new ReleaseHksLotAssociationRequest("No longer valid"));
+
+        assertThat(response.status()).isEqualTo(HksLotAssociationStatus.RELEASED);
+        verify(fixture.kunyeAllocationRepository, never()).findAllByOrganizationIdAndKunyeIdOrderByCreatedAtDesc(any(), any());
+        verify(fixture.kunyeAllocationRepository, never()).findAllByOrganizationIdAndSaleItemIdOrderByCreatedAtDesc(any(), any());
     }
 
     @Test void correctCreatesANewActiveRowAndPreservesThePriorOneAsCorrected() {
@@ -147,6 +197,8 @@ class HksLotAssociationServiceTests {
         when(fixture.lotRepository.findForUpdate(lot.getId(), fixture.organizationId)).thenReturn(Optional.of(lot));
         when(fixture.repository.sumActiveQuantityForLot(fixture.organizationId, lot.getId(), previousId))
                 .thenReturn(BigDecimal.ZERO);
+        // Correction lowers 10.000 -> 8.000, a 2.000 reduction in this künye's active coverage.
+        fixture.stubKunyeLockAndCapacity(kunye, new BigDecimal("10.000"), BigDecimal.ZERO);
         when(fixture.repository.saveAndFlush(any())).thenAnswer(fixture::persist);
 
         HksLotAssociationResponse response = fixture.service.correct(previousId,
@@ -160,6 +212,28 @@ class HksLotAssociationServiceTests {
                 eq(AuditAction.REVERSE), any());
         verify(fixture.auditService).record(eq(fixture.organizationId), eq(fixture.branchId), any(), any(),
                 eq(AuditAction.CREATE), argThat(metadata -> previousId.equals(metadata.get("correctsAssociationId"))));
+    }
+
+    @Test void correctRejectsADownwardChangeThatWouldDropBelowAlreadyOccupiedRegulatoryAllocations() {
+        Fixture fixture = new Fixture();
+        HksKunye kunye = fixture.kunye();
+        Lot lot = fixture.lot(new BigDecimal("100.000"), UnitOfMeasure.KG);
+        HksLotAssociation previous = new HksLotAssociation(fixture.organization, fixture.account, kunye, lot,
+                new BigDecimal("10.000"), UnitOfMeasure.KG, null, fixture.actor);
+        UUID previousId = UUID.randomUUID();
+        ReflectionTestUtils.setField(previous, "id", previousId);
+        when(fixture.repository.findForUpdate(previousId, fixture.organizationId)).thenReturn(Optional.of(previous));
+        when(fixture.lotRepository.findForUpdate(lot.getId(), fixture.organizationId)).thenReturn(Optional.of(lot));
+        when(fixture.repository.sumActiveQuantityForLot(fixture.organizationId, lot.getId(), previousId))
+                .thenReturn(BigDecimal.ZERO);
+        // Correction lowers 10.000 -> 2.000 (an 8.000 reduction), but 5 is already occupied.
+        fixture.stubKunyeLockAndCapacity(kunye, new BigDecimal("10.000"), new BigDecimal("5.000"));
+
+        assertThatThrownBy(() -> fixture.service.correct(previousId,
+                new CorrectHksLotAssociationRequest(new BigDecimal("2.000"), UnitOfMeasure.KG, "Measured quantity was wrong")))
+                .isInstanceOf(HksConfigurationConflictException.class);
+        assertThat(previous.getStatus()).isEqualTo(HksLotAssociationStatus.ACTIVE);
+        verify(fixture.repository, never()).saveAndFlush(any());
     }
 
     @Test void findAllByLotRejectsALotFromAnotherTenantWithoutLeakingExistence() {
@@ -189,6 +263,7 @@ class HksLotAssociationServiceTests {
     private static final class Fixture {
         final HksLotAssociationRepository repository = mock(HksLotAssociationRepository.class);
         final HksKunyeRepository kunyeRepository = mock(HksKunyeRepository.class);
+        final HksKunyeAllocationRepository kunyeAllocationRepository = mock(HksKunyeAllocationRepository.class);
         final LotRepository lotRepository = mock(LotRepository.class);
         final HksAccountRepository accountRepository = mock(HksAccountRepository.class);
         final HksWorkplaceMappingRepository workplaceMappingRepository = mock(HksWorkplaceMappingRepository.class);
@@ -213,8 +288,9 @@ class HksLotAssociationServiceTests {
             when(currentUser.userId()).thenReturn(UUID.randomUUID());
             when(accountRepository.findByIdAndOrganizationId(accountId, organizationId)).thenReturn(Optional.of(account));
             when(entityManager.getReference(eq(AppUser.class), any())).thenReturn(actor);
-            service = new HksLotAssociationService(repository, kunyeRepository, lotRepository, accountRepository,
-                    workplaceMappingRepository, currentUser, entityManager, auditService);
+            service = new HksLotAssociationService(repository, kunyeRepository, kunyeAllocationRepository,
+                    lotRepository, accountRepository, workplaceMappingRepository,
+                    currentUser, entityManager, auditService);
         }
 
         HksKunye kunye() {
@@ -242,6 +318,14 @@ class HksLotAssociationServiceTests {
         void stubLotLookup(Lot lot) {
             when(lotRepository.findForUpdate(lot.getId(), organizationId)).thenReturn(Optional.of(lot));
             when(lotRepository.findByIdAndOrganizationId(lot.getId(), organizationId)).thenReturn(Optional.of(lot));
+        }
+
+        /** Stubs the künye lock plus the two sums the release()/correct() capacity guard reads. */
+        void stubKunyeLockAndCapacity(HksKunye kunye, BigDecimal activeQuantityForKunye, BigDecimal occupiedByAllocations) {
+            when(kunyeRepository.findForUpdate(kunye.getId(), organizationId)).thenReturn(Optional.of(kunye));
+            when(repository.sumActiveQuantityForKunye(organizationId, kunye.getId())).thenReturn(activeQuantityForKunye);
+            when(kunyeAllocationRepository.sumOccupyingQuantityForKunye(organizationId, accountId, kunye.getId()))
+                    .thenReturn(occupiedByAllocations);
         }
 
         void stubWorkplaceCoverage(boolean covered) {
