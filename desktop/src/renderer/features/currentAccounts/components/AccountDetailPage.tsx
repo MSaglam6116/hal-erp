@@ -4,7 +4,7 @@ import { localDateString } from '../../../shared/dateRanges'
 import { useCreateSubmission } from '../../../shared/useCreateSubmission'
 import { useSubmissionLock } from '../../../shared/useSubmissionLock'
 import { useCallback, useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
 import { ConfirmDialog } from '../../../shared/ConfirmDialog'
@@ -87,7 +87,7 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
   if (loading && !party) return <div className="feature-page"><div className="loading-state page-loading">Cari hesap yükleniyor…</div></div>
   if (!party || !balance) return <div className="feature-page"><header className="page-header"><h1>Cari Hesap</h1></header>{error && <div className="page-error">{error}</div>}</div>
   return <div className="feature-page account-detail-page"><header className="page-header"><div><p className="eyebrow">{customer ? 'Müşteri Carisi' : 'Müstahsil Carisi'}</p><div className="title-row"><h1>{party.businessNumber} · {party.name}</h1><RefreshButton onClick={() => void load()} loading={loading} /></div><p>{partyType(party)} · {[party.city,party.district].filter(Boolean).join(' / ') || 'Konum belirtilmemiş'}</p></div>
-    <div className="toolbar-actions">{canMutate && <button className="primary-button compact" disabled={!selectedBranch || !party.active} title={!party.active ? 'Pasif cari taraf için yeni işlem oluşturulamaz.' : !selectedBranch ? 'İşlem için şube gereklidir.' : undefined} onClick={() => void openTransactionDialog()}>{customer ? 'Tahsilat Al' : 'Müstahsile Ödeme Yap'}</button>}</div></header>
+    <div className="toolbar-actions">{!customer && partyId && <Link className="secondary-link" to={`/app/current-accounts/producers/${partyId}/settlements`}>İcmaller</Link>}{canMutate && <button className="primary-button compact" disabled={!selectedBranch || !party.active} title={!party.active ? 'Pasif cari taraf için yeni işlem oluşturulamaz.' : !selectedBranch ? 'İşlem için şube gereklidir.' : undefined} onClick={() => void openTransactionDialog()}>{customer ? 'Tahsilat Al' : 'Müstahsile Ödeme Yap'}</button>}</div></header>
     {error && <div className="page-error" role="alert">{error}</div>}
     {customer&&(party as CustomerResponse).risk.effectiveStatus!=='NORMAL'&&<div className={`customer-risk-banner ${(party as CustomerResponse).risk.effectiveStatus==='BLOCKED'?'blocked':'warning'}`} role="alert"><strong>{(party as CustomerResponse).risk.effectiveStatus==='BLOCKED'?'⛔ Müşteri satış bloklu.':'⚠ Müşteri risk uyarısında.'}</strong>{(party as CustomerResponse).risk.reason&&<p>{(party as CustomerResponse).risk.reason}</p>}</div>}
     <BalanceCard type={type} balance={balance.balance} />
