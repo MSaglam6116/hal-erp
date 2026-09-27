@@ -17,6 +17,7 @@ import { useNotify } from '../../shared/notifications'
 import { InfoTip } from '../../shared/InfoTip'
 import { KeyFigures } from '../../shared/KeyFigures'
 import { MoreMenu } from '../../shared/MoreMenu'
+import { SaleEInvoiceSection } from '../einvoice/SaleEInvoiceSection'
 
 type PendingAction = 'complete' | 'cancel' | null
 
@@ -107,6 +108,7 @@ export function SaleDetailPage(): React.JSX.Element {
       </section>
       {sale.status === 'DRAFT' ? <div className="info-panel"><h2>Taslak satış</h2><p>FIFO tahsisi ve ticari kurallar satış tamamlandığında uygulanır. Taslak kalemler stok ayırmaz.</p></div>
         : <CommercialSummary sale={sale} />}
+      {sale.status === 'COMPLETED' && <SaleEInvoiceSection saleId={sale.id} />}
       <NotesSection entityType="SALE" entityId={sale.id}/>
       <PrintSignatures preparedByCurrentUser parties={[{ title: 'Teslim eden', note: 'Satıcı / HAL ERP kullanıcısı' }, { title: 'Teslim alan', note: customerNames.get(sale.customerId) ?? 'Müşteri' }]} />
       {sale.status === 'COMPLETED' && <div className="receivable-note">Bu satış müşteri carisine <strong>{formatMoney(sale.totalAmount)}</strong> borç olarak işlendi.</div>}

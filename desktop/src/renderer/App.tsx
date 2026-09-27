@@ -64,6 +64,7 @@ import { PlatformSubscriptionOrdersPage } from './features/platform/PlatformSubs
 import { HksReadOnlyPage } from './features/hks/HksReadOnlyPage'
 import { HksNotificationQueuePage } from './features/hks/HksNotificationQueuePage'
 import { HksIncomingPage } from './features/hks/HksIncomingPage'
+import { EInvoiceTestPage } from './features/einvoice/EInvoiceTestPage'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -141,6 +142,7 @@ export default function App(): React.JSX.Element {
         <Route path="definitions/branches/:branchId" element={<BranchDetailPage />} />
         <Route path="definitions/hks" element={<HksReadOnlyPage />} />
         <Route path="definitions/hks-notifications" element={<HksNotificationQueuePage />} />
+        <Route path="definitions/einvoice" element={<EInvoiceTestPage />} />
         <Route path="users" element={<UsersListPage />} />
         <Route path="users/new" element={<NewUserPage />} />
         <Route path="users/:userId" element={<UserDetailPage />} />

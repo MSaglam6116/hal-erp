@@ -42,6 +42,9 @@ import com.halerp.backend.settlement.application.InvalidProducerSettlementStateE
 import com.halerp.backend.hks.application.HksResourceNotFoundException;
 import com.halerp.backend.hks.application.HksConfigurationConflictException;
 import com.halerp.backend.hks.integration.security.HksKeyUnavailableException;
+import com.halerp.backend.einvoice.application.EInvoiceResourceNotFoundException;
+import com.halerp.backend.einvoice.application.EInvoiceConfigurationConflictException;
+import com.halerp.backend.einvoice.integration.security.EInvoiceKeyUnavailableException;
 import com.halerp.backend.organization.application.OperatingModeViolationException;
 import com.halerp.backend.receiving.application.GoodsReceiptNotFoundException;
 import com.halerp.backend.receiving.application.GoodsReceiptReversalConflictException;
@@ -123,6 +126,7 @@ public class GlobalExceptionHandler {
             ConsignmentReceiptNotFoundException.class,
             ProducerSettlementNotFoundException.class,
             HksResourceNotFoundException.class,
+            EInvoiceResourceNotFoundException.class,
             LotNotFoundException.class,
             StockAdjustmentNotFoundException.class,
             StockTransferNotFoundException.class,
@@ -154,6 +158,7 @@ public class GlobalExceptionHandler {
             InvalidProducerSettlementStateException.class,
             OperatingModeViolationException.class,
             HksConfigurationConflictException.class,
+            EInvoiceConfigurationConflictException.class,
             DuplicateSaleNumberException.class,
             InvalidSaleStateException.class,
             SaleProductUnitMismatchException.class,
@@ -218,6 +223,29 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleHksModeConfirmation(RuntimeException exception,
                                                                       HttpServletRequest request) {
         return response(HttpStatus.UNAUTHORIZED, "Parola doğrulanamadı", request, Map.of());
+    }
+
+    @ExceptionHandler(EInvoiceKeyUnavailableException.class)
+    public ResponseEntity<ApiErrorResponse> handleEInvoiceKeyUnavailable(RuntimeException exception,
+                                                                          HttpServletRequest request) {
+        return response(HttpStatus.SERVICE_UNAVAILABLE,
+                "E-Invoice credential encryption is not configured for this deployment", request, Map.of());
+    }
+
+    @ExceptionHandler(com.halerp.backend.einvoice.integration.soap.IzibizIntegrationException.class)
+    public ResponseEntity<ApiErrorResponse> handleIzibizIntegration(
+            com.halerp.backend.einvoice.integration.soap.IzibizIntegrationException exception,
+            HttpServletRequest request) {
+        HttpStatus status = exception.category()
+                == com.halerp.backend.einvoice.integration.soap.IzibizFailureCategory.TRANSPORT_DISABLED
+                ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY;
+        return response(status, "İzibiz isteği tamamlanamadı (" + exception.category().name() + ")", request, Map.of());
+    }
+
+    @ExceptionHandler(com.halerp.backend.einvoice.application.EInvoiceInvalidRequestException.class)
+    public ResponseEntity<ApiErrorResponse> handleEInvoiceInvalidRequest(RuntimeException exception,
+                                                                          HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
     }
 
     @ExceptionHandler({InvalidCustomerRiskRequestException.class, InvalidSubscriptionRequestException.class})

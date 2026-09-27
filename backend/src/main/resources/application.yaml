@@ -136,3 +136,16 @@ halerp:
       base-retry-delay: ${HALERP_HKS_WRITE_BASE_RETRY_DELAY:PT30S}
       max-retry-delay: ${HALERP_HKS_WRITE_MAX_RETRY_DELAY:PT15M}
       worker-id: ${HALERP_HKS_WRITE_WORKER_ID:halerp-hks-writer}
+  einvoice:
+    transport:
+      # Off by default; deployment must opt in once real (or test) Izibiz credentials are on hand.
+      # Endpoints default to Izibiz's public test environment - production must override both.
+      enabled: ${HALERP_EINVOICE_TRANSPORT_ENABLED:false}
+      connect-timeout: ${HALERP_EINVOICE_CONNECT_TIMEOUT:10s}
+      read-timeout: ${HALERP_EINVOICE_READ_TIMEOUT:30s}
+      max-response-bytes: ${HALERP_EINVOICE_MAX_RESPONSE_BYTES:5000000}
+      application-name: ${HALERP_EINVOICE_APPLICATION_NAME:HAL_ERP}
+      # Izibiz sessions last 8h server-side; cached in-process (never persisted) with a safety margin.
+      session-ttl: ${HALERP_EINVOICE_SESSION_TTL:PT7H30M}
+      authentication-endpoint: ${HALERP_EINVOICE_AUTH_ENDPOINT:https://efaturatest.izibiz.com.tr/AuthenticationWS}
+      einvoice-endpoint: ${HALERP_EINVOICE_EINVOICE_ENDPOINT:https://efaturatest.izibiz.com.tr/EInvoiceWS}
