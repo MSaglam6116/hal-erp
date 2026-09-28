@@ -1,0 +1,3 @@
+file,ranges,unique_lines,purpose,sha256
+docs/production/BACKUP_RESTORE.md,31-66,36,bounded configuration/startup/native-boundary/migration reconciliation context; no new coverage credit,4888c314aff5204cb0d24db33460f8a2a9b62e361a94d738f30962d74f529c2c
+docs/review-stage-10/DEFERRED_STAGE_11.md,1-51,51,bounded configuration/startup/native-boundary/migration reconciliation context; no new coverage credit,36c1f36b79f7e5089ec152f923125ac2bb654851404619ba1da712486cb9e6ef

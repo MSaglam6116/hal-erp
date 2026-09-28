@@ -1,0 +1,33 @@
+{
+  "snapshot": "4c356e43d14e35093554b36e650d165703e24445",
+  "inventory_files": 1107,
+  "prior_reviewed": 473,
+  "new_reviewed": 30,
+  "new_backend": 27,
+  "new_desktop": 3,
+  "new_backend_java": 26,
+  "new_backend_sql": 1,
+  "full_file_source_lines": 1407,
+  "backend_lines": 1126,
+  "desktop_lines": 281,
+  "prior_partial_unique_lines_in_now_fully_reviewed_files": 329,
+  "boundary_context_files": 39,
+  "boundary_context_lines": 2578,
+  "prior_review_context_files": 46,
+  "prior_review_context_lines": 2602,
+  "partial_and_context_lines": 5180,
+  "cumulative_reviewed": 503,
+  "remaining_not_reviewed": 604,
+  "findings_by_severity": {
+    "Critical": 0,
+    "High": 0,
+    "Medium": 4,
+    "Low": 1
+  },
+  "risks_by_severity": {
+    "Critical": 0,
+    "High": 0,
+    "Medium": 3,
+    "Low": 2
+  }
+}

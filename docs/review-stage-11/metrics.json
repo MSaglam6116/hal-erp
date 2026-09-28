@@ -1,0 +1,57 @@
+{
+  "snapshot": "4c356e43d14e35093554b36e650d165703e24445",
+  "branch": "develop",
+  "starting_not_reviewed": 32,
+  "newly_reviewed": 32,
+  "category_files": {
+    "backend source": 2,
+    "build/repository configuration": 17,
+    "desktop runtime/style": 3,
+    "migration": 4,
+    "operations/data tooling": 4,
+    "runtime resource": 2
+  },
+  "category_lines": {
+    "backend source": 35,
+    "build/repository configuration": 7396,
+    "desktop runtime/style": 2085,
+    "migration": 90,
+    "operations/data tooling": 297,
+    "runtime resource": 196
+  },
+  "review_groups": {
+    "auxiliary executable / build tooling": 2,
+    "backend/(bootstrap)/configuration": 1,
+    "backend/support/application": 1,
+    "desktop/main/Electron runtime": 1,
+    "desktop/preload/Electron runtime": 1,
+    "desktop/renderer/styles/style": 1,
+    "migration": 4,
+    "operations / data tooling": 4,
+    "repository configuration / asset": 15,
+    "runtime resource": 2
+  },
+  "full_file_lines": 10099,
+  "context_unique_source_lines": 1541,
+  "context_source_files": 68,
+  "document_context_lines": 87,
+  "cumulative_reviewed": 1107,
+  "remaining_not_reviewed": 0,
+  "confirmed_findings": {
+    "Critical": 0,
+    "High": 0,
+    "Medium": 1,
+    "Low": 1
+  },
+  "risks": {
+    "Medium": 2,
+    "Low": 3
+  },
+  "original_unique_paths": 1107,
+  "missing_paths": [],
+  "duplicate_paths": [],
+  "prior_fields_preserved": true,
+  "stage_11_credit_exact_scope": true,
+  "honestly_achieved": true,
+  "validation": "Static source inspection and documentation-ledger assertions only; no application/test/build/migration/provider execution."
+}

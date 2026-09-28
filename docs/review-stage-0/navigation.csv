@@ -1,0 +1,28 @@
+﻿label,path,component,file,visibility
+Ana Sayfa,/app/platform,PlatformDashboardPage,desktop/src/renderer/features/platform/PlatformDashboardPage.tsx,"roles: ['SUPER_ADMIN'], subscriptionRequired: false"
+Organizasyonlar,/app/platform/organizations,PlatformOrganizationsPage,desktop/src/renderer/features/platform/PlatformOrganizationsPage.tsx,"roles: ['SUPER_ADMIN'], subscriptionRequired: false"
+Paketler ve Abonelikler,/app/platform/subscriptions,PlatformSubscriptionsPage,desktop/src/renderer/features/platform/PlatformSubscriptionsPage.tsx,"roles: ['SUPER_ADMIN'], subscriptionRequired: false"
+Ödeme Talepleri,/app/platform/subscription-orders,PlatformSubscriptionOrdersPage,desktop/src/renderer/features/platform/PlatformSubscriptionOrdersPage.tsx,"roles: ['SUPER_ADMIN'], subscriptionRequired: false"
+Banka Ayarları,/app/platform/payment-settings,PlatformPaymentSettingsPage,desktop/src/renderer/features/platform/PlatformPaymentSettingsPage.tsx,"roles: ['SUPER_ADMIN'], subscriptionRequired: false"
+Platform Denetimi,/app/platform/audit,PlatformAuditPage,desktop/src/renderer/features/platform/PlatformAuditPage.tsx,"roles: ['SUPER_ADMIN'], subscriptionRequired: false"
+Ana Sayfa,/app,DashboardPage,desktop/src/renderer/features/dashboard/DashboardPage.tsx,"roles: tenantRoles, shortcut: 'F8'"
+Mal Kabul,/app/receiving,ReceivingListPage,desktop/src/renderer/features/receiving/ReceivingListPage.tsx,"roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING'], shortcut: 'F4'"
+Emanet Mal Kabulleri,/app/receiving/consignments,ConsignmentReceiptListPage,desktop/src/renderer/features/receiving/ConsignmentReceiptPages.tsx,"roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING']"
+HKS'den Gelenler,/app/receiving/hks-incoming,HksIncomingPage,desktop/src/renderer/features/hks/HksIncomingPage.tsx,"roles: ['ORG_ADMIN', 'MANAGER', 'RECEIVING']"
+Satış,/app/sales,SalesListPage,desktop/src/renderer/features/sales/SalesListPage.tsx,"roles: ['ORG_ADMIN', 'MANAGER', 'SALES'], shortcut: 'F5'"
+Stok,/app/inventory,InventoryListPage,desktop/src/renderer/features/inventory/InventoryListPage.tsx,"roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'RECEIVING'], shortcut: 'F6'"
+Cari,/app/current-accounts,CurrentAccountsPage,desktop/src/renderer/features/currentAccounts/CurrentAccountsPage.tsx,"roles: ['ORG_ADMIN', 'MANAGER', 'SALES', 'CASHIER']"
+Kasa ve Hesaplar,/app/treasury,TreasuryListPage,desktop/src/renderer/features/treasury/TreasuryPages.tsx,"roles: ['ORG_ADMIN', 'MANAGER', 'CASHIER'], shortcut: 'F7'"
+Hesap Transferleri,/app/treasury/transfers,TreasuryTransferListPage,desktop/src/renderer/features/treasury/TreasuryTransferPages.tsx,"roles: ['ORG_ADMIN', 'MANAGER', 'CASHIER']"
+İzibiz E-Fatura Testi,/app/definitions/einvoice,EInvoiceTestPage,desktop/src/renderer/features/einvoice/EInvoiceTestPage.tsx,roles: ['ORG_ADMIN']
+Hatırlatmalar,/app/reminders,ReminderListPage,desktop/src/renderer/features/operational/ReminderPages.tsx,roles: tenantRoles
+Bildirimler,/app/notifications,NotificationsPage,desktop/src/renderer/features/operational/NotificationsPage.tsx,roles: tenantRoles
+Raporlar,/app/reports,ReportsPage,desktop/src/renderer/features/reports/ReportsPage.tsx,"roles: ['ORG_ADMIN', 'MANAGER'], shortcut: 'F9'"
+Tanımlar,/app/definitions,DefinitionsLandingPage,desktop/src/renderer/features/definitions/DefinitionsLandingPage.tsx,roles: tenantRoles
+HKS Ayarları,/app/definitions/hks,HksReadOnlyPage,desktop/src/renderer/features/hks/HksReadOnlyPage.tsx,roles: ['ORG_ADMIN']
+HKS Bildirim Kuyruğu,/app/definitions/hks-notifications,HksNotificationQueuePage,desktop/src/renderer/features/hks/HksNotificationQueuePage.tsx,roles: ['ORG_ADMIN']
+Kullanıcılar,/app/users,UsersListPage,desktop/src/renderer/features/users/UsersListPage.tsx,roles: ['ORG_ADMIN']
+Aboneliğim,/app/subscription,SubscriptionPage,desktop/src/renderer/features/subscription/SubscriptionPage.tsx,"roles: tenantRoles, subscriptionRequired: false"
+Veri Aktarımı,/app/admin/onboarding,OnboardingPage,desktop/src/renderer/features/onboarding/OnboardingPage.tsx,roles: ['ORG_ADMIN']
+Denetim Kaydı,/app/audit,AuditPage,desktop/src/renderer/features/audit/AuditPage.tsx,"roles: ['ORG_ADMIN', 'MANAGER']"
+Destek,/app/support,SupportPage,desktop/src/renderer/features/support/SupportPage.tsx,roles: tenantRoles

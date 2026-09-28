@@ -1,0 +1,46 @@
+{
+  "snapshot": "4c356e43d14e35093554b36e650d165703e24445",
+  "inventory_files": 1107,
+  "prior_reviewed": 911,
+  "starting_not_reviewed": 196,
+  "new_reviewed": 164,
+  "new_backend": 109,
+  "new_desktop": 46,
+  "new_migration": 9,
+  "new_resource": 0,
+  "full_file_source_lines": 6894,
+  "backend_lines": 3535,
+  "desktop_lines": 2602,
+  "migration_lines": 757,
+  "resource_lines": 0,
+  "prior_partial_unique_lines_in_now_fully_reviewed_files": 295,
+  "context_files": 18,
+  "partial_and_context_lines": 737,
+  "supporting_business_document_lines": 56,
+  "cumulative_reviewed": 1075,
+  "remaining_not_reviewed": 32,
+  "remaining_groups": {
+    "auxiliary executable / build tooling": 2,
+    "backend/(bootstrap)/configuration": 1,
+    "backend/support/application": 1,
+    "desktop/main/Electron runtime": 1,
+    "desktop/preload/Electron runtime": 1,
+    "desktop/renderer/styles/style": 1,
+    "migration": 4,
+    "operations / data tooling": 4,
+    "repository configuration / asset": 15,
+    "runtime resource": 2
+  },
+  "findings_by_severity": {
+    "Critical": 0,
+    "High": 0,
+    "Medium": 5,
+    "Low": 5
+  },
+  "risks_by_severity": {
+    "Critical": 0,
+    "High": 0,
+    "Medium": 1,
+    "Low": 5
+  }
+}

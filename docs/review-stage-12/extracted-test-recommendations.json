@@ -1,0 +1,1194 @@
+[
+  {
+    "stage": 1,
+    "title": "Desktop session race, C1",
+    "scenario": "Delay user A's `/me` and subscription response; logout/login B; release A's responses; B's identity/branch/entitlement must remain. Repeat with A's delayed JSON/blob 401; B must stay authenticated. Logout alone must not repopulate identity state.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 186,
+    "source_text": "| Desktop session race, C1 | Delay user A's `/me` and subscription response; logout/login B; release A's responses; B's identity/branch/entitlement must remain. Repeat with A's delayed JSON/blob 401; B must stay authenticated. Logout alone must not repopulate identity state. |"
+  },
+  {
+    "stage": 1,
+    "title": "Login realm isolation",
+    "scenario": "Same username in two organizations and platform realm; organization code selects exactly one realm; blank code does not authenticate a tenant account; wrong realm/missing/inactive user/org returns equivalent safe credentials error.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 187,
+    "source_text": "| Login realm isolation | Same username in two organizations and platform realm; organization code selects exactly one realm; blank code does not authenticate a tenant account; wrong realm/missing/inactive user/org returns equivalent safe credentials error. |"
+  },
+  {
+    "stage": 1,
+    "title": "JWT current-state validation",
+    "scenario": "Expired/malformed/altered tokens; wrong account/org/role; inactive user/org; password/access version changes; PLATFORM+tenant claim and tenant SUPER_ADMIN must reject. Rejected responses must not disclose hash/claim internals.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 188,
+    "source_text": "| JWT current-state validation | Expired/malformed/altered tokens; wrong account/org/role; inactive user/org; password/access version changes; PLATFORM+tenant claim and tenant SUPER_ADMIN must reject. Rejected responses must not disclose hash/claim internals. |"
+  },
+  {
+    "stage": 1,
+    "title": "User IDOR and role escalation",
+    "scenario": "Tenant A ORG_ADMIN reads/mutates tenant B user UUID; rejected/no changes. Submit B's branch IDs or SUPER_ADMIN; reject atomically, including mixed own/foreign IDs. Test SALES calling mutation endpoints directly.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 189,
+    "source_text": "| User IDOR and role escalation | Tenant A ORG_ADMIN reads/mutates tenant B user UUID; rejected/no changes. Submit B's branch IDs or SUPER_ADMIN; reject atomically, including mixed own/foreign IDs. Test SALES calling mutation endpoints directly. |"
+  },
+  {
+    "stage": 1,
+    "title": "Last administrator and self rules",
+    "scenario": "Concurrent remove/deactivate-last-admin attempts leave an active ORG_ADMIN; self-active/access changes and self-reset are rejected; self password flow requires old password.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 190,
+    "source_text": "| Last administrator and self rules | Concurrent remove/deactivate-last-admin attempts leave an active ORG_ADMIN; self-active/access changes and self-reset are rejected; self password flow requires old password. |"
+  },
+  {
+    "stage": 1,
+    "title": "Branch access and presentation, C2/R2",
+    "scenario": "Keep inactive assignment; user list/detail/me effective collections agree while assigned collection remains. Test foreign branch, inactive company/branch, no assignments and ORG_ADMIN scope. In later modules test sentinel/booleans and mutation active-state enforcement.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 191,
+    "source_text": "| Branch access and presentation, C2/R2 | Keep inactive assignment; user list/detail/me effective collections agree while assigned collection remains. Test foreign branch, inactive company/branch, no assignments and ORG_ADMIN scope. In later modules test sentinel/booleans and mutation active-state enforcement. |"
+  },
+  {
+    "stage": 1,
+    "title": "Subscription gate",
+    "scenario": "Missing/expired/suspended/cancelled state blocks ordinary tenant read/mutation calls, including direct requests hidden in UI; password/status/recovery paths remain authenticated and correctly role-gated. Non-commercial users never receive commercial status fields or orders/receipts. Exact expiration boundary and valid start-period policy must agree.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 192,
+    "source_text": "| Subscription gate | Missing/expired/suspended/cancelled state blocks ordinary tenant read/mutation calls, including direct requests hidden in UI; password/status/recovery paths remain authenticated and correctly role-gated. Non-commercial users never receive commercial status fields or orders/receipts. Exact expiration boundary and valid start-period policy must agree. |"
+  },
+  {
+    "stage": 1,
+    "title": "Subscription order tenancy",
+    "scenario": "Tenant A requests/cancels/reports/downloads B's order; reject without storage access or mutation. Platform actor can act on selected tenant order; tenant actor cannot use platform endpoints.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 193,
+    "source_text": "| Subscription order tenancy | Tenant A requests/cancels/reports/downloads B's order; reject without storage access or mutation. Platform actor can act on selected tenant order; tenant actor cannot use platform endpoints. |"
+  },
+  {
+    "stage": 1,
+    "title": "Audit, C3",
+    "scenario": "Authorized tenant organization transition and platform password change emit correct actor/action/state; no-op policy is explicit; no password/hash/token in metadata.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 194,
+    "source_text": "| Audit, C3 | Authorized tenant organization transition and platform password change emit correct actor/action/state; no-op policy is explicit; no password/hash/token in metadata. |"
+  },
+  {
+    "stage": 1,
+    "title": "Limiter capacity, C4",
+    "scenario": "Many fresh distinct keys and concurrent failure registrations cannot exceed the hard bound; cleanup stays bounded; saturation retains aggregate throttling. Test account/address thresholds, cooldown, success reset and safe Retry-After response.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 195,
+    "source_text": "| Limiter capacity, C4 | Many fresh distinct keys and concurrent failure registrations cannot exceed the hard bound; cleanup stays bounded; saturation retains aggregate throttling. Test account/address thresholds, cooldown, success reset and safe Retry-After response. |"
+  },
+  {
+    "stage": 1,
+    "title": "Password consistency, C5",
+    "scenario": "Shared policy cases: 8/9/10 characters, common values, Unicode UTF-8 limits, controls, sequences and normalized username inclusion. UI copy agrees with the enforced minimum; backend remains safe if client checks are bypassed.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 196,
+    "source_text": "| Password consistency, C5 | Shared policy cases: 8/9/10 characters, common values, Unicode UTF-8 limits, controls, sequences and normalized username inclusion. UI copy agrees with the enforced minimum; backend remains safe if client checks are bypassed. |"
+  },
+  {
+    "stage": 1,
+    "title": "Revocation concurrency, R4",
+    "scenario": "Coordinate self-password change with admin reset/access change, then issue a token between commits; every subsequent security mutation invalidates preceding tokens and cannot overwrite another actor's security change. Cover platform concurrent password changes. Requires later authorized persistence/concurrency validation.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 197,
+    "source_text": "| Revocation concurrency, R4 | Coordinate self-password change with admin reset/access change, then issue a token between commits; every subsequent security mutation invalidates preceding tokens and cannot overwrite another actor's security change. Cover platform concurrent password changes. Requires later authorized persistence/concurrency validation. |"
+  },
+  {
+    "stage": 1,
+    "title": "UI/backend parity",
+    "scenario": "Compare direct route and direct API calls for each reviewed role/account/subscription state. Missing subscription must hide QuickCreate and stop operational topbar polling while allowing subscription/password recovery.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 198,
+    "source_text": "| UI/backend parity | Compare direct route and direct API calls for each reviewed role/account/subscription state. Missing subscription must hide QuickCreate and stop operational topbar polling while allowing subscription/password recovery. |"
+  },
+  {
+    "stage": 1,
+    "title": "Safe errors",
+    "scenario": "Invalid payload, enum, UUID, duplicate row, denied access and unexpected failure return correct statuses with no rejected password, raw SQL row, stack trace or secret-bearing message. Later inspect secret-bearing exception producers before extending assertions.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 199,
+    "source_text": "| Safe errors | Invalid payload, enum, UUID, duplicate row, denied access and unexpected failure return correct statuses with no rejected password, raw SQL row, stack trace or secret-bearing message. Later inspect secret-bearing exception producers before extending assertions. |"
+  },
+  {
+    "stage": 2,
+    "title": "C1 detail identity",
+    "scenario": "Navigate A → overlap B with delayed/failed B fetch and superseded A response; no A display can submit B mutation. Confirmations/expiry belong to the loaded ID; route changes reset dependent state.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 193,
+    "source_text": "| C1 detail identity | Navigate A → overlap B with delayed/failed B fetch and superseded A response; no A display can submit B mutation. Confirmations/expiry belong to the loaded ID; route changes reset dependent state. |"
+  },
+  {
+    "stage": 2,
+    "title": "C2 producer selector",
+    "scenario": "Producer without risk renders no risk badge. Customer NORMAL/WARNING/BLOCKED renders the correct badge.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 194,
+    "source_text": "| C2 producer selector | Producer without risk renders no risk badge. Customer NORMAL/WARNING/BLOCKED renders the correct badge. |"
+  },
+  {
+    "stage": 2,
+    "title": "C3 party type",
+    "scenario": "Switch Individual ↔ Company with invalid/valid retained identities; no hidden identity can cause inaccessible feedback. Cover both customer and producer.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 195,
+    "source_text": "| C3 party type | Switch Individual ↔ Company with invalid/valid retained identities; no hidden identity can cause inaccessible feedback. Cover both customer and producer. |"
+  },
+  {
+    "stage": 2,
+    "title": "C4 manual selections",
+    "scenario": "Persisted inactive/expired/type-invalid rule may be removed; once unselected it cannot be re-added. Active valid manual rules still work. Cover sale/receipt and date changes; preserve server denial for forged IDs.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 196,
+    "source_text": "| C4 manual selections | Persisted inactive/expired/type-invalid rule may be removed; once unselected it cannot be re-added. Active valid manual rules still work. Cover sale/receipt and date changes; preserve server denial for forged IDs. |"
+  },
+  {
+    "stage": 2,
+    "title": "C5 risk editor",
+    "scenario": "Cancel discards values; reopening uses current response; NORMAL clears reason/dates in form and server; customer-ID changes reset baseline; intentional in-progress edits are not silently overwritten.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 197,
+    "source_text": "| C5 risk editor | Cancel discards values; reopening uses current response; NORMAL clears reason/dates in form and server; customer-ID changes reset baseline; intentional in-progress edits are not silently overwritten. |"
+  },
+  {
+    "stage": 2,
+    "title": "C6 guidance",
+    "scenario": "Detail text points to actual manual selection and valid new-rule creation; cloned terms remain immutable and equal to source terms.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 198,
+    "source_text": "| C6 guidance | Detail text points to actual manual selection and valid new-rule creation; cloned terms remain immutable and equal to source terms. |"
+  },
+  {
+    "stage": 2,
+    "title": "C7 preview ceiling",
+    "scenario": "Same allowed large base is accepted by preview and calculator/operational input domain, including a subtotal immediately above 1,000,000,000 and upper precision boundaries.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 199,
+    "source_text": "| C7 preview ceiling | Same allowed large base is accepted by preview and calculator/operational input domain, including a subtotal immediately above 1,000,000,000 and upper precision boundaries. |"
+  },
+  {
+    "stage": 2,
+    "title": "Tenant/role authorization",
+    "scenario": "Direct endpoint calls with foreign owner IDs, same-tenant unauthorized roles, forged body owner/number fields, foreign options/variants/manual IDs and mismatched master refs. Include internal service calls targeted by R1; shared official reference reads remain allowed only through authorized org contexts.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 200,
+    "source_text": "| Tenant/role authorization | Direct endpoint calls with foreign owner IDs, same-tenant unauthorized roles, forged body owner/number fields, foreign options/variants/manual IDs and mismatched master refs. Include internal service calls targeted by R1; shared official reference reads remain allowed only through authorized org contexts. |"
+  },
+  {
+    "stage": 2,
+    "title": "Active/risk gates",
+    "scenario": "Inactive customer/producer/product/hierarchy on create/edit/completion; customer block effective today versus sale date; inclusive start/end, future/expired risk, NORMAL reset. Test inactive historic detail access separately from new selection.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 201,
+    "source_text": "| Active/risk gates | Inactive customer/producer/product/hierarchy on create/edit/completion; customer block effective today versus sale date; inclusive start/end, future/expired risk, NORMAL reset. Test inactive historic detail access separately from new selection. |"
+  },
+  {
+    "stage": 2,
+    "title": "Number allocation",
+    "scenario": "Concurrent same-org/type and different-org/type allocation, multiple branches sharing counter, rollback/retry/idempotency, seven-plus-digit padding, legacy initialization, supplied-number rejection, immutable owner/reference/counter. Requires later authorized database tests, not an in-memory max+1 substitute.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 202,
+    "source_text": "| Number allocation | Concurrent same-org/type and different-org/type allocation, multiple branches sharing counter, rollback/retry/idempotency, seven-plus-digit padding, legacy initialization, supplied-number rejection, immutable owner/reference/counter. Requires later authorized database tests, not an in-memory max+1 substitute. |"
+  },
+  {
+    "stage": 2,
+    "title": "Catalog/variants",
+    "scenario": "Case/Turkish/Unicode accent normalization, legacy accented names, option get-or-create contention, org/type uniqueness, inactive option retention policy, official source/name/notification-unit mapping, linked UUID/status preservation, code collisions and repeated/new-tenant materialization. Compare persisted reference tuples to pinned local artifact in an authorized later test.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 203,
+    "source_text": "| Catalog/variants | Case/Turkish/Unicode accent normalization, legacy accented names, option get-or-create contention, org/type uniqueness, inactive option retention policy, official source/name/notification-unit mapping, linked UUID/status preservation, code collisions and repeated/new-tenant materialization. Compare persisted reference tuples to pinned local artifact in an authorized later test. |"
+  },
+  {
+    "stage": 2,
+    "title": "Product media",
+    "scenario": "Foreign-product read/write/remove, traversal/separator names, zero/oversize/type/signature mismatch, forged signature-only content as policy requires, rollback/commit cleanup, two concurrent replacements and image + ordinary edit interleavings.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 204,
+    "source_text": "| Product media | Foreign-product read/write/remove, traversal/separator names, zero/oversize/type/signature mismatch, forged signature-only content as policy requires, rollback/commit cleanup, two concurrent replacements and image + ordinary edit interleavings. |"
+  },
+  {
+    "stage": 2,
+    "title": "Commercial parity",
+    "scenario": "Exact per-rule rounded amounts/signs and sums for fixed/percentage/automatic/manual mixes, overlapping stacked rules, inclusive dates, legacy exclusion, invalid/manual foreign IDs, immutable completion snapshots after subsequent status/end changes. Define expected negative/overflow preview behavior first.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 205,
+    "source_text": "| Commercial parity | Exact per-rule rounded amounts/signs and sums for fixed/percentage/automatic/manual mixes, overlapping stacked rules, inclusive dates, legacy exclusion, invalid/manual foreign IDs, immutable completion snapshots after subsequent status/end changes. Define expected negative/overflow preview behavior first. |"
+  },
+  {
+    "stage": 2,
+    "title": "Wire/UI contracts",
+    "scenario": "Actual JSON decimal representation, very large decimal precision, additional ProductResponse/preview fields, obsolete option/search responses, selected master-data refresh, and active-only product/party selection across required operational consumers.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 206,
+    "source_text": "| Wire/UI contracts | Actual JSON decimal representation, very large decimal precision, additional ProductResponse/preview fields, obsolete option/search responses, selected master-data refresh, and active-only product/party selection across required operational consumers. |"
+  },
+  {
+    "stage": 3,
+    "title": "C1 lifecycle",
+    "scenario": "DRAFT cancellation succeeds without movements; COMPLETED/CANCELLED/REVERSED cancellation fails and leaves original status, reversal links and audit untouched.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 178,
+    "source_text": "| C1 lifecycle | DRAFT cancellation succeeds without movements; COMPLETED/CANCELLED/REVERSED cancellation fails and leaves original status, reversal links and audit untouched. |"
+  },
+  {
+    "stage": 3,
+    "title": "C2 route identity",
+    "scenario": "Load edit A, reuse component for edit B; delay/reject/reorder responses. Old fields never become an enabled payload targeting B. Cover B 403/404 and normal same-branch navigation.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 179,
+    "source_text": "| C2 route identity | Load edit A, reuse component for edit B; delay/reject/reorder responses. Old fields never become an enabled payload targeting B. Cover B 403/404 and normal same-branch navigation. |"
+  },
+  {
+    "stage": 3,
+    "title": "C3 discovery",
+    "scenario": "More than 100 matching consignments; every page reachable, totals accurate, filters reset page, and no history silently omitted.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 180,
+    "source_text": "| C3 discovery | More than 100 matching consignments; every page reachable, totals accurate, filters reset page, and no history silently omitted. |"
+  },
+  {
+    "stage": 3,
+    "title": "C4 unit contract",
+    "scenario": "Selecting product copies its unit; incompatible units cannot be chosen/submitted. Direct forged API units are rejected for create, update and completion with no lot/movement creation.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 181,
+    "source_text": "| C4 unit contract | Selecting product copies its unit; incompatible units cannot be chosen/submitted. Direct forged API units are rejected for create, update and completion with no lot/movement creation. |"
+  },
+  {
+    "stage": 3,
+    "title": "C5 pending form",
+    "scenario": "Delay create/update response; controls cannot modify the captured submission, or later edits remain explicitly dirty if supported. Success never discards accepted post-submit edits as saved.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 182,
+    "source_text": "| C5 pending form | Delay create/update response; controls cannot modify the captured submission, or later edits remain explicitly dirty if supported. Success never discards accepted post-submit edits as saved. |"
+  },
+  {
+    "stage": 3,
+    "title": "Tenant/role scope",
+    "scenario": "Foreign branch, producer/product, same-tenant unassigned branch, wrong tenant role and server-owned number fields. Include actual HKS conversion caller and direct application-service contracts targeted by R1.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 183,
+    "source_text": "| Tenant/role scope | Foreign branch, producer/product, same-tenant unassigned branch, wrong tenant role and server-owned number fields. Include actual HKS conversion caller and direct application-service contracts targeted by R1. |"
+  },
+  {
+    "stage": 3,
+    "title": "Master/mode eligibility",
+    "scenario": "Inactive producer/product/hierarchy after draft save; completion rejects atomically. TRADER_ONLY versus COMMISSION_AGENT_ONLY/MIXED mode. Historical reads/reversal follow the agreed policy.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 184,
+    "source_text": "| Master/mode eligibility | Inactive producer/product/hierarchy after draft save; completion rejects atomically. TRADER_ONLY versus COMMISSION_AGENT_ONLY/MIXED mode. Historical reads/reversal follow the agreed policy. |"
+  },
+  {
+    "stage": 3,
+    "title": "Quantities/measurements",
+    "scenario": "Zero/negative quantities, max/precision boundaries, duplicate products, unit mismatch, gross < tare, inconsistent net and optional measurement cases. Assert meaningful controlled errors and no partial writes.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 185,
+    "source_text": "| Quantities/measurements | Zero/negative quantities, max/precision boundaries, duplicate products, unit mismatch, gross < tare, inconsistent net and optional measurement cases. Assert meaningful controlled errors and no partial writes. |"
+  },
+  {
+    "stage": 3,
+    "title": "Numbering/submission retry",
+    "scenario": "Parallel drafts across same-organization branches and across organizations; no duplicate references, no reused number after reversal. Same idempotency key/payload returns one document; altered payload conflicts; failed transaction leaves a retryable claim.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 186,
+    "source_text": "| Numbering/submission retry | Parallel drafts across same-organization branches and across organizations; no duplicate references, no reused number after reversal. Same idempotency key/payload returns one document; altered payload conflicts; failed transaction leaves a retryable claim. |"
+  },
+  {
+    "stage": 3,
+    "title": "Completion transaction",
+    "scenario": "Parallel/repeated completion creates exactly one lot/item, one source movement/item, one charge/rule and one purchase payable. Inject a financial/audit failure and verify receipt, items, charges, lots and movements roll back together. Consignment creates no purchase payable.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 187,
+    "source_text": "| Completion transaction | Parallel/repeated completion creates exactly one lot/item, one source movement/item, one charge/rule and one purchase payable. Inject a financial/audit failure and verify receipt, items, charges, lots and movements roll back together. Consignment creates no purchase payable. |"
+  },
+  {
+    "stage": 3,
+    "title": "Reversal transaction",
+    "scenario": "Untouched lots reverse once with exact negative quantity/original amount; consumed/adjusted/transferred/returned lots follow the “never consumed” rule. Financial reversal failure rolls back physical reversal/deactivation/status. Original values and snapshots remain.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 188,
+    "source_text": "| Reversal transaction | Untouched lots reverse once with exact negative quantity/original amount; consumed/adjusted/transferred/returned lots follow the “never consumed” rule. Financial reversal failure rolls back physical reversal/deactivation/status. Original values and snapshots remain. |"
+  },
+  {
+    "stage": 3,
+    "title": "Commercial integration",
+    "scenario": "Fixed/percentage ADD/DEDUCT, fractional costs and line HALF_UP rounding, inclusive date edges, automatic overlap stacking, manual owner/type/activity/date validation, rule changes between preview/draft/completion and prior C4/C7 scenarios.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 189,
+    "source_text": "| Commercial integration | Fixed/percentage ADD/DEDUCT, fractional costs and line HALF_UP rounding, inclusive date edges, automatic overlap stacking, manual owner/type/activity/date validation, rule changes between preview/draft/completion and prior C4/C7 scenarios. |"
+  },
+  {
+    "stage": 3,
+    "title": "Handoff boundary",
+    "scenario": "CONSIGNMENT origin/acquisition/producer survives receiving handoff; FIFO allocations reference these lots; settlement eligibility excludes purchase lots and foreign organization/branch/producer allocations. Full financial/HKS tests belong to later stages.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 190,
+    "source_text": "| Handoff boundary | CONSIGNMENT origin/acquisition/producer survives receiving handoff; FIFO allocations reference these lots; settlement eligibility excludes purchase lots and foreign organization/branch/producer allocations. Full financial/HKS tests belong to later stages. |"
+  },
+  {
+    "stage": 3,
+    "title": "Presentation/export",
+    "scenario": "Superseded searches cannot replace current filters' data; stale detail action dialogs reset. CSV/PDF display loaded record identity, historical status and agreed labels/totals. Exercise long documents visually when runtime review is authorized.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 191,
+    "source_text": "| Presentation/export | Superseded searches cannot replace current filters' data; stale detail action dialogs reset. CSV/PDF display loaded record identity, historical status and agreed labels/totals. Exercise long documents visually when runtime review is authorized. |"
+  },
+  {
+    "stage": 4,
+    "title": "C1 consignment provenance",
+    "scenario": "Transfer one/multiple source portions and chained consignments; destination acquisition and producer match, sale allocation is eligible for that producer at the destination and excluded for others. Cover source ancestry recovery and new schema check; purchase transfers stay excluded from consignment settlement.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 205,
+    "source_text": "| C1 consignment provenance | Transfer one/multiple source portions and chained consignments; destination acquisition and producer match, sale allocation is eligible for that producer at the destination and excluded for others. Cover source ancestry recovery and new schema check; purchase transfers stay excluded from consignment settlement. |"
+  },
+  {
+    "stage": 4,
+    "title": "C2 adjustment restoration",
+    "scenario": "Reverse outgoing/waste consuming direct consignment, purchased, opening, incoming-adjustment and transferred lots, including mixed origins. Assert exact restored quantities and preserved provenance; reversed/inactive creating sources reject without partial writes.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 206,
+    "source_text": "| C2 adjustment restoration | Reverse outgoing/waste consuming direct consignment, purchased, opening, incoming-adjustment and transferred lots, including mixed origins. Assert exact restored quantities and preserved provenance; reversed/inactive creating sources reject without partial writes. |"
+  },
+  {
+    "stage": 4,
+    "title": "C3/C4 route identity",
+    "scenario": "Reuse edit/detail A → B with delayed, rejected and reordered loads. No stale form or confirmation can PUT/complete/cancel/reverse B while showing A. Include failed B GET with accessible documents and late mutation responses.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 207,
+    "source_text": "| C3/C4 route identity | Reuse edit/detail A → B with delayed, rejected and reordered loads. No stale form or confirmation can PUT/complete/cancel/reverse B while showing A. Include failed B GET with accessible documents and late mutation responses. |"
+  },
+  {
+    "stage": 4,
+    "title": "C5 pending input",
+    "scenario": "Delay create/update; every mutable transfer field/item action is frozen or later edits stay explicitly dirty. Success must not discard input accepted after payload capture.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 208,
+    "source_text": "| C5 pending input | Delay create/update; every mutable transfer field/item action is frozen or later edits stay explicitly dirty. Success must not discard input accepted after payload capture. |"
+  },
+  {
+    "stage": 4,
+    "title": "C6 scoped drill-down",
+    "scenario": "Global A, summary B, product and unit shared or absent at A. Product/lot/history drill-down retains B and checks its access.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 209,
+    "source_text": "| C6 scoped drill-down | Global A, summary B, product and unit shared or absent at A. Product/lot/history drill-down retains B and checks its access. |"
+  },
+  {
+    "stage": 4,
+    "title": "Tenant/role boundaries",
+    "scenario": "Forged foreign branch/product; same-tenant unassigned branch; equal branches; both old/new branch access on edit; direct detail/reverse IDs; mutation attempts by SALES/RECEIVING/CASHIER. Service-entrypoint expectations follow the R1 decision.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 210,
+    "source_text": "| Tenant/role boundaries | Forged foreign branch/product; same-tenant unassigned branch; equal branches; both old/new branch access on edit; direct detail/reverse IDs; mutation attempts by SALES/RECEIVING/CASHIER. Service-entrypoint expectations follow the R1 decision. |"
+  },
+  {
+    "stage": 4,
+    "title": "Adjustment quantities",
+    "scenario": "Positive min/max/precision, zero/negative/excess decrement, reason trim/length, unit mismatch, inactive hierarchy/product, deterministic multi-lot split. Assert controlled rejection and zero partial allocations/movements.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 211,
+    "source_text": "| Adjustment quantities | Positive min/max/precision, zero/negative/excess decrement, reason trim/length, unit mismatch, inactive hierarchy/product, deterministic multi-lot split. Assert controlled rejection and zero partial allocations/movements. |"
+  },
+  {
+    "stage": 4,
+    "title": "Transfer quantities and transaction",
+    "scenario": "Multi-item/multi-lot conservation, same-org destination company/branch/unit/product, exact allocation sums; inject later item/audit failure and assert all lots/movements/status roll back. No finance movement should be added by the currently neutral inventory contract.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 212,
+    "source_text": "| Transfer quantities and transaction | Multi-item/multi-lot conservation, same-org destination company/branch/unit/product, exact allocation sums; inject later item/audit failure and assert all lots/movements/status roll back. No finance movement should be added by the currently neutral inventory contract. |"
+  },
+  {
+    "stage": 4,
+    "title": "Repeated requests",
+    "scenario": "Same create key/payload returns one document; changed payload conflicts; lost-response retry does not post twice. Parallel complete/reverse yields one accepted transition and the exact original/reversal movement count.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 213,
+    "source_text": "| Repeated requests | Same create key/payload returns one document; changed payload conflicts; lost-response retry does not post twice. Parallel complete/reverse yields one accepted transition and the exact original/reversal movement count. |"
+  },
+  {
+    "stage": 4,
+    "title": "Concurrent consumers",
+    "scenario": "Later authorized database tests should contend sale primitive versus adjustment/transfer on limited stock, and reversal versus consumption. Confirm locks prevent negative committed balance and lock ordering/retry failures do not create partial state. This Stage did not run such tests.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 214,
+    "source_text": "| Concurrent consumers | Later authorized database tests should contend sale primitive versus adjustment/transfer on limited stock, and reversal versus consumption. Confirm locks prevent negative committed balance and lock ordering/retry failures do not create partial state. This Stage did not run such tests. |"
+  },
+  {
+    "stage": 4,
+    "title": "Reversal restrictions",
+    "scenario": "Untouched destination/incoming lots reverse; partial sale, waste, further transfer or adjustment prevents reversal according to agreed policy. Repeated reversal rejects; original quantities/references remain unchanged.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 215,
+    "source_text": "| Reversal restrictions | Untouched destination/incoming lots reverse; partial sale, waste, further transfer or adjustment prevents reversal according to agreed policy. Repeated reversal rejects; original quantities/references remain unchanged. |"
+  },
+  {
+    "stage": 4,
+    "title": "Ledger/report parity",
+    "scenario": "Positive and negative movement types, fractional quantities, all six units; branch total equals lot ledger sums under valid invariants; opening + net = closing; currentStock includes later movements; gross incoming/outgoing includes reversals consistently.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 216,
+    "source_text": "| Ledger/report parity | Positive and negative movement types, fractional quantities, all six units; branch total equals lot ledger sums under valid invariants; opening + net = closing; currentStock includes later movements; gross incoming/outgoing includes reversals consistently. |"
+  },
+  {
+    "stage": 4,
+    "title": "Time and pagination",
+    "scenario": "Istanbul midnight boundaries, linked history on other supported desktop timezones, tie ordering, page/filter/scope resets, empty last page, no stale results after overlapping loads. Source labels/links and generated references agree with documents.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 217,
+    "source_text": "| Time and pagination | Istanbul midnight boundaries, linked history on other supported desktop timezones, tie ordering, page/filter/scope resets, empty last page, no stale results after overlapping loads. Source labels/links and generated references agree with documents. |"
+  },
+  {
+    "stage": 4,
+    "title": "Draft stale edits",
+    "scenario": "Two loaded transfer drafts saved serially/concurrently; enforce the agreed last-save-wins or expected-revision contract without weakening completion locks.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 218,
+    "source_text": "| Draft stale edits | Two loaded transfer drafts saved serially/concurrently; enforce the agreed last-save-wins or expected-revision contract without weakening completion locks. |"
+  },
+  {
+    "stage": 5,
+    "title": "C1 / C2 route identity",
+    "scenario": "Reuse detail/edit A → B with delayed, failed and reordered loads, retained confirmation and late mutation response. No action can complete/cancel/update a different sale from displayed verified identity. B-load failure must not revive A's form against B. Include embedded A invoice → completed B with failed lookup; archive cancellation must target only B's verified submission.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 246,
+    "source_text": "| C1 / C2 route identity | Reuse detail/edit A → B with delayed, failed and reordered loads, retained confirmation and late mutation response. No action can complete/cancel/update a different sale from displayed verified identity. B-load failure must not revive A's form against B. Include embedded A invoice → completed B with failed lookup; archive cancellation must target only B's verified submission. |"
+  },
+  {
+    "stage": 5,
+    "title": "C3 HKS lifecycle / draft linkage",
+    "scenario": "Complete/confirm/bind/queue, cancel local sale before prepare and before final marker without regulatory reversal; creation/dispatch rejects current CANCELLED state. Keep current reversed-allocation, account/mapping/binding rejection and default-off sale switch checks. Separately exercise the agreed marker/network cancellation protocol and DRAFT edit with reserved/released historical allocation under the P10 decision.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 247,
+    "source_text": "| C3 HKS lifecycle / draft linkage | Complete/confirm/bind/queue, cancel local sale before prepare and before final marker without regulatory reversal; creation/dispatch rejects current CANCELLED state. Keep current reversed-allocation, account/mapping/binding rejection and default-off sale switch checks. Separately exercise the agreed marker/network cancellation protocol and DRAFT edit with reserved/released historical allocation under the P10 decision. |"
+  },
+  {
+    "stage": 5,
+    "title": "C4 cancellation claims",
+    "scenario": "Completed direct consignment sale → DRAFT settlement → sale cancel → confirm without recalculation must reject without producer posting. Recalculation excludes the allocation. Confirmed settlement → sale cancel flags review and preserves posted history. Fresh/released-claim selection still requires COMPLETED sale.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 248,
+    "source_text": "| C4 cancellation claims | Completed direct consignment sale → DRAFT settlement → sale cancel → confirm without recalculation must reject without producer posting. Recalculation excludes the allocation. Confirmed settlement → sale cancel flags review and preserves posted history. Fresh/released-claim selection still requires COMPLETED sale. |"
+  },
+  {
+    "stage": 5,
+    "title": "C5 invoice error / role",
+    "scenario": "Initial submission-list outage renders visible error/retry; successful retry restores the section. MANAGER/SALES do not see unusable admin-only actions or silently trigger their protected lookup. Existing admin issue/refresh/archive paths remain usable.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 249,
+    "source_text": "| C5 invoice error / role | Initial submission-list outage renders visible error/retry; successful retry restores the section. MANAGER/SALES do not see unusable admin-only actions or silently trigger their protected lookup. Existing admin issue/refresh/archive paths remain usable. |"
+  },
+  {
+    "stage": 5,
+    "title": "Pricing / commercial / financial",
+    "scenario": "Fractional quantity and four-decimal price; per-line HALF_UP ties; multi-item subtotal; fixed/percentage ADD/DEDUCT stacking; inclusive date boundaries; automatic/manual deduplication and foreign/inactive/expired manual rules. Assert exact snapshot sum = persisted total = CUSTOMER_SALE, including zero-priced sale and excessive-deduction rejection. Preserve original amount under later rule changes and cancellation.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 250,
+    "source_text": "| Pricing / commercial / financial | Fractional quantity and four-decimal price; per-line HALF_UP ties; multi-item subtotal; fixed/percentage ADD/DEDUCT stacking; inclusive date boundaries; automatic/manual deduplication and foreign/inactive/expired manual rules. Assert exact snapshot sum = persisted total = CUSTOMER_SALE, including zero-priced sale and excessive-deduction rejection. Preserve original amount under later rule changes and cancellation. |"
+  },
+  {
+    "stage": 5,
+    "title": "Preview parity / prior findings",
+    "scenario": "Same valid base/date/rules yields same per-rule signed rounded amounts in preview and completion. Cover prior Stage 2 large-base ceiling and invalid persisted chip after its later authorized correction. Informational negative projection behavior follows the agreed policy.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 251,
+    "source_text": "| Preview parity / prior findings | Same valid base/date/rules yields same per-rule signed rounded amounts in preview and completion. Cover prior Stage 2 large-base ceiling and invalid persisted chip after its later authorized correction. Informational negative projection behavior follows the agreed policy. |"
+  },
+  {
+    "stage": 5,
+    "title": "Ownership / role / risk",
+    "scenario": "Forged foreign customer/product/manual/branch IDs; same-tenant unassigned branch; inactive hierarchy/customer/product; wrong unit; blocked today and on backdated sale date; risk changed after draft; WARNING allowed. Direct HTTP roles reject independently of navigation. Service-boundary tests follow the R1 decision.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 252,
+    "source_text": "| Ownership / role / risk | Forged foreign customer/product/manual/branch IDs; same-tenant unassigned branch; inactive hierarchy/customer/product; wrong unit; blocked today and on backdated sale date; risk changed after draft; WARNING allowed. Direct HTTP roles reject independently of navigation. Service-boundary tests follow the R1 decision. |"
+  },
+  {
+    "stage": 5,
+    "title": "Completion / transaction",
+    "scenario": "Multiple products/lots, exact units/FIFO ties, remaining balance, partial availability, zero/negative/excess quantities, inactive lots. Inject failure after a later item, financial posting or audit; assert no partial allocations/movements/totals/status. Parallel/repeated complete creates one final local posting.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 253,
+    "source_text": "| Completion / transaction | Multiple products/lots, exact units/FIFO ties, remaining balance, partial availability, zero/negative/excess quantities, inactive lots. Inject failure after a later item, financial posting or audit; assert no partial allocations/movements/totals/status. Parallel/repeated complete creates one final local posting. |"
+  },
+  {
+    "stage": 5,
+    "title": "Shared stock contention",
+    "scenario": "Sales versus transfer/adjustment on scarce lots; opposing multi-product order and fractional splits. Confirm deterministic shared locks prevent negative committed stock. Cancellation adds exact original quantities and preserves provenance; inspect additive-credit timing without conflating conservative rejection with corruption.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 254,
+    "source_text": "| Shared stock contention | Sales versus transfer/adjustment on scarce lots; opposing multi-product order and fractional splits. Confirm deterministic shared locks prevent negative committed stock. Cancellation adds exact original quantities and preserves provenance; inspect additive-credit timing without conflating conservative rejection with corruption. |"
+  },
+  {
+    "stage": 5,
+    "title": "Cancellation / repeat",
+    "scenario": "Draft cancels with no stock/receivable; completed sale returns each original allocation and negates original ledger movement once; repeated cancellation conflicts. Totals/snapshots/allocations survive. Existing downstream references use agreed legal/regulatory/settlement policy.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 255,
+    "source_text": "| Cancellation / repeat | Draft cancels with no stock/receivable; completed sale returns each original allocation and negates original ledger movement once; repeated cancellation conflicts. Totals/snapshots/allocations survive. Existing downstream references use agreed legal/regulatory/settlement policy. |"
+  },
+  {
+    "stage": 5,
+    "title": "Consignment / Stage 4 C1",
+    "scenario": "Direct lots retain producer and settlement eligibility at actual branch; transferred/chained destination lots retain actual allocation identity. After the separately approved C1 correction, producer recovery and schema agree; purchased portions remain excluded. Allocate-rounding reconciliation follows an explicit producer policy.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 256,
+    "source_text": "| Consignment / Stage 4 C1 | Direct lots retain producer and settlement eligibility at actual branch; transferred/chained destination lots retain actual allocation identity. After the separately approved C1 correction, producer recovery and schema agree; purchased portions remain excluded. Allocate-rounding reconciliation follows an explicit producer policy. |"
+  },
+  {
+    "stage": 5,
+    "title": "E-invoice boundary",
+    "scenario": "DRAFT/already-CANCELLED issue rejects; current org/customer identity/registry route correct; missing identity rejects. Sequential duplicate gives controlled conflict or agreed replay; concurrent issue/lost-response/cancel-during-check scenarios produce one agreed reservation/outcome. Provider work stays outside critical inventory transactions; UBL generation/reconciliation is separately scoped.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 257,
+    "source_text": "| E-invoice boundary | DRAFT/already-CANCELLED issue rejects; current org/customer identity/registry route correct; missing identity rejects. Sequential duplicate gives controlled conflict or agreed replay; concurrent issue/lost-response/cancel-during-check scenarios produce one agreed reservation/outcome. Provider work stays outside critical inventory transactions; UBL generation/reconciliation is separately scoped. |"
+  },
+  {
+    "stage": 5,
+    "title": "UI state / precision / export",
+    "scenario": "Freeze fields while saving, duplicate clicks/keyboard submission, dirty-state guard/cancel/success behavior, query generation/pagination/filter reset, advisory lookup refresh. Assert persisted list/detail/CSV totals and four-decimal price; large decimal wire/formatter boundaries; master label/history policy and internal PDF identity.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 258,
+    "source_text": "| UI state / precision / export | Freeze fields while saving, duplicate clicks/keyboard submission, dirty-state guard/cancel/success behavior, query generation/pagination/filter reset, advisory lookup refresh. Assert persisted list/detail/CSV totals and four-decimal price; large decimal wire/formatter boundaries; master label/history policy and internal PDF identity. |"
+  },
+  {
+    "stage": 5,
+    "title": "Draft / downstream races",
+    "scenario": "Two editors enforce the accepted revision policy. Cancellation versus settlement claim insertion/confirmation and HKS/e-invoice readiness uses the accepted locking/reservation/review contract and never silently posts stale proceeds. These require later controlled concurrency tests; none ran here.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 259,
+    "source_text": "| Draft / downstream races | Two editors enforce the accepted revision policy. Cancellation versus settlement claim insertion/confirmation and HKS/e-invoice readiness uses the accepted locking/reservation/review contract and never silently posts stale proceeds. These require later controlled concurrency tests; none ran here. |"
+  },
+  {
+    "stage": 6,
+    "title": "Signs and amounts",
+    "scenario": "Customer sale/collection and producer purchase/payment/settlement, both signs of party opening, each reversal; party type mismatch, zero/negative inputs, 2-decimal HALF_UP boundary and maximum precision. Stored reversal = exact negated original, not recalculated price.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 262,
+    "source_text": "| Signs and amounts | Customer sale/collection and producer purchase/payment/settlement, both signs of party opening, each reversal; party type mismatch, zero/negative inputs, 2-decimal HALF_UP boundary and maximum precision. Stored reversal = exact negated original, not recalculated price. |"
+  },
+  {
+    "stage": 6,
+    "title": "Cross-ledger atomicity",
+    "scenario": "Inject failure after party movement, after treasury movement and at audit/status save for collection/payment create/cancel; neither ledger/document/submission receipt commits alone. Legacy nullable treasury link handled without fabricated cash movement.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 263,
+    "source_text": "| Cross-ledger atomicity | Inject failure after party movement, after treasury movement and at audit/status save for collection/payment create/cancel; neither ledger/document/submission receipt commits alone. Legacy nullable treasury link handled without fabricated cash movement. |"
+  },
+  {
+    "stage": 6,
+    "title": "Replay and cancellation",
+    "scenario": "Same org/actor/operation/key/payload retry including lost success replays one create; changed payload rejects. Parallel cancel/reverse adds one compensation per original/pair. No-key/new-key semantics explicit.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 264,
+    "source_text": "| Replay and cancellation | Same org/actor/operation/key/payload retry including lost success replays one create; changed payload rejects. Parallel cancel/reverse adds one compensation per original/pair. No-key/new-key semantics explicit. |"
+  },
+  {
+    "stage": 6,
+    "title": "Treasury contention",
+    "scenario": "Parallel payments/transfers/opening/deactivation use locked balances, no overspend where policy applies. Opposite-direction transfers use deterministic lock order; exactly equal paired magnitudes survive failure/retry.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 265,
+    "source_text": "| Treasury contention | Parallel payments/transfers/opening/deactivation use locked balances, no overspend where policy applies. Opposite-direction transfers use deterministic lock order; exactly equal paired magnitudes survive failure/retry. |"
+  },
+  {
+    "stage": 6,
+    "title": "Ownership/access",
+    "scenario": "Foreign party/branch/treasury/transfer IDs; same-tenant unassigned branch; organization-wide account; wrong payment type; inactive account/party/hierarchy; direct service callers under the agreed boundary contract.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 266,
+    "source_text": "| Ownership/access | Foreign party/branch/treasury/transfer IDs; same-tenant unassigned branch; organization-wide account; wrong payment type; inactive account/party/hierarchy; direct service callers under the agreed boundary contract. |"
+  },
+  {
+    "stage": 6,
+    "title": "Reconciliation / C1",
+    "scenario": "Cancelled sale/receipt/collection/payment contributes zero net for the same attributed branch. Settlement + settlement reversal included by their original branch; no branch assignment excludes all. ORG_ADMIN wide sums match owned account sums. Opening attribution covered once policy is agreed.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 267,
+    "source_text": "| Reconciliation / C1 | Cancelled sale/receipt/collection/payment contributes zero net for the same attributed branch. Settlement + settlement reversal included by their original branch; no branch assignment excludes all. ORG_ADMIN wide sums match owned account sums. Opening attribution covered once policy is agreed. |"
+  },
+  {
+    "stage": 6,
+    "title": "Statements",
+    "scenario": "All pages sum to inclusive period; opening strictly before from; closing = opening + all-type period. Filtered rows do not alter full balance summaries. Date inversion, stable tie ordering, empty pages, separate concurrent-read expectations.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 268,
+    "source_text": "| Statements | All pages sum to inclusive period; opening strictly before from; closing = opening + all-type period. Filtered rows do not alter full balance summaries. Date inversion, stable tie ordering, empty pages, separate concurrent-read expectations. |"
+  },
+  {
+    "stage": 6,
+    "title": "C2 / C6",
+    "scenario": "Every backend financial type has label/filter/export handling. Already-cancelled original has no cancellation action when reversal is on a different page or excluded by movement-type filter. Backend still rejects repeat cancellation.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 269,
+    "source_text": "| C2 / C6 | Every backend financial type has label/filter/export handling. Already-cancelled original has no cancellation action when reversal is on a different page or excluded by movement-type filter. Backend still rejects repeat cancellation. |"
+  },
+  {
+    "stage": 6,
+    "title": "C3 / C4",
+    "scenario": "A→B route change with delayed/failed B and late A response: header/statement/modal/target share verified current ID; no old collection/payment/opening/status/transfer reverse request can run. Route/type changes clear retained dialogs/export rows.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 270,
+    "source_text": "| C3 / C4 | A→B route change with delayed/failed B and late A response: header/statement/modal/target share verified current ID; no old collection/payment/opening/status/transfer reverse request can run. Route/type changes clear retained dialogs/export rows. |"
+  },
+  {
+    "stage": 6,
+    "title": "C5 / C7 / C8",
+    "scenario": "Opening success refreshes header and statement/export summaries. 10,001+ statement rows either export completely or explicitly reject. Transfer selector failure is visible/retryable; no empty-success appearance.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 271,
+    "source_text": "| C5 / C7 / C8 | Opening success refreshes header and statement/export summaries. 10,001+ statement rows either export completely or explicitly reject. Transfer selector failure is visible/retryable; no empty-success appearance. |"
+  },
+  {
+    "stage": 6,
+    "title": "UI pending / R3–R5",
+    "scenario": "Reordered list/filter/page requests cannot overwrite newer results. Save delay plus edits/navigation preserves agreed input state; transfer reverse pending blocks duplicate UI sends. Blank-code treasury create lost-response retry follows agreed account identity contract.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 272,
+    "source_text": "| UI pending / R3–R5 | Reordered list/filter/page requests cannot overwrite newer results. Save delay plus edits/navigation preserves agreed input state; transfer reverse pending blocks duplicate UI sends. Blank-code treasury create lost-response retry follows agreed account identity contract. |"
+  },
+  {
+    "stage": 6,
+    "title": "Upstream amounts",
+    "scenario": "Completed sale stored total = CUSTOMER_SALE; receipt stored producerPayableAmount = PRODUCER_PURCHASE, with signed commercial effects. Cancellation/reversal exactly compensates original; broader settlement calculation remains Stage 7.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 273,
+    "source_text": "| Upstream amounts | Completed sale stored total = CUSTOMER_SALE; receipt stored producerPayableAmount = PRODUCER_PURCHASE, with signed commercial effects. Cancellation/reversal exactly compensates original; broader settlement calculation remains Stage 7. |"
+  },
+  {
+    "stage": 7,
+    "title": "Eligibility",
+    "scenario": "Wrong org/branch/producer/acquisition, DRAFT/CANCELLED sale, after-cutoff date and active claim excluded; actual consumed destination lot used; no forged IDs cross scope",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 275,
+    "source_text": "| Eligibility | Wrong org/branch/producer/acquisition, DRAFT/CANCELLED sale, after-cutoff date and active claim excluded; actual consumed destination lot used; no forged IDs cross scope |"
+  },
+  {
+    "stage": 7,
+    "title": "Claim collisions",
+    "scenario": "Two drafts attempting same allocation admit one active claim; losing transaction leaves no half-created header/claims; reverse releases only its claims",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 276,
+    "source_text": "| Claim collisions | Two drafts attempting same allocation admit one active claim; losing transaction leaves no half-created header/claims; reverse releases only its claims |"
+  },
+  {
+    "stage": 7,
+    "title": "Draft recalculation",
+    "scenario": "Cancelled sale removed, new eligible portions included, deductions preserved, empty/negative-net state explained; changed inputs/removals/recalc audited",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 277,
+    "source_text": "| Draft recalculation | Cancelled sale removed, new eligible portions included, deductions preserved, empty/negative-net state explained; changed inputs/removals/recalc audited |"
+  },
+  {
+    "stage": 7,
+    "title": "Existing Stage 5 C4",
+    "scenario": "Cancel before creation; cancel after draft then confirm without recalc; both cancellation/confirmation commit orders; no payable for ineligible claims",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 278,
+    "source_text": "| Existing Stage 5 C4 | Cancel before creation; cancel after draft then confirm without recalc; both cancellation/confirmation commit orders; no payable for ineligible claims |"
+  },
+  {
+    "stage": 7,
+    "title": "Confirmation",
+    "scenario": "Frozen positive net equals one PRODUCER_SETTLEMENT amount/date/reference/party; repeated request posts once; financial/audit failure rolls back header",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 279,
+    "source_text": "| Confirmation | Frozen positive net equals one PRODUCER_SETTLEMENT amount/date/reference/party; repeated request posts once; financial/audit failure rolls back header |"
+  },
+  {
+    "stage": 7,
+    "title": "NEEDS_REVIEW / C1",
+    "scenario": "Confirm → cancel linked sale → review → reverse succeeds after a **forward** migration; review/confirmation/reversal metadata preserved; claims and payable compensated atomically; repeat reverse safe",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 280,
+    "source_text": "| NEEDS_REVIEW / C1 | Confirm → cancel linked sale → review → reverse succeeds after a **forward** migration; review/confirmation/reversal metadata preserved; claims and payable compensated atomically; repeat reverse safe |"
+  },
+  {
+    "stage": 7,
+    "title": "Reversal",
+    "scenario": "Exact original negation despite later master/input changes; correct original↔reversal identity; ordinary confirmed reversal; failure on either ledger/claim/audit side rolls everything back",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 281,
+    "source_text": "| Reversal | Exact original negation despite later master/input changes; correct original↔reversal identity; ordinary confirmed reversal; failure on either ledger/claim/audit side rolls everything back |"
+  },
+  {
+    "stage": 7,
+    "title": "Released claims",
+    "scenario": "Reversed COMPLETED sale portion becomes eligible intentionally; CANCELLED sale stays ineligible; prior original/reversal history retained",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 282,
+    "source_text": "| Released claims | Reversed COMPLETED sale portion becomes eligible intentionally; CANCELLED sale stays ineligible; prior original/reversal history retained |"
+  },
+  {
+    "stage": 7,
+    "title": "Transfer recovery",
+    "scenario": "Direct, one-hop, chained and mixed consignment allocations; correct same-org ancestor producer; broken/foreign ancestry blocked; historical backfill and future transfer preserve actual destination identity",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 283,
+    "source_text": "| Transfer recovery | Direct, one-hop, chained and mixed consignment allocations; correct same-org ancestor producer; broken/foreign ancestry blocked; historical backfill and future transfer preserve actual destination identity |"
+  },
+  {
+    "stage": 7,
+    "title": "Rounding policy",
+    "scenario": "1 × .01 split into .5/.5 reproduces current .02 gross; after business approval verify the specified residual-cent rule across producers; percentage/fixed/zero/excessive commission and deduction precision boundaries",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 284,
+    "source_text": "| Rounding policy | 1 × .01 split into .5/.5 reproduces current .02 gross; after business approval verify the specified residual-cent rule across producers; percentage/fixed/zero/excessive commission and deduction precision boundaries |"
+  },
+  {
+    "stage": 7,
+    "title": "UI identity / C2",
+    "scenario": "A → B slow/failed/reordered response, pending confirmation/reversal across routes, producer prefix mismatch, branch/producer/cutoff preview changes; no wrong target remains actionable",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 285,
+    "source_text": "| UI identity / C2 | A → B slow/failed/reordered response, pending confirmation/reversal across routes, producer prefix mismatch, branch/producer/cutoff preview changes; no wrong target remains actionable |"
+  },
+  {
+    "stage": 7,
+    "title": "UI contracts",
+    "scenario": "Four-decimal price visible; admin-only links/actions align; expected nonpositive-net errors actionable; producer current-account link uses correct party; all financial settlement movement labels present once Stage 6 C2 fixed",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 286,
+    "source_text": "| UI contracts | Four-decimal price visible; admin-only links/actions align; expected nonpositive-net errors actionable; producer current-account link uses correct party; all financial settlement movement labels present once Stage 6 C2 fixed |"
+  },
+  {
+    "stage": 7,
+    "title": "Concurrency/retries",
+    "scenario": "Confirm/recalc/reverse header serialization, multi-settlement cancellation lock order, stale-version approval policy, lost create response, duplicate deduction submit, pending input/navigation behavior",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 287,
+    "source_text": "| Concurrency/retries | Confirm/recalc/reverse header serialization, multi-settlement cancellation lock order, stale-version approval policy, lost create response, duplicate deduction submit, pending input/navigation behavior |"
+  },
+  {
+    "stage": 7,
+    "title": "Reports / Stage 6 C1",
+    "scenario": "Settlement/reversal branch attribution agrees with full account statements while maintaining access scope; organization-wide sums remain all-type",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 288,
+    "source_text": "| Reports / Stage 6 C1 | Settlement/reversal branch attribution agrees with full account statements while maintaining access scope; organization-wide sums remain all-type |"
+  },
+  {
+    "stage": 8,
+    "title": "Authorization",
+    "scenario": "Every HKS endpoint role matrix; org A forging org B account/künye/observation/mapping/notification/allocation/lot/producer IDs; assigned/unassigned branches; ORG_ADMIN vs SUPER_ADMIN-only; trusted internal service scope and gateway caller discipline",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 386,
+    "source_text": "| Authorization | Every HKS endpoint role matrix; org A forging org B account/künye/observation/mapping/notification/allocation/lot/producer IDs; assigned/unassigned branches; ORG_ADMIN vs SUPER_ADMIN-only; trusted internal service scope and gateway caller discipline |"
+  },
+  {
+    "stage": 8,
+    "title": "Credentials",
+    "scenario": "Roundtrip with versioned key, random nonce, ciphertext tampering/wrong key/AAD/format failure, no fallback, key rotation retaining old versions, secret-free DTO/audit/error/log assertions, current ERP password confirmation and masked/transient UI state",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 387,
+    "source_text": "| Credentials | Roundtrip with versioned key, random nonce, ciphertext tampering/wrong key/AAD/format failure, no fallback, key rotation retaining old versions, secret-free DTO/audit/error/log assertions, current ERP password confirmation and masked/transient UI state |"
+  },
+  {
+    "stage": 8,
+    "title": "XML/transport",
+    "scenario": "Both parsers with DOCTYPE/entities/external schemas/namespaces/malformed/fault/nil/missing/oversized/multi-item results; escaped credentials/fields and optional element sequence; HTTPS/redirect/disabled transport; bounded row/response and stalled-body timeout fixtures",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 388,
+    "source_text": "| XML/transport | Both parsers with DOCTYPE/entities/external schemas/namespaces/malformed/fault/nil/missing/oversized/multi-item results; escaped credentials/fields and optional element sequence; HTTPS/redirect/disabled transport; bounded row/response and stalled-body timeout fixtures |"
+  },
+  {
+    "stage": 8,
+    "title": "Incoming replay/conversion",
+    "scenario": "Exact replay, changed version, wrong account/branch, ambiguous producer/product/unit, inactive master/mapping withdrawal, grouping ambiguity, physical discrepancies, remote-change acknowledgement, trader/commission mode, repeated/concurrent conversion and exception rollback yielding one local draft/no inventory duplication",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 389,
+    "source_text": "| Incoming replay/conversion | Exact replay, changed version, wrong account/branch, ambiguous producer/product/unit, inactive master/mapping withdrawal, grouping ambiguity, physical discrepancies, remote-change acknowledgement, trader/commission mode, repeated/concurrent conversion and exception rollback yielding one local draft/no inventory duplication |"
+  },
+  {
+    "stage": 8,
+    "title": "C2 terminal evidence",
+    "scenario": "Convert or cancel, then verify/enrich: controlled rejection with original header/children/source links/audit proof and receipt unchanged; remote enrichment not attempted for a known terminal source",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 390,
+    "source_text": "| C2 terminal evidence | Convert or cancel, then verify/enrich: controlled rejection with original header/children/source links/audit proof and receipt unchanged; remote enrichment not attempted for a known terminal source |"
+  },
+  {
+    "stage": 8,
+    "title": "Associations/capacity",
+    "scenario": "Duplicate association, correction/release below claimed floor, multiple/partial bindings, unit/product mismatch, wrong account/branch/lot, concurrent reserve/confirm, deterministic actual physical rows, shortage rollback, terminal repeat, released/reversed quantity availability preserving historical FKs",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 391,
+    "source_text": "| Associations/capacity | Duplicate association, correction/release below claimed floor, multiple/partial bindings, unit/product mismatch, wrong account/branch/lot, concurrent reserve/confirm, deterministic actual physical rows, shortage rollback, terminal repeat, released/reversed quantity availability preserving historical FKs |"
+  },
+  {
+    "stage": 8,
+    "title": "C4 source identity",
+    "scenario": "Tomato sale allocation + cucumber approved mapping must reject even when external payload/mapping IDs and quantity agree; wrong cins/unit evidence rejects/reviews; correct direct/transferred actual-lot bindings remain accepted",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 392,
+    "source_text": "| C4 source identity | Tomato sale allocation + cucumber approved mapping must reject even when external payload/mapping IDs and quantity agree; wrong cins/unit evidence rejects/reviews; correct direct/transferred actual-lot bindings remain accepted |"
+  },
+  {
+    "stage": 8,
+    "title": "C1 write gates/queue",
+    "scenario": "General incoming on + sale off with earlier due SALE on same account: later incoming proceeds, sale remains unclaimed. Test all dispatch/transport/scheduling/source gate combinations, flag changes before marker, account/mapping change and no-transaction assertion at actual transport",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 393,
+    "source_text": "| C1 write gates/queue | General incoming on + sale off with earlier due SALE on same account: later incoming proceeds, sale remains unclaimed. Test all dispatch/transport/scheduling/source gate combinations, flag changes before marker, account/mapping change and no-transaction assertion at actual transport |"
+  },
+  {
+    "stage": 8,
+    "title": "Existing C3",
+    "scenario": "Complete/bind/queue then cancel local sale before new create/approve/claim/prepare/marker/retry: agreed lifecycle rejection; keep reversed-allocation/full-binding/account guards. Separate local cancellation from official remote action/reconciliation",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 394,
+    "source_text": "| Existing C3 | Complete/bind/queue then cancel local sale before new create/approve/claim/prepare/marker/retry: agreed lifecycle rejection; keep reversed-allocation/full-binding/account guards. Separate local cancellation from official remote action/reconciliation |"
+  },
+  {
+    "stage": 8,
+    "title": "R1/R2 idempotency",
+    "scenario": "Same-key same/different payload replay, concurrent source versions, unique attempts and claims; crash before/after marker, after provider acceptance before DB finish, long lease-expired worker, cancellation/reversal after marker. Unknown outcomes require review/reconciliation, never blind resend",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 395,
+    "source_text": "| R1/R2 idempotency | Same-key same/different payload replay, concurrent source versions, unique attempts and claims; crash before/after marker, after provider acceptance before DB finish, long lease-expired worker, cancellation/reversal after marker. Unknown outcomes require review/reconciliation, never blind resend |"
+  },
+  {
+    "stage": 8,
+    "title": "Reconciliation",
+    "scenario": "Missing UniqueId, no match, multiple/truncated/conflicting rows, safe read failure and exact conclusive field match; stale finish cannot overwrite changed notification; historical confirmed fact retained even after local cancellation",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 396,
+    "source_text": "| Reconciliation | Missing UniqueId, no match, multiple/truncated/conflicting rows, safe read failure and exact conclusive field match; stale finish cannot overwrite changed notification; historical confirmed fact retained even after local cancellation |"
+  },
+  {
+    "stage": 8,
+    "title": "Rüsum / C3 / C5",
+    "scenario": "Known in-hall/outside/unknown evidence, unavailable rate/price/type, exemption/taxable/analysis input, configured precision, same-input replay, materially changed unsent replacement rejected or audited per agreed rule, frozen successful recompute, exact official evidence and safe/uncertain reversal statuses without financial posting",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 397,
+    "source_text": "| Rüsum / C3 / C5 | Known in-hall/outside/unknown evidence, unavailable rate/price/type, exemption/taxable/analysis input, configured precision, same-input replay, materially changed unsent replacement rejected or audited per agreed rule, frozen successful recompute, exact official evidence and safe/uncertain reversal statuses without financial posting |"
+  },
+  {
+    "stage": 8,
+    "title": "Rounding/legal policy",
+    "scenario": "Split allocation cent examples and chosen effective date, absent-vs-false analysis, external-unit conversion and legal classification/rate fixtures only after requirements are verified; do not encode unverified statutes as tests",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 398,
+    "source_text": "| Rounding/legal policy | Split allocation cent examples and chosen effective date, absent-vs-false analysis, external-unit conversion and legal classification/rate fixtures only after requirements are verified; do not encode unverified statutes as tests |"
+  },
+  {
+    "stage": 8,
+    "title": "C6–C8 UI",
+    "scenario": "Draft A producer override → B; branch/account switch with retained draft and reordered responses; mutation pending selector changes; queue A/B attempt reordering/unsafe proof; read A/B or query-type change with old result/export; errors/pending/reset controls and no secret-bearing error output",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 399,
+    "source_text": "| C6–C8 UI | Draft A producer override → B; branch/account switch with retained draft and reordered responses; mutation pending selector changes; queue A/B attempt reordering/unsafe proof; read A/B or query-type change with old result/export; errors/pending/reset controls and no secret-bearing error output |"
+  },
+  {
+    "stage": 8,
+    "title": "DRAFT FK policy",
+    "scenario": "Reserved/released historical item then sale edit follows the explicitly agreed freeze/identity contract; no history deletion, partial edit, stock or financial posting",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 400,
+    "source_text": "| DRAFT FK policy | Reserved/released historical item then sale edit follows the explicitly agreed freeze/identity contract; no history deletion, partial edit, stock or financial posting |"
+  },
+  {
+    "stage": 8,
+    "title": "Transfer boundary",
+    "scenario": "Actual destination and chained lot regulatory association/binding, wrong source-lot substitution rejected; producer/backfill behavior remains the existing Stage 4/7 requirement and is not inferred from HKS success",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 401,
+    "source_text": "| Transfer boundary | Actual destination and chained lot regulatory association/binding, wrong source-lot substitution rejected; producer/backfill behavior remains the existing Stage 4/7 requirement and is not inferred from HKS success |"
+  },
+  {
+    "stage": 9,
+    "title": "Tenant and session isolation",
+    "scenario": "Two organizations/accounts with same username and differing credentials; cached bearer must never cross the scope. Rotation must retire the old scoped token; independent accounts must remain unaffected. Concurrent fresh login/expiry/401 handling scoped deterministically. Missing key fails closed without secret-bearing messages.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 334,
+    "source_text": "| Tenant and session isolation | Two organizations/accounts with same username and differing credentials; cached bearer must never cross the scope. Rotation must retire the old scoped token; independent accounts must remain unaffected. Concurrent fresh login/expiry/401 handling scoped deterministically. Missing key fails closed without secret-bearing messages. |"
+  },
+  {
+    "stage": 9,
+    "title": "Account guards and crypto",
+    "scenario": "Forged organization/account/submission/sale UUIDs rejected before provider stub; role denial independent of UI. Cipher nonce/tag/AAD tampering, missing/old key versions and round-trip Unicode credentials; API/audit/log serialization excludes credentials, token and ciphertext.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 335,
+    "source_text": "| Account guards and crypto | Forged organization/account/submission/sale UUIDs rejected before provider stub; role denial independent of UI. Cipher nonce/tag/AAD tampering, missing/old key versions and round-trip Unicode credentials; API/audit/log serialization excludes credentials, token and ciphertext. |"
+  },
+  {
+    "stage": 9,
+    "title": "Atomic sale issuance",
+    "scenario": "Barrier two same-sale issue requests before reservation; at most one active reservation/send, with stable response for idempotent repeat. Separate sale requests preserve unique numbers. Cancellation before reservation rejects issue; cancellation after reservation follows agreed state protocol. No provider stub invoked with transaction/stock locks open.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 336,
+    "source_text": "| Atomic sale issuance | Barrier two same-sale issue requests before reservation; at most one active reservation/send, with stable response for idempotent repeat. Separate sale requests preserve unique numbers. Cancellation before reservation rejects issue; cancellation after reservation follows agreed state protocol. No provider stub invoked with transaction/stock locks open. |"
+  },
+  {
+    "stage": 9,
+    "title": "Numbering transaction",
+    "scenario": "Atomic concurrent series/year/org allocation, first counter insert conflict, pending insert failure, explicit rollback/commit behavior and number-gap recording policy. FAILED/CANCELLED reissue preserves old history and cannot bypass another older active document.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 337,
+    "source_text": "| Numbering transaction | Atomic concurrent series/year/org allocation, first counter insert conflict, pending insert failure, explicit rollback/commit behavior and number-gap recording policy. FAILED/CANCELLED reissue preserves old history and cannot bypass another older active document. |"
+  },
+  {
+    "stage": 9,
+    "title": "External document binding",
+    "scenario": "Well-formed XML/ZIP matching sale versus mismatched ID/UUID/sender/receiver/type/amount/line/currency; reject before remote write under agreed contract. Archive returned identity retained and subsequent status/cancel use the same actual document. Bounded unsafe ZIP/XML rejected if parsing is introduced.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 338,
+    "source_text": "| External document binding | Well-formed XML/ZIP matching sale versus mismatched ID/UUID/sender/receiver/type/amount/line/currency; reject before remote write under agreed contract. Archive returned identity retained and subsequent status/cancel use the same actual document. Bounded unsafe ZIP/XML rejected if parsing is introduced. |"
+  },
+  {
+    "stage": 9,
+    "title": "SOAP protocol validation",
+    "scenario": "Wrong envelope namespace, wrong response wrapper, multiple unexpected body elements, missing required success evidence; no negative taxpayer cache or false SUCCESS/CANCELLED. Valid expected empty CheckUser response stays distinct. DOCTYPE/XXE/external schema/XInclude/entity bombs fail safely; request escaping preserves Unicode/text.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 339,
+    "source_text": "| SOAP protocol validation | Wrong envelope namespace, wrong response wrapper, multiple unexpected body elements, missing required success evidence; no negative taxpayer cache or false SUCCESS/CANCELLED. Valid expected empty CheckUser response stays distinct. DOCTYPE/XXE/external schema/XInclude/entity bombs fail safely; request escaping preserves Unicode/text. |"
+  },
+  {
+    "stage": 9,
+    "title": "Taxpayer cache/routing",
+    "scenario": "24-hour boundary, stale record, provider outage/fault/business error/malformed wrapper, multi-user/alias/foreign identifier and cache environment change. Issue ignores stale desktop preview and enforces chosen freshness policy. Failed lookup must not become EARSIV.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 340,
+    "source_text": "| Taxpayer cache/routing |24-hour boundary, stale record, provider outage/fault/business error/malformed wrapper, multi-user/alias/foreign identifier and cache environment change. Issue ignores stale desktop preview and enforces chosen freshness policy. Failed lookup must not become EARSIV. |"
+  },
+  {
+    "stage": 9,
+    "title": "Distributed issuance outcomes",
+    "scenario": "Crash before send, accepted response before result commit, timeout/unknown, lost HTTP response, restart and credential-decrypt failure after PENDING. Verify persisted delivery evidence, no blind duplicate send and usable EFATURA/EARSIV reconciliation. Stub401 replay proves agreed safe semantics.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 341,
+    "source_text": "| Distributed issuance outcomes | Crash before send, accepted response before result commit, timeout/unknown, lost HTTP response, restart and credential-decrypt failure after PENDING. Verify persisted delivery evidence, no blind duplicate send and usable EFATURA/EARSIV reconciliation. Stub401 replay proves agreed safe semantics. |"
+  },
+  {
+    "stage": 9,
+    "title": "Cancellation and lengths",
+    "scenario": "EARSIV SUCCESS valid cancel; EFATURA/PENDING/RETRY_WAIT/CANCELLED before-send rejection/idempotent replay; duplicate concurrent cancel reservation. Reasons at300/301/500 boundaries; accepted API input must fit committed storage. Provider accepted/local persistence failure must produce recoverable evidence rather than unexplained SUCCESS.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 342,
+    "source_text": "| Cancellation and lengths | EARSIV SUCCESS valid cancel; EFATURA/PENDING/RETRY_WAIT/CANCELLED before-send rejection/idempotent replay; duplicate concurrent cancel reservation. Reasons at300/301/500 boundaries; accepted API input must fit committed storage. Provider accepted/local persistence failure must produce recoverable evidence rather than unexplained SUCCESS. |"
+  },
+  {
+    "stage": 9,
+    "title": "Refresh ordering",
+    "scenario": "Older status response finishing after newer success/cancel, mismatched provider UUID/number, account health response after rotation; preserve agreed terminal/history rules and record uncertainty. No blind status regression from response order.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 343,
+    "source_text": "| Refresh ordering | Older status response finishing after newer success/cancel, mismatched provider UUID/number, account health response after rotation; preserve agreed terminal/history rules and record uncertainty. No blind status regression from response order. |"
+  },
+  {
+    "stage": 9,
+    "title": "Desktop identity and roles",
+    "scenario": "Original S5-C1: sale A→B with delayed/failed/out-of-order loads, open issue/cancel dialog during route change; mutations target verified displayed sale/submission. Original C5: initial403/network failure visible/retryable; role-appropriate controls preserve server guard.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 344,
+    "source_text": "| Desktop identity and roles | Original S5-C1: sale A→B with delayed/failed/out-of-order loads, open issue/cancel dialog during route change; mutations target verified displayed sale/submission. Original C5: initial403/network failure visible/retryable; role-appropriate controls preserve server guard. |"
+  },
+  {
+    "stage": 9,
+    "title": "Desktop contracts/input",
+    "scenario": "Mixed EFATURA/EARSIV/CANCELLED admin rows have correct type/label/actions (C6). Large UTF-8 XML conversion within limit, empty/oversize/malformed Base64, rapid submit and editing while pending, secret clearing and reordered account/history loads. Agreed FAILED/CANCELLED reissue and post-local-cancellation access remain usable.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 345,
+    "source_text": "| Desktop contracts/input | Mixed EFATURA/EARSIV/CANCELLED admin rows have correct type/label/actions (C6). Large UTF-8 XML conversion within limit, empty/oversize/malformed Base64, rapid submit and editing while pending, secret clearing and reordered account/history loads. Agreed FAILED/CANCELLED reissue and post-local-cancellation access remain usable. |"
+  },
+  {
+    "stage": 9,
+    "title": "Transport and diagnostics",
+    "scenario": "Disabled transport never calls exchange; HTTPS/redirect/TLS/timeout/oversize and slow post-header stream fixtures. Provider error strings exceeding column limits or echoing sensitive test tokens do not leak or lose failure evidence. No real provider involved.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 346,
+    "source_text": "| Transport and diagnostics | Disabled transport never calls exchange; HTTPS/redirect/TLS/timeout/oversize and slow post-header stream fixtures. Provider error strings exceeding column limits or echoing sensitive test tokens do not leak or lose failure evidence. No real provider involved. |"
+  },
+  {
+    "stage": 10,
+    "title": "Audit sink/UI, C1/C2",
+    "scenario": "Actual caller metadata for pending/result/refresh/cancel accepted under approved schema; unsupported credentials/payload rejected. All backend AuditAction values render safely, including VALIDATE/CONFIRM/IMPORT/PROVISION and unknown future action; secret/raw UBL absent in serialized audit.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 369,
+    "source_text": "| Audit sink/UI, C1/C2 | Actual caller metadata for pending/result/refresh/cancel accepted under approved schema; unsupported credentials/payload rejected. All backend AuditAction values render safely, including VALIDATE/CONFIRM/IMPORT/PROVISION and unknown future action; secret/raw UBL absent in serialized audit. |"
+  },
+  {
+    "stage": 10,
+    "title": "Import lifecycle, C3/C4/R2",
+    "scenario": "101+ rows with second-chunk failure: first100 retained, correct header/row/reconciliation counts; same UUID FAILED resume applies only remaining row; double confirm and lost-response retry do not duplicate. Crash after begin/chunk commit requires explicit safe recovery.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 370,
+    "source_text": "| Import lifecycle, C3/C4/R2 | 101+ rows with second-chunk failure: first100 retained, correct header/row/reconciliation counts; same UUID FAILED resume applies only remaining row; double confirm and lost-response retry do not duplicate. Crash after begin/chunk commit requires explicit safe recovery. |"
+  },
+  {
+    "stage": 10,
+    "title": "Import contract/security",
+    "scenario": "Bad UTF-8/header/quoted CSV/oversize/formula text; same-tenant ambiguous branch code, foreign/inactive branch/product, unit mismatch; identity collisions and explicit decisions; normal master service validations/numbers preserved. No arbitrary client org/party scope accepted.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 371,
+    "source_text": "| Import contract/security | Bad UTF-8/header/quoted CSV/oversize/formula text; same-tenant ambiguous branch code, foreign/inactive branch/product, unit mismatch; identity collisions and explicit decisions; normal master service validations/numbers preserved. No arbitrary client org/party scope accepted. |"
+  },
+  {
+    "stage": 10,
+    "title": "Opening balances/corrections",
+    "scenario": "Positive/negative customer/producer signs; zero/magnitude/scale; sum/statement/reconciliation include originals and exact compensation. Repeated correction refused; no deletion; different-source manual opening handling follows approved contract.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 372,
+    "source_text": "| Opening balances/corrections | Positive/negative customer/producer signs; zero/magnitude/scale; sum/statement/reconciliation include originals and exact compensation. Repeated correction refused; no deletion; different-source manual opening handling follows approved contract. |"
+  },
+  {
+    "stage": 10,
+    "title": "Opening stock/C9",
+    "scenario": "Known/unknown/zero cost; quantities and source history; actual FIFO consumption; unused correction exactly offsets and records actor/date/reason; consumed/transferred/adjusted or previously corrected lot refused. Interleave normal stock consumer with correction under common lot lock.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 373,
+    "source_text": "| Opening stock/C9 | Known/unknown/zero cost; quantities and source history; actual FIFO consumption; unused correction exactly offsets and records actor/date/reason; consumed/transferred/adjusted or previously corrected lot refused. Interleave normal stock consumer with correction under common lot lock. |"
+  },
+  {
+    "stage": 10,
+    "title": "Operational identity, C5",
+    "scenario": "A→B editor/detail/notes with delayed, failed and reversed-order responses; open dialog during route/parent change; no save/complete/cancel/archive targets mismatched identity. Note source cannot be moved by forged update.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 374,
+    "source_text": "| Operational identity, C5 | A→B editor/detail/notes with delayed, failed and reversed-order responses; open dialog during route/parent change; no save/complete/cancel/archive targets mismatched identity. Note source cannot be moved by forged update. |"
+  },
+  {
+    "stage": 10,
+    "title": "Paging, C6/C7",
+    "scenario": "More25 reminders and subscription orders; next/previous and filter reset; select/download older historical order; loading/latest-query policy.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 375,
+    "source_text": "| Paging, C6/C7 | More25 reminders and subscription orders; next/previous and filter reset; select/download older historical order; loading/latest-query policy. |"
+  },
+  {
+    "stage": 10,
+    "title": "Report/summary reconciliation, C8 + existing S6-C1",
+    "scenario": "Cancelled sale/receipt/collection/payment, settlement+reversal, opening+correction: canonical balances, scoped report totals/rows/CSV and effective cash agree under approved attribution. Product EXISTS avoids multiplication; no-branch/empty assignments/ORG_ADMIN scope.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 376,
+    "source_text": "| Report/summary reconciliation, C8 + existing S6-C1 | Cancelled sale/receipt/collection/payment, settlement+reversal, opening+correction: canonical balances, scoped report totals/rows/CSV and effective cash agree under approved attribution. Product EXISTS avoids multiplication; no-branch/empty assignments/ORG_ADMIN scope. |"
+  },
+  {
+    "stage": 10,
+    "title": "Profitability",
+    "scenario": "Multiple-lot/opening/transfer ancestry, unknown/cycle/depth and incomplete allocations; complete-only profit/margin, charge-vs-line revenue labels, agreed portion rounding. Per-unit quantity groups; filters/count/summary/CSV parity and explicit >10k export limit.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 377,
+    "source_text": "| Profitability | Multiple-lot/opening/transfer ancestry, unknown/cycle/depth and incomplete allocations; complete-only profit/margin, charge-vs-line revenue labels, agreed portion rounding. Per-unit quantity groups; filters/count/summary/CSV parity and explicit >10k export limit. |"
+  },
+  {
+    "stage": 10,
+    "title": "Dashboard/R3/R6",
+    "scenario": "No data, cancelled documents, opening/settlement positions, exact cash compensation and role-null series; branch changes reject late results; fixed Istanbul midnight versus JVM/DB/desktop zones; report-center scoped receivable source.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 378,
+    "source_text": "| Dashboard/R3/R6 | No data, cancelled documents, opening/settlement positions, exact cash compensation and role-null series; branch changes reject late results; fixed Istanbul midnight versus JVM/DB/desktop zones; report-center scoped receivable source. |"
+  },
+  {
+    "stage": 10,
+    "title": "Operational authorization/concurrency",
+    "scenario": "Forged note/reminder/link/assignee UUID, wrong role, removed branch access, self/creator/admin transitions; archived note update and update/archive interleaving; summary/list agreement after assignment loss.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 379,
+    "source_text": "| Operational authorization/concurrency | Forged note/reminder/link/assignee UUID, wrong role, removed branch access, self/creator/admin transitions; archived note update and update/archive interleaving; summary/list agreement after assignment loss. |"
+  },
+  {
+    "stage": 10,
+    "title": "Platform catalog/subscription/C10",
+    "scenario": "Actor gates, expected version conflicts, overlapping/adjacent prices and sold identity immutability; snapshots/history unchanged by edits; IBAN validation/masking, order tenant FKs; sequence counters 999999 and1000000 with distinct references. New migration validated in an isolated later-approved environment.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 380,
+    "source_text": "| Platform catalog/subscription/C10 | Actor gates, expected version conflicts, overlapping/adjacent prices and sold identity immutability; snapshots/history unchanged by edits; IBAN validation/masking, order tenant FKs; sequence counters 999999 and1000000 with distinct references. New migration validated in an isolated later-approved environment. |"
+  },
+  {
+    "stage": 10,
+    "title": "Pending controls/recovery",
+    "scenario": "Delayed save plus typing/navigation, retry after errors, subscription recovery/403 behavior independent of UI role visibility, correct dirty snapshot, no hidden operational lookup failure presented as empty success.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 381,
+    "source_text": "| Pending controls/recovery | Delayed save plus typing/navigation, retry after errors, subscription recovery/403 behavior independent of UI role visibility, correct dirty snapshot, no hidden operational lookup failure presented as empty success. |"
+  },
+  {
+    "stage": 11,
+    "title": "C1 selected archive",
+    "scenario": "Fake command/filesystem fixtures or authorized disposable restore: old selected dump+metadata survive nested safety backup retention; no target drop when selected input missing/changed. Same directory can contain old backups for multiple DBs without destroying protected input.",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 276,
+    "source_text": "| C1 selected archive | Fake command/filesystem fixtures or authorized disposable restore: old selected dump+metadata survive nested safety backup retention; no target drop when selected input missing/changed. Same directory can contain old backups for multiple DBs without destroying protected input. |"
+  },
+  {
+    "stage": 11,
+    "title": "C2 schema expectation",
+    "scenario": "Dummy V53 metadata succeeds with explicit53; intentional older expected version remains supported; missing/wrong version is clearly classified and preferably preflighted before destruction.",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 277,
+    "source_text": "| C2 schema expectation | Dummy V53 metadata succeeds with explicit53; intentional older expected version remains supported; missing/wrong version is clearly classified and preferably preflighted before destruction. |"
+  },
+  {
+    "stage": 11,
+    "title": "Recovery failure",
+    "scenario": "Authorized disposable DB only: corrupt archive/hash mismatch/pg_restore error/non-public schema/DB client failure; safety backup recoverable, application kept stopped, no success claim on partial restore.",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 278,
+    "source_text": "| Recovery failure | Authorized disposable DB only: corrupt archive/hash mismatch/pg_restore error/non-public schema/DB client failure; safety backup recoverable, application kept stopped, no success claim on partial restore. |"
+  },
+  {
+    "stage": 11,
+    "title": "Electron trust",
+    "scenario": "Offline packaged window fixture: halerp app vs other host, file/data/custom/HTTPS, navigation/redirect/subframe requests, bridge origin; reject unauthorized native calls while normal mail/PDF/CSV/support flows work. No live ERP/provider required.",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 279,
+    "source_text": "| Electron trust | Offline packaged window fixture: halerp app vs other host, file/data/custom/HTTPS, navigation/redirect/subframe requests, bridge origin; reject unauthorized native calls while normal mail/PDF/CSV/support flows work. No live ERP/provider required. |"
+  },
+  {
+    "stage": 11,
+    "title": "Runtime URL/CSP",
+    "scenario": "Dummy env/file/dev/packaged combinations; packaged missing-config error; reject credential/query/fragment/remote HTTP, accept HTTPS/loopback; CSP allows only configured origin.",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 280,
+    "source_text": "| Runtime URL/CSP | Dummy env/file/dev/packaged combinations; packaged missing-config error; reject credential/query/fragment/remote HTTP, accept HTTPS/loopback; CSP allows only configured origin. |"
+  },
+  {
+    "stage": 11,
+    "title": "Defaults/property binding",
+    "scenario": "Isolated property fixtures: base/prod, all three bootstrap toggles, HKS transport/dispatch/schedule/sale switches, three Izibiz endpoints, missing/invalid dummy key versions. Assert all integration write paths remain default-off; do not call providers.",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 281,
+    "source_text": "| Defaults/property binding | Isolated property fixtures: base/prod, all three bootstrap toggles, HKS transport/dispatch/schedule/sale switches, three Izibiz endpoints, missing/invalid dummy key versions. Assert all integration write paths remain default-off; do not call providers. |"
+  },
+  {
+    "stage": 11,
+    "title": "Startup/stop later",
+    "scenario": "Approved disposable run: generated version token, health exposure, disabled provisioning no mutation, explicit opt-in behavior, graceful shutdown and worker interruption; account for automatic Flyway startup.",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 282,
+    "source_text": "| Startup/stop later | Approved disposable run: generated version token, health exposure, disabled provisioning no mutation, explicit opt-in behavior, graceful shutdown and worker interruption; account for automatic Flyway startup. |"
+  },
+  {
+    "stage": 11,
+    "title": "Support sanitization",
+    "scenario": "Synthetic multiline/multiword/escaped/JSON/XML credentials, bearer/JWT/URL userinfo, untrusted diagnostics; no sensitive value copied; environment presence only; bounded output.",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 283,
+    "source_text": "| Support sanitization | Synthetic multiline/multiword/escaped/JSON/XML credentials, bearer/JWT/URL userinfo, untrusted diagnostics; no sensitive value copied; environment presence only; bounded output. |"
+  },
+  {
+    "stage": 11,
+    "title": "Migration chain later",
+    "scenario": "Approved disposable V1→V53 upgrade/validation, fresh install vs upgrade, final enum/nullable alias/tenant FK/trigger behavior and expected failures for prior roots. Never repair history/edit applied SQL.",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 284,
+    "source_text": "| Migration chain later | Approved disposable V1→V53 upgrade/validation, fresh install vs upgrade, final enum/nullable alias/tenant FK/trigger behavior and expected failures for prior roots. Never repair history/edit applied SQL. |"
+  },
+  {
+    "stage": 11,
+    "title": "Packaging later",
+    "scenario": "Approved build/artifact inspection for resource filtering, no secret/example env injection, expected runtime deps/ASAR/IPC restrictions, signed installer policy, Node compatibility and no surprise update behavior.",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 285,
+    "source_text": "| Packaging later | Approved build/artifact inspection for resource filtering, no secret/example env injection, expected runtime deps/ASAR/IPC restrictions, signed installer policy, Node compatibility and no surprise update behavior. |"
+  },
+  {
+    "stage": 11,
+    "title": "Clock/UI/export later",
+    "scenario": "Fixed-clock Istanbul-midnight tests for prior R6; supported window sizes/keyboard reload unsaved handling/PDF print cascade/page breaks/large CSV. No static CSS defect is presumed from absence of visual execution.",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 286,
+    "source_text": "| Clock/UI/export later | Fixed-clock Istanbul-midnight tests for prior R6; supported window sizes/keyboard reload unsaved handling/PDF print cascade/page breaks/large CSV. No static CSS defect is presumed from absence of visual execution. |"
+  }
+]

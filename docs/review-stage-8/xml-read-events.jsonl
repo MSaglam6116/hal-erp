@@ -1,0 +1,11 @@
+{"file": "backend/src/main/resources/hks/wsdl/GenelService.wsdl", "characters": [0, 11000], "total": 30330, "length": 1, "sha256": "8913f636eadc4a460f258f08e6d2da518bf16aa3d6a54fd592f6f7f844411e14"}
+{"file": "backend/src/main/resources/hks/wsdl/GenelService.wsdl", "characters": [11000, 22000], "total": 30330, "length": 1, "sha256": "8913f636eadc4a460f258f08e6d2da518bf16aa3d6a54fd592f6f7f844411e14"}
+{"file": "backend/src/main/resources/hks/wsdl/GenelService.wsdl", "characters": [22000, 30330], "total": 30330, "length": 1, "sha256": "8913f636eadc4a460f258f08e6d2da518bf16aa3d6a54fd592f6f7f844411e14"}
+{"file": "backend/src/main/resources/hks/wsdl/UrunService.wsdl", "characters": [0, 10000], "total": 27158, "length": 157, "sha256": "361be8200bf019c8724c7828ce95fb0d81408be4894e8118581d808c971d4316"}
+{"file": "backend/src/main/resources/hks/wsdl/UrunService.wsdl", "characters": [10000, 20000], "total": 27158, "length": 157, "sha256": "361be8200bf019c8724c7828ce95fb0d81408be4894e8118581d808c971d4316"}
+{"file": "backend/src/main/resources/hks/wsdl/UrunService.wsdl", "characters": [20000, 27158], "total": 27158, "length": 157, "sha256": "361be8200bf019c8724c7828ce95fb0d81408be4894e8118581d808c971d4316"}
+{"file": "backend/src/main/resources/hks/wsdl/BildirimService.wsdl", "characters": [0, 12000], "total": 51501, "length": 242, "sha256": "7c980246e814a311edd1fbab9dcac321545b600e44bcf9fb1ab27989d791907d"}
+{"file": "backend/src/main/resources/hks/wsdl/BildirimService.wsdl", "characters": [12000, 24000], "total": 51501, "length": 242, "sha256": "7c980246e814a311edd1fbab9dcac321545b600e44bcf9fb1ab27989d791907d"}
+{"file": "backend/src/main/resources/hks/wsdl/BildirimService.wsdl", "characters": [24000, 36000], "total": 51501, "length": 242, "sha256": "7c980246e814a311edd1fbab9dcac321545b600e44bcf9fb1ab27989d791907d"}
+{"file": "backend/src/main/resources/hks/wsdl/BildirimService.wsdl", "characters": [36000, 48000], "total": 51501, "length": 242, "sha256": "7c980246e814a311edd1fbab9dcac321545b600e44bcf9fb1ab27989d791907d"}
+{"file": "backend/src/main/resources/hks/wsdl/BildirimService.wsdl", "characters": [48000, 51501], "total": 51501, "length": 242, "sha256": "7c980246e814a311edd1fbab9dcac321545b600e44bcf9fb1ab27989d791907d"}

@@ -1,0 +1,36 @@
+{
+  "snapshot": "4c356e43d14e35093554b36e650d165703e24445",
+  "inventory_files": 1107,
+  "prior_reviewed": 840,
+  "new_reviewed": 71,
+  "new_backend": 65,
+  "new_desktop": 4,
+  "new_resource": 0,
+  "new_migration": 2,
+  "full_file_source_lines": 3040,
+  "backend_lines": 2404,
+  "desktop_lines": 458,
+  "resource_lines": 0,
+  "migration_lines": 178,
+  "prior_partial_unique_lines_in_now_fully_reviewed_files": 801,
+  "boundary_context_files": 2,
+  "boundary_context_lines": 25,
+  "prior_review_context_files": 13,
+  "prior_review_context_lines": 482,
+  "partial_and_context_lines": 507,
+  "supporting_business_document_lines": 7,
+  "cumulative_reviewed": 911,
+  "remaining_not_reviewed": 196,
+  "findings_by_severity": {
+    "Critical": 0,
+    "High": 1,
+    "Medium": 5,
+    "Low": 1
+  },
+  "risks_by_severity": {
+    "Critical": 0,
+    "High": 0,
+    "Medium": 3,
+    "Low": 3
+  }
+}

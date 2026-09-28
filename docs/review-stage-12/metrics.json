@@ -1,0 +1,119 @@
+{
+  "snapshot": "4c356e43d14e35093554b36e650d165703e24445",
+  "branch": "develop",
+  "static_coverage": {
+    "authority": "docs/review-stage-11/FINAL_COVERAGE.md and metrics.json",
+    "original_unique_paths": 1107,
+    "reviewed": 1107,
+    "not_reviewed": 0,
+    "new_stage12_credit": 0,
+    "application_source_files_consulted": 0
+  },
+  "confirmed_findings": {
+    "total": 69,
+    "unique_roots": 69,
+    "by_severity": {
+      "Critical": 0,
+      "High": 1,
+      "Medium": 33,
+      "Low": 35
+    },
+    "by_stage": {
+      "1": 5,
+      "2": 7,
+      "3": 5,
+      "4": 6,
+      "5": 5,
+      "6": 8,
+      "7": 6,
+      "8": 8,
+      "9": 7,
+      "10": 10,
+      "11": 2
+    },
+    "severity_changes": 0
+  },
+  "risks": {
+    "original_records": 54,
+    "remaining_records": 53,
+    "original_by_severity": {
+      "Critical": 0,
+      "High": 0,
+      "Medium": 16,
+      "Low": 32,
+      "UNSPECIFIED": 6
+    },
+    "remaining_by_severity": {
+      "Critical": 0,
+      "High": 0,
+      "Medium": 15,
+      "Low": 32,
+      "UNSPECIFIED": 6
+    },
+    "superseded_records": [
+      "Stage5:S5-R4"
+    ],
+    "note": "UNSPECIFIED preserves the six unrated Stage 1 risks; recurring risk sites remain separately traceable."
+  },
+  "questions": {
+    "original_traceable_records": 103,
+    "remaining_records": 103,
+    "by_primary_category": {
+      "BUSINESS_PRODUCT": 72,
+      "LEGAL_REGULATORY": 5,
+      "PROVIDER_EXTERNAL": 13,
+      "RUNTIME_DEPLOYMENT": 13
+    },
+    "partially_resolved": [
+      "S1-Q7",
+      "S2-Q8"
+    ],
+    "note": "Counts original compound source items, not independent deduplicated legal/business topics; repeated topics cross-linked."
+  },
+  "remediation": {
+    "waves": 7,
+    "implementation_batches": 47,
+    "mandatory_migration_findings": 3,
+    "conditional_migration_findings": 5,
+    "schema_candidate_findings": 8,
+    "historical_data_by_classification": {
+      "DEFINITE_IF_AFFECTED_ROWS_EXIST": 7,
+      "NO_DATA_REPAIR": 41,
+      "POTENTIAL": 21
+    },
+    "historical_reconciliation_candidates": 28
+  },
+  "regression": {
+    "original_recommendation_rows": 149,
+    "high_medium_findings_with_primary_scenario": 34,
+    "test_implementation": false,
+    "test_execution": false
+  },
+  "reconciliation": {
+    "every_confirmed_heading_preserved_exactly_once": true,
+    "every_risk_accounted": true,
+    "every_question_accounted": true,
+    "stage0_and_stage11_path_sets_identical": true,
+    "prior_documents_unchanged": true,
+    "prior_document_files_hashed": 138,
+    "missing_findings": [],
+    "duplicates": [],
+    "differences": [
+      "Stages 1 and 2 use C1 etc; original IDs retained and keys stage-qualified.",
+      "Stage 1 six risks have no original severity; classified UNSPECIFIED, not silently Low.",
+      "S5-R4 is superseded/split into S9-C2, S9-R2 and cancellation policy questions.",
+      "Stage 11 seven questions are clauses in one paragraph; Stage 12 keys are synthetic.",
+      "149 original test-table rows preserved as provenance; Scope table header excluded."
+    ]
+  },
+  "execution": {
+    "application_changes": false,
+    "prior_stage_changes": false,
+    "migrations_added": false,
+    "tests_or_builds": false,
+    "application_start": false,
+    "database_or_provider_calls": false,
+    "deployed_environment_read": false,
+    "git_commit_merge_push": false
+  }
+}

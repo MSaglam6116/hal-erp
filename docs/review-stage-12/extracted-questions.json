@@ -1,0 +1,826 @@
+[
+  {
+    "key": "S1-Q1",
+    "stage": 1,
+    "original_item": "1",
+    "text": "Is tenant-admin self-deactivation of the entire organization through the legacy active endpoint intentional? It is authorized in source and therefore was not labelled privilege escalation or an availability vulnerability. Platform recovery exists, but its business policy needs an owner decision.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 158
+  },
+  {
+    "key": "S1-Q2",
+    "stage": 1,
+    "original_item": "2",
+    "text": "What is the required server-side logout policy? Current logout discards the local token; a copied token remains usable until expiry or a security-version change. That is expected for this stateless design unless immediate server revocation is a requirement.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 159
+  },
+  {
+    "key": "S1-Q3",
+    "stage": 1,
+    "original_item": "3",
+    "text": "Are inactive-branch historic reads intended? Which mutations must refuse inactive branches/companies? This requires later module-specific inspection, not a blanket denial in the shared helper.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 160
+  },
+  {
+    "key": "S1-Q4",
+    "stage": 1,
+    "original_item": "4",
+    "text": "How should platform-account audit events be represented without a tenant target? Existing tenant password audit cannot simply be reused without confirming this contract.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 161
+  },
+  {
+    "key": "S1-Q5",
+    "stage": 1,
+    "original_item": "5",
+    "text": "Is deployment behind a proxy and does servlet `getRemoteAddr()` identify individual clients? A shared proxy address could combine their limiter buckets. Forwarded-header trust, deployment ingress limits and multi-instance topology were not inspected. The limiter explicitly documents single-instance support.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 162
+  },
+  {
+    "key": "S1-Q6",
+    "stage": 1,
+    "original_item": "6",
+    "text": "Are tokens/signing keys shared across environments? No issuer/audience validation is configured in the inspected JWT decoder. Without deployment/key-sharing evidence this is a configuration question, not a confirmed cross-environment replay defect.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 163
+  },
+  {
+    "key": "S1-Q7",
+    "stage": 1,
+    "original_item": "7",
+    "text": "Are there existing database constraints/triggers supporting assignment ownership or audit? Migrations were not reviewed or executed in this Stage. No existing test suite was assessed or run, so proposed tests below may overlap tests already present.",
+    "source_file": "docs/review-stage-1/README.md",
+    "source_line": 164
+  },
+  {
+    "key": "S2-Q1",
+    "stage": 2,
+    "original_item": "1",
+    "text": "Should a negative projected commercial total be returned with an explicit “cannot complete” warning, or rejected like production? Should aggregate precision/final-total validation be identical even though preview is informational? Preserve identical per-rule evaluation either way.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 168
+  },
+  {
+    "key": "S2-Q2",
+    "stage": 2,
+    "original_item": "2",
+    "text": "Do party type changes require clearing the other identity field, or can both TCKN/VKN legitimately coexist? Align conditional forms/payload validation without adding an unsupported natural-key uniqueness rule.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 169
+  },
+  {
+    "key": "S2-Q3",
+    "stage": 2,
+    "original_item": "3",
+    "text": "Are customer/producer status changes mandatory critical audit events? Is duplicate legal identity/name within one organization allowed, and are customer and producer roles for the same legal party intentionally separate records?",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 170
+  },
+  {
+    "key": "S2-Q4",
+    "stage": 2,
+    "original_item": "4",
+    "text": "Should inactive category/variety/grade options block an unrelated name/image/unit edit that retains an existing option? ProductCatalogService currently rejects inactive resolved options even when unchanged. Is a catalog-option activation surface intended for desktop administrators?",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 171
+  },
+  {
+    "key": "S2-Q5",
+    "stage": 2,
+    "original_item": "5",
+    "text": "Is the unit-history guard intended to include all draft consignment references and future document kinds? ProductService checks its explicit history repositories; completeness against unreviewed operational modules remains a later-stage task.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 172
+  },
+  {
+    "key": "S2-Q6",
+    "stage": 2,
+    "original_item": "6",
+    "text": "Are rules intentionally organization-wide across all companies/branches? Current request/schema/UI/service contracts say yes; no branch/company applicability field was found. There is no source basis to invent branch-specific precedence.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 173
+  },
+  {
+    "key": "S2-Q7",
+    "stage": 2,
+    "original_item": "7",
+    "text": "Which clock defines desktop “today”/effective badges when a workstation is outside Turkey or misconfigured? Customer risk uses Europe/Istanbul server dates; desktop rule badges/default dates use workstation local dates. Chosen transaction dates are correctly LocalDate inputs, but a central business-date display policy was not established.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 174
+  },
+  {
+    "key": "S2-Q8",
+    "stage": 2,
+    "original_item": "8",
+    "text": "Is the current organization tab the desired product default, or should the older official-catalog document govern? V51 also makes the old numbering inventory's treasury-account classification obsolete; later financial review must resolve that module's supplied-code policy.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 175
+  },
+  {
+    "key": "S2-Q9",
+    "stage": 2,
+    "original_item": "9",
+    "text": "Must image acceptance prove a decodable image and impose pixel limits, or are size/type/signature checks sufficient? No decoder/pixel validation exists; no browser-executable upload type was found. Filesystem/symlink permissions and deployed multipart limits were not tested.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 176
+  },
+  {
+    "key": "S2-Q10",
+    "stage": 2,
+    "original_item": "10",
+    "text": "What are the intended preview/operational maximum subtotal and wire decimal representation? Correct C7 against that contract; do not silently lower an operational limit just to match preview.",
+    "source_file": "docs/review-stage-2/README.md",
+    "source_line": 177
+  },
+  {
+    "key": "S3-Q1",
+    "stage": 3,
+    "original_item": "1",
+    "text": "Should users be able to cancel/archive abandoned consignment drafts? The current aggregate has only DRAFT/COMPLETED/REVERSED, with no cancellation capability in controller or UI. No unsupported feature is assumed.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 156
+  },
+  {
+    "key": "S3-Q2",
+    "stage": 3,
+    "original_item": "2",
+    "text": "Should an inactive branch/company remain readable and reversible for assigned users? Current source allows historic read/reversal but blocks new/create/update/complete operations. Neither behavior is called a defect without policy.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 157
+  },
+  {
+    "key": "S3-Q3",
+    "stage": 3,
+    "original_item": "3",
+    "text": "Are quantity, net KG and optional unit weight independent measurements, or must KG quantity equal measured net weight? Shared validation checks gross/tare/net relationships only when sufficient inputs exist; there is no documented cross-field conversion contract.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 158
+  },
+  {
+    "key": "S3-Q4",
+    "stage": 3,
+    "original_item": "4",
+    "text": "Is a zero-cost or zero-net-payable trader receipt acceptable? Current DTO, commercial calculation and financial sign rules allow zero. Negative final payable is rejected, even though informational preview can display a negative calculated total.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 159
+  },
+  {
+    "key": "S3-Q5",
+    "stage": 3,
+    "original_item": "5",
+    "text": "Are additive overlapping commercial rules and changes between draft/preview/completion acceptable? Source/UI explicitly recalculate at completion and freeze final snapshots; preview is not a reservation. No precedence or frozen-draft guarantee is inferred.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 160
+  },
+  {
+    "key": "S3-Q6",
+    "stage": 3,
+    "original_item": "6",
+    "text": "Should concurrent draft editors receive a stale-revision conflict rather than last-save-wins? See S3-R3; pessimistic transition locking and stale-form conflict detection solve different problems.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 161
+  },
+  {
+    "key": "S3-Q7",
+    "stage": 3,
+    "original_item": "7",
+    "text": "Must historical PDF/CSV producer/product labels be snapshots? Existing records preserve IDs and numeric/commercial values but render live master labels.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 162
+  },
+  {
+    "key": "S3-Q8",
+    "stage": 3,
+    "original_item": "8",
+    "text": "Which downstream HKS association/notification and treasury reconciliation states must block receipt reversal beyond physical consumption? The receipt services themselves do not consult those modules. Resolve this at their stages; do not assume network cancellation is part of the current receipt reversal contract.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 163
+  },
+  {
+    "key": "S3-Q9",
+    "stage": 3,
+    "original_item": "9",
+    "text": "Should HKS product-grouped input also be validated against ordinary DTO quantity/measurement maximums at the service boundary? Conversion constructs request records directly, so controller Bean Validation is not automatically applied to those aggregate values. This is a later HKS boundary question, not a claim of actual corrupt input.",
+    "source_file": "docs/review-stage-3/README.md",
+    "source_line": 164
+  },
+  {
+    "key": "S4-Q1",
+    "stage": 4,
+    "original_item": "1",
+    "text": "Should an assigned user with access to only one participating branch read the transfer's full detail? List includes it for either branch; StockTransferService requires both. AccessControlService.stockTransfer uses OR, but this helper is not used by this controller. Decide read versus mutation scope explicitly before changing it.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 182
+  },
+  {
+    "key": "S4-Q2",
+    "stage": 4,
+    "original_item": "2",
+    "text": "Are same-organization, cross-company transfers meant to be physically/financially neutral as the UI says? Current inventory source permits them and sets destination company correctly; no intercompany financial workflow is inferred as required.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 183
+  },
+  {
+    "key": "S4-Q3",
+    "stage": 4,
+    "original_item": "3",
+    "text": "Must a CONSIGNMENT transfer's destination support COMMISSION_AGENT mode? Transfer does not check mode; settlement draft creation does. Use a commission-capable destination in C1's confirmed scenario so this question does not weaken its evidence.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 184
+  },
+  {
+    "key": "S4-Q4",
+    "stage": 4,
+    "original_item": "4",
+    "text": "Does FIFO age at the destination start at transfer posting time or preserve the original acquisition time? Current destination receivedAt is posting time; sourceLot retains original ancestry. No original-age policy is established here.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 185
+  },
+  {
+    "key": "S4-Q5",
+    "stage": 4,
+    "original_item": "5",
+    "text": "Is transferDate solely a reference date, or should history/period reporting use it? Current movements use Instant.now at posting. Opening inventory boundary supports business-date posting, but the contracts differ and no defect is inferred from that alone.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 186
+  },
+  {
+    "key": "S4-Q6",
+    "stage": 4,
+    "original_item": "6",
+    "text": "Should inactive branches/products/producers remain readable/reversible? Stock cleanup/reversal uses historical activity/access policies; producer activity is not checked during physical transfer. Requiring an active producer for moving existing consignment stock needs a custody policy, not an assumed master-selection rule.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 187
+  },
+  {
+    "key": "S4-Q7",
+    "stage": 4,
+    "original_item": "7",
+    "text": "Is “never subsequently touched” reversal intentionally permanent after a later operation is itself reversed? Current incoming/transfer/receipt reversal counts/types conservatively reject such history, consistently with transfer/incoming UI explanations.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 188
+  },
+  {
+    "key": "S4-Q8",
+    "stage": 4,
+    "original_item": "8",
+    "text": "Is last-save-wins acceptable for drafts? If not, define stale revision handling narrowly (R2).",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 189
+  },
+  {
+    "key": "S4-Q9",
+    "stage": 4,
+    "original_item": "9",
+    "text": "Which inventory reconciliation discrepancies should be diagnosed by a dedicated UI/report, and should positive-lot lists distinguish inactive positive anomalies explicitly? No normal positive inactive state was confirmed here.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 190
+  },
+  {
+    "key": "S4-Q10",
+    "stage": 4,
+    "original_item": "10",
+    "text": "Should cross-branch lot links carry an authorized scope rather than require global branch switching, and which opening/transfer filters need intended desktop surfaces? Resolve alongside C6's explicit summary drill-down correction.",
+    "source_file": "docs/review-stage-4/README.md",
+    "source_line": 191
+  },
+  {
+    "key": "S5-Q1",
+    "stage": 5,
+    "original_item": "1",
+    "text": "Must a local sale cancellation be blocked or reviewed when an e-Fatura/e-Arşiv submission is pending, accepted or successful? Which actor performs the independent legal cancellation, and how should uncertain provider outcomes appear? Source currently has separate operations; no automatic legal reversal is assumed.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 223
+  },
+  {
+    "key": "S5-Q2",
+    "stage": 5,
+    "original_item": "2",
+    "text": "What operator-visible coordination is required for reserved/confirmed HKS quantities after local cancellation? Explicit release/reverse is supported and intentionally separate; decide prompts/review requirements and the post-marker cancellation protocol before outbound sale dispatch is enabled.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 224
+  },
+  {
+    "key": "S5-Q3",
+    "stage": 5,
+    "original_item": "3",
+    "text": "Should settlement draft confirmation validate existing claims and require explicit recalculation, or recalculate automatically with operator approval of changed totals? C4 requires preventing stale posting either way; confirmed settlements should retain the current review/history contract.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 225
+  },
+  {
+    "key": "S5-Q4",
+    "stage": 5,
+    "original_item": "4",
+    "text": "How should allocation rounding reconcile to a sale line across multiple lots/producers? For quantity 1 at unit price 0.01 split into 0.5 + 0.5, the sale rounds to 0.01 while two independently rounded settlement portions sum to 0.02. Source defines portion-rounded gross; no agreed cent-apportionment rule was established, so this is a policy question for the settlement Stage, not a new arithmetic defect here.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 226
+  },
+  {
+    "key": "S5-Q5",
+    "stage": 5,
+    "original_item": "5",
+    "text": "Do any SALE commercial ADD/DEDUCT charges economically belong to a consignment producer? Current settlement source explicitly separates them and snapshots gross unit-price proceeds; define any exception before allocating customer-side charges into producer payables.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 227
+  },
+  {
+    "key": "S5-Q6",
+    "stage": 5,
+    "original_item": "6",
+    "text": "Is last-save-wins acceptable for drafts? What master/rule eligibility snapshot should be guaranteed against concurrent deactivation at the precise completion boundary? Locks protect customer risk and stock; product/automatic-rule terms are sampled at completion rather than reserved in a draft.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 228
+  },
+  {
+    "key": "S5-Q7",
+    "stage": 5,
+    "original_item": "7",
+    "text": "What is the supported monetary wire/presentation ceiling? Form computation is decimal-exact, but JSON number decoding and Number-based formatters can lose cents at unusually large valid totals. Define and verify the decimal serialization/presentation contract before changing common types.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 229
+  },
+  {
+    "key": "S5-Q8",
+    "stage": 5,
+    "original_item": "8",
+    "text": "Must internal sale exports freeze customer/product names, show every charge individually in CSV, or allow e-document history to remain visible after local cancellation? Current behavior is live master labels, aggregate commercial CSV total, and completed-only invoice section. No documented mandatory alternative was found.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 230
+  },
+  {
+    "key": "S5-Q9",
+    "stage": 5,
+    "original_item": "9",
+    "text": "Should UI risk blocking include transaction-date windows, and should optional admin-only invoice functionality be explicitly described to other sale roles? Backend enforcement already handles both date/risk and role authority.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 231
+  },
+  {
+    "key": "S5-Q10",
+    "stage": 5,
+    "original_item": "10",
+    "text": "Are DRAFT sales intentionally no longer editable after any HKS reservation, even after its explicit release? [V46:15](../../backend/src/main/resources/db/migration/V46__hks_phase_5c_kunye_allocation.sql#L15), retained allocation identity and the full item replacement currently enforce that outcome without a specific preflight explanation. Decide whether to restrict reservation timing, explain a frozen draft, or preserve coordinated item identity before changing history or scope.",
+    "source_file": "docs/review-stage-5/README.md",
+    "source_line": 232
+  },
+  {
+    "key": "S6-Q1",
+    "stage": 6,
+    "original_item": "1",
+    "text": "Are assigned-branch financial reports intended to be branch-attributed while current accounts remain organization-wide? Whatever that choice, originals and their compensations must share attribution, and settlement branch sources must be included in a payable report. How should organization-wide imported opening balances be attributed?",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 242
+  },
+  {
+    "key": "S6-Q2",
+    "stage": 6,
+    "original_item": "2",
+    "text": "Should treasury movement.branch denote account scope, as implemented, or the transaction's branch? Organization-wide accounts create null treasury branch even for branch collections/payments; source documents preserve their branch. Do future reports require both fields? Transfers between companies are within organization; no company ledger/currency exists.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 243
+  },
+  {
+    "key": "S6-Q3",
+    "stage": 6,
+    "original_item": "3",
+    "text": "Should historical collection/payment/transfer compensation require accounts active and outgoing funds available? Current source does. Reactivation or restoring funds can permit correction; inability to cancel under those conditions is not classified as a bug without policy. Should transfer proceed using an active account attached to a now-inactive branch/company? Creation validates account and branch access, not branch/company active state.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 244
+  },
+  {
+    "key": "S6-Q4",
+    "stage": 6,
+    "original_item": "4",
+    "text": "Is an immutable positive treasury opening without correction endpoint sufficient? Current-account imported openings permit both signs and have separate original-based correction. The two concepts should not be assumed interchangeable.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 245
+  },
+  {
+    "key": "S6-Q5",
+    "stage": 6,
+    "original_item": "5",
+    "text": "Is two-decimal TRY the complete supported currency/precision contract? Are maximum NUMERIC values expected in desktop statements? Should treasury opening align its DTO scale/ceiling with collection/transfer requests?",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 246
+  },
+  {
+    "key": "S6-Q6",
+    "stage": 6,
+    "original_item": "6",
+    "text": "Should account creation replay lost-response retries, and should collection/payment/transfer idempotency remain optional for non-desktop clients? A new UUID source is a new event; source uniqueness is not semantic deduplication by amount/date.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 247
+  },
+  {
+    "key": "S6-Q7",
+    "stage": 6,
+    "original_item": "7",
+    "text": "Should dirty transaction/opening dialogs block branch/route/window navigation? Which account/statement refresh guarantees are expected after other operators post concurrently? Decide this separately from confirmed wrong-entity mutations and missing successful-opening invalidation.",
+    "source_file": "docs/review-stage-6/README.md",
+    "source_line": 248
+  },
+  {
+    "key": "S7-Q1",
+    "stage": 7,
+    "original_item": "1",
+    "text": "Must combined producer gross reconcile exactly to rounded sale-item totals, and if so how are residual cents apportioned across allocations/producers/dates? Current portion rounding is established; an apportionment rule is not.",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 254
+  },
+  {
+    "key": "S7-Q2",
+    "stage": 7,
+    "original_item": "2",
+    "text": "Should signed sale-level commercial charges be included in producer gross, and which producer/portion bears them? Current formula excludes them and manual commission does not derive from catalog rules.",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 255
+  },
+  {
+    "key": "S7-Q3",
+    "stage": 7,
+    "original_item": "3",
+    "text": "Is 0 net confirmation intentionally forbidden, and how should abandoned/empty drafts release claims? Source currently requires positive gross and net and offers no draft cancellation.",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 256
+  },
+  {
+    "key": "S7-Q4",
+    "stage": 7,
+    "original_item": "4",
+    "text": "Should an inactive producer's historical settlement list remain available? `findByProducer` calls active-only loadProducer, whereas direct historical get remains allowed. Should later producer/branch/mode deactivation block confirmation or only new drafts?",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 257
+  },
+  {
+    "key": "S7-Q5",
+    "stage": 7,
+    "original_item": "5",
+    "text": "Is UI editing of existing cutoff/commission/notes, branch settlement lists, per-allocation selection, explicit recalculation differences or an alternative review-resolution action required? Current backend capabilities and minimal UI do not settle those contracts.",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 258
+  },
+  {
+    "key": "S7-Q6",
+    "stage": 7,
+    "original_item": "6",
+    "text": "Should reversal use an operator-selected business date or a configured tenant timezone instead of server date? How should settlement reversal interact with independently posted payments? Source reverses the payable only, not treasury/payment history.",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 259
+  },
+  {
+    "key": "S7-Q7",
+    "stage": 7,
+    "original_item": "7",
+    "text": "What precision may operators enter for rate/fixed commission/deductions and what expected revision must be approved? These contracts affect R1/R2 corrections.",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 260
+  },
+  {
+    "key": "S7-Q8",
+    "stage": 7,
+    "original_item": "8",
+    "text": "**Legal assumptions remain unverified.** No statutory commission percentage, rüsum liability allocation, producer deduction requirement or certificate compliance is certified here. [REGULATORY_ASSUMPTIONS:108](../domain/REGULATORY_ASSUMPTIONS.md#L108) explicitly records unresolved assumptions. Categories are manual CONTRACTUAL_EXPENSE/OTHER; the module deliberately does not automatically deduct HKS rüsum. That behavior is documented, not labelled a statutory defect without independently verified requirements.",
+    "source_file": "docs/review-stage-7/README.md",
+    "source_line": 261
+  },
+  {
+    "key": "S8-Q1",
+    "stage": 8,
+    "original_item": "1",
+    "text": "Which official local-source states permit incoming notification creation/send? Current source types include local receipt/inbound drafts without completion checks. Documenting that contract precedes calling draft notification invalid.",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 349
+  },
+  {
+    "key": "S8-Q2",
+    "stage": 8,
+    "original_item": "2",
+    "text": "Must DRAFT sale reservation intentionally freeze subsequent draft editing, or should reservation wait for posted sales/preserve item identity? How should the operator see the reason, including after release?",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 350
+  },
+  {
+    "key": "S8-Q3",
+    "stage": 8,
+    "original_item": "3",
+    "text": "What explicit release/reverse/review steps must local sale cancellation prompt or enqueue for RESERVED/CONFIRMED allocations and unsent/sent notifications? What prevents invalid new sends while preserving records of completed official operations?",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 351
+  },
+  {
+    "key": "S8-Q4",
+    "stage": 8,
+    "original_item": "4",
+    "text": "What is the permitted post-marker cancellation/reversal protocol and remote-correlation/reconciliation process? Is a provider idempotency key officially supported? Current source cannot establish it.",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 352
+  },
+  {
+    "key": "S8-Q5",
+    "stage": 8,
+    "original_item": "5",
+    "text": "What does a new incoming commandVersion mean and when is a predecessor required? A legitimate official correction must be distinguished from accidental duplicate reporting.",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 353
+  },
+  {
+    "key": "S8-Q6",
+    "stage": 8,
+    "original_item": "6",
+    "text": "Is account environmentProfile informational only, or should different profiles select different endpoints/credential environments? Source uses deployment endpoints, not per-account profiles.",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 354
+  },
+  {
+    "key": "S8-Q7",
+    "stage": 8,
+    "original_item": "7",
+    "text": "What authoritative evidence proves in-hall/outside-hall location? Absence from an incomplete cache cannot suffice. How fresh must workplace/reference approval be at conversion/dispatch?",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 355
+  },
+  {
+    "key": "S8-Q8",
+    "stage": 8,
+    "original_item": "8",
+    "text": "What maps numeric HKS unit identities to local KG/PIECE/CRATE/BOX/BAG, including factors? Conversion currently uses local product.defaultUnit; names/IDs alone do not establish quantity equivalence.",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 356
+  },
+  {
+    "key": "S8-Q9",
+    "stage": 8,
+    "original_item": "9",
+    "text": "Which source-approved HKS rates, taxable/exempt classifications, laboratory conditions and allocation/incidence rules are legally correct? The seeded numbers/comment citations are unverified. Does absent analysis flag establish false, or require review? Which legal/business date chooses a rate?",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 357
+  },
+  {
+    "key": "S8-Q10",
+    "stage": 8,
+    "original_item": "10",
+    "text": "Should allocation portions apportion rounding to a sale-level total, or are independently rounded regulatory events authoritative? No rule is invented here. Are sale commercial effects relevant to rüsum basis or payload.salePrice? Current calculator uses actual item unit price only.",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 358
+  },
+  {
+    "key": "S8-Q11",
+    "stage": 8,
+    "original_item": "11",
+    "text": "Which material input changes are permissible after an unsent notification replacement, and what audited assessment correction is required? One-per-allocation reuse must not silently contradict the new payload (C5).",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 359
+  },
+  {
+    "key": "S8-Q12",
+    "stage": 8,
+    "original_item": "12",
+    "text": "Should all READ/REFERENCE/provider observation modes be available on disabled/inactive local branches for historical inspection? Administrative regulatory provenance should not be conflated with new stock permission.",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 360
+  },
+  {
+    "key": "S8-Q13",
+    "stage": 8,
+    "original_item": "13",
+    "text": "Is admin API provisioning sufficient for mappings, allocation/reversal, notification composition and rüsum review, or is a desktop operator workspace required before rollout? How are REQUIRES_REVIEW/REVERSAL_NEEDS_REVIEW cases resolved when no complete UI/API action exists?",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 361
+  },
+  {
+    "key": "S8-Q14",
+    "stage": 8,
+    "original_item": "14",
+    "text": "How should repeated A/B/A remote observations, current-versus-historical selected versions and operator acknowledgement affect eligibility? Current immutable hashes protect evidence but do not define official supersession semantics.",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 362
+  },
+  {
+    "key": "S8-Q15",
+    "stage": 8,
+    "original_item": "15",
+    "text": "Which diagnostics should runtime status expose, especially saleDispatchEnabled, blocked source reason and reconciliation requirements? Non-admin incoming operators also need guidance that HKS settings require admin access.",
+    "source_file": "docs/review-stage-8/README.md",
+    "source_line": 363
+  },
+  {
+    "key": "S9-Q1",
+    "stage": 9,
+    "original_item": "1",
+    "text": "**External UBL contract:** Must HAL accept only an externally generated document matching frozen sale/customer/amount identity, or will a later generator own it? Which line, commercial-charge, currency/tax fields must reconcile? Source explicitly defers generation and does not define a Turkish tax schema. C3 can be corrected by validated binding without inventing those rules.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 302
+  },
+  {
+    "key": "S9-Q2",
+    "stage": 9,
+    "original_item": "2",
+    "text": "**Legal numbering:** Which sender/company/account owns each series; which issue/business date controls year; are gaps acceptable and how should a reserved-but-unsent number be represented? No gapless statutory requirement is certified. Comments citing provider guides do not replace verified requirements.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 303
+  },
+  {
+    "key": "S9-Q3",
+    "stage": 9,
+    "original_item": "3",
+    "text": "**Registry:** Is24-hour caching allowed at legal issuance; do provider environments share one registry; how should multiple PK/GB aliases be selected; is nationalId fallback appropriate for all supported customer contracts? Current taxNumber-first rule is established source behavior.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 304
+  },
+  {
+    "key": "S9-Q4",
+    "stage": 9,
+    "original_item": "4",
+    "text": "**Sender/environment selection:** Alphabetical enabled account is current behavior; environmentProfile is only a note. Should company/branch choose sender, should test/admin actions be limited to test endpoints, and should disabling prevent historical read/cancel? No stronger existing source contract was located.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 305
+  },
+  {
+    "key": "S9-Q5",
+    "stage": 9,
+    "original_item": "5",
+    "text": "**Remote identity/status:** Which provider fields are required and authoritative for each wrapper; how should archive return ID/WEB_KEY be correlated with content; which archive statuses prove success/cancellation; can EFATURA terminal states change? These need authorized provider fixtures/documentation later, not real calls in this review.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 306
+  },
+  {
+    "key": "S9-Q6",
+    "stage": 9,
+    "original_item": "6",
+    "text": "**Uncertain outcomes/reissue:** Who reviews PENDING/RETRY_WAIT, how is an already-accepted remote document discovered, and when is new FAILED/CANCELLED reissue safe? UI currently has no reissue button for existing terminal submission and no automatic resend. Preserve uncertainty rather than translating a timeout to definitely-not-sent.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 307
+  },
+  {
+    "key": "S9-Q7",
+    "stage": 9,
+    "original_item": "7",
+    "text": "**Local cancellation:** Should a sale with pending/accepted/unknown legal document be blocked, warned, marked for review, or cancellable with separate legal action? Do not equate operational cancellation with official legal cancellation. Define legal-action access after parent becomes CANCELLED.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 308
+  },
+  {
+    "key": "S9-Q8",
+    "stage": 9,
+    "original_item": "8",
+    "text": "**Evidence and credentials:** Are original payload/hash, provider receipts, alias/sender snapshots, cancellation reasons and attempt history needed for operational retention? Is WEB_KEY sensitive bearer material? Should dialogs clear credentials on close and account disable revoke cached sessions? Existing audits omit secrets/full UBL; preserve that property.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 309
+  },
+  {
+    "key": "S9-Q9",
+    "stage": 9,
+    "original_item": "9",
+    "text": "**Provider authentication retry:** Does HTTP401/403 guarantee no business processing for every provider/proxy path? Current one-replay safety comment is unverified. Likewise8-hour provider-session lifetime and source code's GIB mappings are not certified legal/provider facts.",
+    "source_file": "docs/review-stage-9/README.md",
+    "source_line": 310
+  },
+  {
+    "key": "S10-Q1",
+    "stage": 10,
+    "original_item": "1",
+    "text": "Opening adoption semantics explicitly allow signed organization-wide balances and PURCHASE stock without producer ownership. Should company activity be required for adoption into an active branch? Should inactive historical parties be allowed, as current lookup permits? Decide independently of tenant ownership.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 334
+  },
+  {
+    "key": "S10-Q2",
+    "stage": 10,
+    "original_item": "2",
+    "text": "What unit-cost precision must imported openings retain: 2 decimals as implemented or 4 as schema can store? How should per-allocation rounding in profitability be reconciled with a whole-line cost? No apportionment or legal precision requirement is invented.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 335
+  },
+  {
+    "key": "S10-Q3",
+    "stage": 10,
+    "original_item": "3",
+    "text": "How should organization-wide opening balances be attributed in assigned-branch reports? Should a MANAGER's operational-summary financial fields remain organization-wide, like the readable current account, or align with assigned-branch reports? Dashboard intentionally restricts org financial cards to ORG_ADMIN; these distinct definitions need labels/policy, not an assumed cross-tenant leak finding.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 336
+  },
+  {
+    "key": "S10-Q4",
+    "stage": 10,
+    "original_item": "4",
+    "text": "Is deliberate re-upload of an opening file intended to add new balances/stock, or must the operator supply a new/replacement reference? Existing idempotency is same batch+row, not filename/content. Do not silently deduplicate legitimate additional opening entries by amount/name.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 337
+  },
+  {
+    "key": "S10-Q5",
+    "stage": 10,
+    "original_item": "5",
+    "text": "What batch-history, failed-resume and correction surface is intended for operators? Backend history/resume exists and should be connected as C4; correction commands currently lack desktop clients or opening-record discovery. Cancelling a partially successful FAILED batch preserves its chunks; a future UI must not claim that cancellation erases them.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 338
+  },
+  {
+    "key": "S10-Q6",
+    "stage": 10,
+    "original_item": "6",
+    "text": "Should corrections to already-used opening balances be restricted, or is exact compensation with follow-up balances sufficient? Stock correction currently takes the conservative untouched-only policy, even if subsequent movements net back to the initial amount.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 339
+  },
+  {
+    "key": "S10-Q7",
+    "stage": 10,
+    "original_item": "7",
+    "text": "Is report-center nav intentionally limited to ORG_ADMIN/MANAGER while catalog/table/API permit role-specific reports for SALES/RECEIVING/CASHIER? Should report hyperlinks suppress links to current-account/product/treasury pages the viewing role cannot open?",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 340
+  },
+  {
+    "key": "S10-Q8",
+    "stage": 10,
+    "original_item": "8",
+    "text": "Which report aggregate KPIs and calendar/selector overflow controls are required? Producer-purchases lacks some optional summary keys; calendar caps 500 range records and selectors only fetch first pages. These limitations do not prove a financial ledger defect.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 341
+  },
+  {
+    "key": "S10-Q9",
+    "stage": 10,
+    "original_item": "9",
+    "text": "Should platform \"active subscriptions\" include subscriptions for inactive organizations? Current platform query counts subscription terms separately from organization availability. No granular plan-feature/billing model exists to certify.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 342
+  },
+  {
+    "key": "S10-Q10",
+    "stage": 10,
+    "original_item": "10",
+    "text": "Who may enter sensitive free text into notes/correction reasons, and what retention/access limits apply? Audit whitelist controls structure, not content; do not insert provider secrets or raw external payloads as labels/reasons.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 343
+  },
+  {
+    "key": "S10-Q11",
+    "stage": 10,
+    "original_item": "11",
+    "text": "Support contact data is explicitly placeholder source. What real organization support channel/availability should replace it before release? No actual contact or service validation was performed.",
+    "source_file": "docs/review-stage-10/README.md",
+    "source_line": 344
+  },
+  {
+    "key": "S11-Q1",
+    "stage": 11,
+    "original_item": "paragraph clause 1",
+    "text": "who may enable first-admin/provisioning and how is one-shot config removed",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 268
+  },
+  {
+    "key": "S11-Q2",
+    "stage": 11,
+    "original_item": "paragraph clause 2",
+    "text": "whether runtime/migration roles must differ in prod",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 268
+  },
+  {
+    "key": "S11-Q3",
+    "stage": 11,
+    "original_item": "paragraph clause 3",
+    "text": "intended DB schema/business timezone/proxy/body-limit policy",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 268
+  },
+  {
+    "key": "S11-Q4",
+    "stage": 11,
+    "original_item": "paragraph clause 4",
+    "text": "production selection of all three provider endpoints",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 268
+  },
+  {
+    "key": "S11-Q5",
+    "stage": 11,
+    "original_item": "paragraph clause 5",
+    "text": "backup retention/off-host/ACL/encryption and recoverability targets",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 268
+  },
+  {
+    "key": "S11-Q6",
+    "stage": 11,
+    "original_item": "paragraph clause 6",
+    "text": "signing/update/fuse policy",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 268
+  },
+  {
+    "key": "S11-Q7",
+    "stage": 11,
+    "original_item": "paragraph clause 7",
+    "text": "intended native-navigation allowlist and all unsaved reload paths.",
+    "source_file": "docs/review-stage-11/README.md",
+    "source_line": 268
+  }
+]
