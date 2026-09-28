@@ -5,6 +5,7 @@ import com.halerp.backend.audit.persistence.AuditEventRepository;
 import com.halerp.backend.organization.domain.*;
 import com.halerp.backend.platform.domain.PlatformUser;
 import com.halerp.backend.shared.security.CurrentUser;
+import com.halerp.backend.shared.validation.InputRules;
 import com.halerp.backend.user.domain.AppUser;
 import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Service;
@@ -42,7 +43,8 @@ public class AuditService {
             "externalKunyeNo", "kunyeStatus", "uniqueIdConflict",
             "lotId", "kunyeId", "associationStatus", "correctsAssociationId", "releaseReason",
             "saleItemId", "allocationStatus", "rusumOutcome", "exemptionReason", "classification",
-            "settlementNumber", "netPayableAmount", "commissionAmount", "grossProceedsAmount");
+            "settlementNumber", "netPayableAmount", "commissionAmount", "grossProceedsAmount",
+            "invoiceNumber", "documentType", "status", "attemptCount", "statusCode", "reason");
     private final AuditEventRepository repository;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;
@@ -84,9 +86,46 @@ public class AuditService {
             if (!ALLOWED_METADATA_KEYS.contains(entry.getKey())) {
                 throw new IllegalArgumentException("Unsupported audit metadata key: " + entry.getKey());
             }
-            result.put(entry.getKey(), safeValue(entry.getValue()));
+            result.put(entry.getKey(), safeMetadataValue(entry.getKey(), entry.getValue()));
         }
         return Map.copyOf(result);
+    }
+
+    /** Explicit bounds for submission identity, enum names, attempt count and cancellation evidence. */
+    private static Object safeMetadataValue(String key, Object value) {
+        return switch (key) {
+            case "invoiceNumber" -> {
+                String text = safeText(key, value, 16);
+                if (text.isBlank()) throw invalidMetadataValue(key);
+                yield text;
+            }
+            case "documentType" -> safeEnumName(key, value, 10);
+            case "status" -> safeEnumName(key, value, 20);
+            case "attemptCount" -> {
+                if (!(value instanceof Integer count) || count < 0) throw invalidMetadataValue(key);
+                yield count;
+            }
+            case "statusCode" -> safeText(key, value, 10); // Empty means no provider code was supplied.
+            case "reason" -> safeText(key, value, 500); // Matches CancelEArchiveInvoiceRequest, not provider bodies.
+            default -> safeValue(value);
+        };
+    }
+
+    private static String safeEnumName(String key, Object value, int maxLength) {
+        String text = safeText(key, value instanceof Enum<?> enumValue ? enumValue.name() : value, maxLength);
+        if (!text.matches("[A-Z][A-Z0-9_]*")) throw invalidMetadataValue(key);
+        return text;
+    }
+
+    private static String safeText(String key, Object value, int maxLength) {
+        if (!(value instanceof String text) || text.length() > maxLength || !InputRules.isSafeText(text)) {
+            throw invalidMetadataValue(key);
+        }
+        return text;
+    }
+
+    private static IllegalArgumentException invalidMetadataValue(String key) {
+        return new IllegalArgumentException("Invalid audit metadata value for key: " + key);
     }
 
     private static Object safeValue(Object value) {

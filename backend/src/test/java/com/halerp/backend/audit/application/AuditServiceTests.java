@@ -2,6 +2,8 @@ package com.halerp.backend.audit.application;
 
 import com.halerp.backend.audit.domain.*;
 import com.halerp.backend.audit.persistence.AuditEventRepository;
+import com.halerp.backend.einvoice.domain.EInvoiceDocumentType;
+import com.halerp.backend.einvoice.domain.EInvoiceSubmissionStatus;
 import com.halerp.backend.organization.domain.*;
 import com.halerp.backend.shared.security.CurrentUser;
 import com.halerp.backend.user.domain.AppUser;
@@ -13,6 +15,7 @@ import java.math.BigDecimal;
 import java.util.Map;
 import java.util.List;
 import java.util.UUID;
+import java.util.Collections;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -75,5 +78,67 @@ class AuditServiceTests {
     @Test void acceptsChangedFieldNamesWithoutSensitiveValues() {
         assertThat(AuditService.safeMetadata(Map.of("changedFields", List.of("name", "phone"))))
                 .containsEntry("changedFields", List.of("name", "phone"));
+    }
+
+    @Test void acceptsBoundedSubmissionMetadataAndEnumNames() {
+        assertThat(AuditService.safeMetadata(Map.of(
+                "invoiceNumber", "IZI2026000000001", "documentType", EInvoiceDocumentType.EARSIV,
+                "status", EInvoiceSubmissionStatus.SUCCESS, "attemptCount", 0,
+                "statusCode", "1300", "reason", "İptal gerekçesi\nYanlış alıcı.")))
+                .containsEntry("documentType", "EARSIV")
+                .containsEntry("status", "SUCCESS")
+                .containsEntry("attemptCount", 0)
+                .containsEntry("reason", "İptal gerekçesi\nYanlış alıcı.");
+        assertThat(AuditService.safeMetadata(Map.of("invoiceNumber", "A".repeat(16),
+                "documentType", "A".repeat(10), "status", "A".repeat(20),
+                "attemptCount", Integer.MAX_VALUE, "statusCode", "0".repeat(10),
+                "reason", "a".repeat(500)))).hasSize(6);
+        assertThat(AuditService.safeMetadata(Map.of("statusCode", "", "reason", "")))
+                .containsEntry("statusCode", "").containsEntry("reason", "");
+        for (EInvoiceSubmissionStatus status : EInvoiceSubmissionStatus.values()) {
+            assertThat(AuditService.safeMetadata(Map.of("status", status)))
+                    .containsEntry("status", status.name());
+        }
+    }
+
+    @Test void rejectsInvalidSubmissionTypesCountsAndStringBounds() {
+        for (String key : List.of("invoiceNumber", "documentType", "status", "statusCode", "reason")) {
+            assertThatThrownBy(() -> AuditService.safeMetadata(Map.of(key, true)))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> AuditService.safeMetadata(Map.of(key, List.of("value"))))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> AuditService.safeMetadata(Collections.singletonMap(key, null)))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        for (Map<String, ?> invalid : List.of(
+                Map.of("invoiceNumber", "A".repeat(17)), Map.of("invoiceNumber", " "),
+                Map.of("documentType", "A".repeat(11)), Map.of("documentType", "eFatura"),
+                Map.of("status", "A".repeat(21)), Map.of("status", "SUCCESS FAIL"),
+                Map.of("statusCode", "0".repeat(11)), Map.of("reason", "a".repeat(501)),
+                Map.of("attemptCount", -1), Map.of("attemptCount", 1L),
+                Map.of("attemptCount", new BigDecimal("1.5")), Map.of("attemptCount", "1"))) {
+            assertThatThrownBy(() -> AuditService.safeMetadata(invalid))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test void rejectsUnsafeSubmissionTextWithoutEchoingIt() {
+        for (String key : List.of("invoiceNumber", "documentType", "status", "statusCode", "reason")) {
+            for (String unsafe : List.of("<x/>", "a\u0000b", "a\u202Eb")) {
+                assertThatThrownBy(() -> AuditService.safeMetadata(Map.of(key, unsafe)))
+                        .isInstanceOf(IllegalArgumentException.class)
+                        .hasMessage("Invalid audit metadata value for key: " + key)
+                        .hasMessageNotContaining(unsafe);
+            }
+        }
+    }
+
+    @Test void continuesToRejectUnknownDocumentAndCredentialKeys() {
+        for (String key : List.of("unknown", "password", "token", "sessionToken", "bearer",
+                "encryptedCredentials", "contentBase64", "ubl", "xml", "providerRequest",
+                "providerResponse", "webKey", "errorMessage")) {
+            assertThatThrownBy(() -> AuditService.safeMetadata(Map.of(key, "synthetic content")))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
     }
 }

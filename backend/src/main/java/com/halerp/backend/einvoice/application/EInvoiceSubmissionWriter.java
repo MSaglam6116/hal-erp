@@ -54,6 +54,11 @@ public class EInvoiceSubmissionWriter {
     public EInvoiceSubmissionResponse recordSendAttempt(UUID submissionId, boolean accepted,
                                                         String errorCategory, String errorMessage, String webKey) {
         UUID organizationId = currentUser.organizationId();
+        // Audit a bounded category code only, never the provider's diagnostic message or payload.
+        if (errorCategory != null && (errorCategory.length() > 60
+                || !errorCategory.matches("[A-Z][A-Z0-9_]*"))) {
+            throw new IllegalArgumentException("Invalid e-invoice audit failure category");
+        }
         EInvoiceSubmission submission = repository.findByIdForUpdate(submissionId, organizationId)
                 .orElseThrow(EInvoiceResourceNotFoundException::new);
         submission.recordSendAttempt(accepted, Instant.now(), errorCategory, errorMessage, webKey);
