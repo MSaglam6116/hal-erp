@@ -38,6 +38,9 @@ public class IzibizEInvoiceAdapter implements EInvoiceProviderPort {
                                                    String invoiceUuid) {
         return withSession(authentication, sessionId -> {
             IzibizInvoiceStatusResult result = client.getInvoiceStatus(sessionId, invoiceId, invoiceUuid);
+            if (result == null || !invoiceId.equals(result.id()) || !sameUuid(invoiceUuid, result.uuid())) {
+                throw malformed("Izibiz e-Invoice status response did not match the requested document");
+            }
             return new InvoiceStatus(result.id(), result.uuid(), result.status(), result.statusDescription(),
                     result.gibStatusCode(), result.gibStatusDescription(), result.direction());
         });
@@ -45,15 +48,31 @@ public class IzibizEInvoiceAdapter implements EInvoiceProviderPort {
 
     @Override public List<InvoiceRecord> getInvoice(EInvoiceProviderAuthentication authentication, String invoiceId,
                                                     String invoiceUuid) {
-        return withSession(authentication, sessionId -> client.getInvoice(sessionId, invoiceId, invoiceUuid).invoices().stream()
-                .map(entry -> new InvoiceRecord(entry.id(), entry.uuid(), entry.status(), entry.statusDescription(),
-                        entry.gibStatusCode(), entry.gibStatusDescription(), entry.contentBase64()))
-                .toList());
+        return withSession(authentication, sessionId -> {
+            IzibizInvoiceResult result = client.getInvoice(sessionId, invoiceId, invoiceUuid);
+            if (result == null || result.invoices() == null || result.invoices().isEmpty()) {
+                throw malformed("Izibiz GetInvoice response did not contain the requested document");
+            }
+            for (IzibizInvoiceResult.Entry entry : result.invoices()) {
+                if (entry == null || !invoiceId.equals(entry.id()) || !sameUuid(invoiceUuid, entry.uuid())) {
+                    throw malformed("Izibiz GetInvoice response did not match the requested document");
+                }
+            }
+            return result.invoices().stream()
+                    .map(entry -> new InvoiceRecord(entry.id(), entry.uuid(), entry.status(), entry.statusDescription(),
+                            entry.gibStatusCode(), entry.gibStatusDescription(), entry.contentBase64()))
+                    .toList();
+        });
     }
 
     @Override public TaxpayerLookup checkUser(EInvoiceProviderAuthentication authentication, String vkn) {
         return withSession(authentication, sessionId -> {
             IzibizCheckUserResult result = client.checkUser(sessionId, vkn);
+            if (result == null || (result.registered()
+                    ? !vkn.equals(result.identifier()) || result.alias() == null || result.alias().isBlank()
+                    : result.identifier() != null || result.alias() != null || result.title() != null)) {
+                throw malformed("Izibiz taxpayer response did not contain correlated registration evidence");
+            }
             return new TaxpayerLookup(result.registered(), result.alias(), result.title());
         });
     }
@@ -62,14 +81,21 @@ public class IzibizEInvoiceAdapter implements EInvoiceProviderPort {
                                                           byte[] content) {
         return withSession(authentication, sessionId -> {
             IzibizArchiveSendResult result = client.sendArchiveInvoice(sessionId, content);
+            if (result == null || result.invoiceId() == null || result.invoiceId().isBlank()
+                    || result.webKey() == null || result.webKey().isBlank()) {
+                throw malformed("Izibiz archive response did not contain acceptance evidence");
+            }
             return new ArchiveSendResult(result.invoiceId(), result.webKey());
         });
     }
 
     @Override public ArchiveStatus getArchiveInvoiceStatus(EInvoiceProviderAuthentication authentication,
-                                                           String invoiceUuid) {
+                                                           String invoiceId, String invoiceUuid) {
         return withSession(authentication, sessionId -> {
             IzibizArchiveStatusResult result = client.getEArchiveInvoiceStatus(sessionId, invoiceUuid);
+            if (result == null || !invoiceId.equals(result.invoiceId()) || !sameUuid(invoiceUuid, result.uuid())) {
+                throw malformed("Izibiz archive status response did not match the requested document");
+            }
             return new ArchiveStatus(result.invoiceId(), result.uuid(), result.status(), result.statusDescription(),
                     result.emailStatus(), result.emailStatusDescription(), result.webKey());
         });
@@ -102,6 +128,19 @@ public class IzibizEInvoiceAdapter implements EInvoiceProviderPort {
         }
     }
     private String freshLogin(EInvoiceProviderAuthentication authentication) {
-        return client.login(authentication.credentials().username(), authentication.credentials().password()).sessionId();
+        IzibizLoginResult result = client.login(authentication.credentials().username(),
+                authentication.credentials().password());
+        if (result == null || result.sessionId() == null || result.sessionId().isBlank()) {
+            throw malformed("Izibiz login response did not contain a session");
+        }
+        return result.sessionId();
+    }
+
+    private static boolean sameUuid(String expected, String actual) {
+        return expected != null && actual != null && expected.equalsIgnoreCase(actual);
+    }
+
+    private static IzibizIntegrationException malformed(String safeMessage) {
+        return new IzibizIntegrationException(IzibizFailureCategory.MALFORMED_RESPONSE, safeMessage);
     }
 }

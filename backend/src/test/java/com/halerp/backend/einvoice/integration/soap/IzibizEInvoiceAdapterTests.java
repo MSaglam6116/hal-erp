@@ -5,6 +5,7 @@ import com.halerp.backend.einvoice.application.port.EInvoiceProviderPort;
 import com.halerp.backend.einvoice.integration.security.EInvoiceCredentials;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
@@ -160,9 +161,83 @@ class IzibizEInvoiceAdapterTests {
         verify(client, times(1)).sendInvoice(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
+    @Test void validRegisteredAndUnregisteredTaxpayerEvidenceIsNormalized() {
+        when(client.login("user", "pass")).thenReturn(new IzibizLoginResult("session-1"));
+        when(client.checkUser("session-1", "1234567890")).thenReturn(
+                new IzibizCheckUserResult(true, "1234567890", "urn:mail:receiver", "Receiver A.S."));
+        when(client.checkUser("session-1", "2222222222")).thenReturn(
+                new IzibizCheckUserResult(false, null, null, null));
+
+        assertThat(adapter.checkUser(authentication, "1234567890"))
+                .isEqualTo(new EInvoiceProviderPort.TaxpayerLookup(true, "urn:mail:receiver", "Receiver A.S."));
+        assertThat(adapter.checkUser(authentication, "2222222222").registered()).isFalse();
+    }
+
+    @Test void taxpayerEvidenceForAnotherIdentifierFailsClosed() {
+        when(client.login("user", "pass")).thenReturn(new IzibizLoginResult("session-1"));
+        when(client.checkUser("session-1", "1234567890")).thenReturn(
+                new IzibizCheckUserResult(true, "9999999999", "urn:mail:other", "Other"));
+
+        assertMalformed(() -> adapter.checkUser(authentication, "1234567890"), "taxpayer response");
+    }
+
+    @Test void archiveSendRequiresNormalizedAcceptanceEvidence() {
+        when(client.login("user", "pass")).thenReturn(new IzibizLoginResult("session-1"));
+        when(client.sendArchiveInvoice("session-1", new byte[]{1})).thenReturn(
+                new IzibizArchiveSendResult("EAR2026000000001", "web-key"));
+
+        assertThat(adapter.sendArchiveInvoice(authentication, new byte[]{1}))
+                .isEqualTo(new EInvoiceProviderPort.ArchiveSendResult("EAR2026000000001", "web-key"));
+    }
+
+    @Test void successLookingArchiveResultWithoutWebKeyFailsClosed() {
+        when(client.login("user", "pass")).thenReturn(new IzibizLoginResult("session-1"));
+        when(client.sendArchiveInvoice(eq("session-1"), any())).thenReturn(
+                new IzibizArchiveSendResult("EAR2026000000001", null));
+
+        assertMalformed(() -> adapter.sendArchiveInvoice(authentication, new byte[]{1}), "acceptance evidence");
+    }
+
+    @Test void statusAndQueryResultsMustCorrelateToTheRequestedDocument() {
+        String invoiceId = "EFT2026000000001";
+        String invoiceUuid = "b3f1c2f0-1111-2222-3333-444455556666";
+        when(client.login("user", "pass")).thenReturn(new IzibizLoginResult("session-1"));
+        when(client.getInvoiceStatus("session-1", invoiceId, invoiceUuid)).thenReturn(
+                new IzibizInvoiceStatusResult("EFT2026000000999", invoiceUuid,
+                        "BASARILI", null, "1300", null, "OUT"));
+        when(client.getInvoice("session-1", invoiceId, invoiceUuid)).thenReturn(
+                new IzibizInvoiceResult(List.of(new IzibizInvoiceResult.Entry(invoiceId,
+                        "aaaaaaaa-1111-2222-3333-444455556666", "BASARILI", null,
+                        "1300", null, "content"))));
+
+        assertMalformed(() -> adapter.getInvoiceStatus(authentication, invoiceId, invoiceUuid), "status response");
+        assertMalformed(() -> adapter.getInvoice(authentication, invoiceId, invoiceUuid), "GetInvoice response");
+    }
+
+    @Test void archiveStatusMustCorrelateToTheRequestedDocument() {
+        String invoiceId = "EAR2026000000001";
+        String invoiceUuid = "b3f1c2f0-1111-2222-3333-444455556666";
+        when(client.login("user", "pass")).thenReturn(new IzibizLoginResult("session-1"));
+        when(client.getEArchiveInvoiceStatus("session-1", invoiceUuid)).thenReturn(
+                new IzibizArchiveStatusResult("EAR2026000000999", invoiceUuid,
+                        "BASARILI", null, null, null, "web-key"));
+
+        assertMalformed(() -> adapter.getArchiveInvoiceStatus(authentication, invoiceId, invoiceUuid),
+                "archive status response");
+    }
+
     private void successfulStatus(String sessionId) {
         when(client.getInvoiceStatus(sessionId, "IZI1", "uuid-1")).thenReturn(
                 new IzibizInvoiceStatusResult("IZI1", "uuid-1", "OK", "d", "1300", "gd", "OUT"));
+    }
+
+    private static void assertMalformed(org.assertj.core.api.ThrowableAssert.ThrowingCallable operation,
+                                        String messagePart) {
+        assertThatThrownBy(operation)
+                .isInstanceOfSatisfying(IzibizIntegrationException.class, exception -> {
+                    assertThat(exception.category()).isEqualTo(IzibizFailureCategory.MALFORMED_RESPONSE);
+                    assertThat(exception.getMessage()).contains(messagePart);
+                });
     }
 
     private static EInvoiceProviderAuthentication authentication(UUID organizationId, UUID accountId,

@@ -3,14 +3,13 @@ package com.halerp.backend.einvoice.application;
 import com.halerp.backend.einvoice.api.dto.CreateEInvoiceSubmissionRequest;
 import com.halerp.backend.einvoice.api.dto.EInvoiceSubmissionResponse;
 import com.halerp.backend.einvoice.application.port.EInvoiceProviderAuthentication;
+import com.halerp.backend.einvoice.application.port.EInvoiceProviderException;
 import com.halerp.backend.einvoice.application.port.EInvoiceProviderPort;
 import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.domain.EInvoiceSubmission;
 import com.halerp.backend.einvoice.domain.EInvoiceSubmissionStatus;
 import com.halerp.backend.einvoice.integration.security.EInvoiceCredentialVault;
 import com.halerp.backend.einvoice.integration.security.EInvoiceCredentials;
-import com.halerp.backend.einvoice.integration.soap.IzibizFailureCategory;
-import com.halerp.backend.einvoice.integration.soap.IzibizIntegrationException;
 import com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository;
 import com.halerp.backend.einvoice.persistence.EInvoiceSubmissionRepository;
 import com.halerp.backend.organization.domain.Organization;
@@ -91,8 +90,8 @@ class EInvoiceSubmissionServiceTests {
         when(writer.createPending(eq(account), eq(com.halerp.backend.einvoice.domain.EInvoiceDocumentType.EFATURA),
                 any(), any(), any(), any())).thenReturn(submission);
         when(vault.open(any())).thenReturn(new EInvoiceCredentials("user", "pass"));
-        IzibizIntegrationException failure = new IzibizIntegrationException(
-                IzibizFailureCategory.HTTP_ERROR, "connection refused");
+        EInvoiceProviderException failure = new EInvoiceProviderException(
+                EInvoiceProviderException.FailureCategory.HTTP_ERROR, "connection refused");
         doThrow(failure).when(provider).sendInvoice(any(), any());
         EInvoiceSubmissionResponse expected = mock(EInvoiceSubmissionResponse.class);
         when(writer.recordSendAttempt(submissionId, false, "HTTP_ERROR", "connection refused", null)).thenReturn(expected);
@@ -100,6 +99,53 @@ class EInvoiceSubmissionServiceTests {
         EInvoiceSubmissionResponse response = service.create(request());
 
         assertThat(response).isSameAs(expected);
+    }
+
+    @Test void malformedProviderEvidenceRecordsRetryWaitWithoutFalseAcceptanceOrPayloadLeakage() {
+        when(currentUser.organizationId()).thenReturn(organizationId);
+        EInvoiceAccount account = enabledAccount();
+        when(accountRepository.findByIdAndOrganizationId(accountId, organizationId)).thenReturn(Optional.of(account));
+        EInvoiceSubmission submission = mock(EInvoiceSubmission.class);
+        when(submission.getId()).thenReturn(submissionId);
+        when(writer.createPending(eq(account), eq(com.halerp.backend.einvoice.domain.EInvoiceDocumentType.EFATURA),
+                any(), any(), any(), any())).thenReturn(submission);
+        when(vault.open(any())).thenReturn(new EInvoiceCredentials("user", "pass"));
+        EInvoiceProviderException malformed = new EInvoiceProviderException(
+                EInvoiceProviderException.FailureCategory.MALFORMED_RESPONSE,
+                "Izibiz response lacked required acceptance evidence");
+        doThrow(malformed).when(provider).sendInvoice(any(), any());
+        EInvoiceSubmissionResponse expected = mock(EInvoiceSubmissionResponse.class);
+        when(writer.recordSendAttempt(submissionId, false, "MALFORMED_RESPONSE",
+                "Izibiz response lacked required acceptance evidence", null)).thenReturn(expected);
+
+        assertThat(service.create(request())).isSameAs(expected);
+
+        verify(writer, never()).recordSendAttempt(submissionId, true, null, null, null);
+        verify(writer).recordSendAttempt(submissionId, false, "MALFORMED_RESPONSE",
+                "Izibiz response lacked required acceptance evidence", null);
+    }
+
+    @Test void malformedStatusEvidenceCannotUpdateAuthoritativeLocalStatus() {
+        EInvoiceAccount account = enabledAccount();
+        EInvoiceSubmission submission = mock(EInvoiceSubmission.class);
+        when(currentUser.organizationId()).thenReturn(organizationId);
+        when(submission.getAccount()).thenReturn(account);
+        when(submission.getDocumentType()).thenReturn(
+                com.halerp.backend.einvoice.domain.EInvoiceDocumentType.EFATURA);
+        when(submission.getInvoiceNumber()).thenReturn("EFT2026000000001");
+        when(submission.getInvoiceUuid()).thenReturn("b3f1c2f0-1111-2222-3333-444455556666");
+        when(submissionRepository.findByIdAndOrganizationId(submissionId, organizationId))
+                .thenReturn(Optional.of(submission));
+        when(vault.open(any())).thenReturn(new EInvoiceCredentials("user", "pass"));
+        when(provider.getInvoiceStatus(any(), any(), any())).thenThrow(new EInvoiceProviderException(
+                EInvoiceProviderException.FailureCategory.MALFORMED_RESPONSE,
+                "Izibiz status response was incomplete"));
+
+        assertThatThrownBy(() -> service.refreshStatus(submissionId))
+                .isInstanceOf(EInvoiceProviderException.class)
+                .hasMessage("Izibiz status response was incomplete");
+
+        verify(writer, never()).recordStatus(any(), any(), any(), any());
     }
 
     @Test void reservedEfaturaFinalizesOwnershipBeforeTheProviderSend() {
@@ -258,7 +304,7 @@ class EInvoiceSubmissionServiceTests {
                 new EInvoiceProviderPort.ArchiveSendResult("EAR2026000000999", "web-key"));
         EInvoiceSubmissionResponse retryWait = mock(EInvoiceSubmissionResponse.class);
         when(writer.recordSendAttempt(submissionId, false, "MALFORMED_RESPONSE",
-                "Izibiz archive response did not match the submitted invoice identity", null))
+                "E-document provider archive response did not match the submitted invoice identity", null))
                 .thenReturn(retryWait);
 
         assertThat(service.issueReserved(account, com.halerp.backend.einvoice.domain.EInvoiceDocumentType.EARSIV,

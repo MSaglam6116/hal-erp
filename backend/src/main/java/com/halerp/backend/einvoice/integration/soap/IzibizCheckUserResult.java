@@ -1,4 +1,4 @@
 package com.halerp.backend.einvoice.integration.soap;
 
-/** A blank/empty {@code alias} means the VKN was not found in GİB's e-Fatura mükellef registry. */
-record IzibizCheckUserResult(boolean registered, String alias, String title) {}
+/** No USER element means not registered; a present USER carries correlated, validated evidence. */
+record IzibizCheckUserResult(boolean registered, String identifier, String alias, String title) {}

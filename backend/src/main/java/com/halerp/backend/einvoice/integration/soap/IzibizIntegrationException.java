@@ -1,9 +1,10 @@
 package com.halerp.backend.einvoice.integration.soap;
 
+import com.halerp.backend.einvoice.application.port.EInvoiceProviderException;
+
 /** Carries only sanitized metadata. SOAP XML and credentials are deliberately excluded. */
-public final class IzibizIntegrationException extends RuntimeException {
+public final class IzibizIntegrationException extends EInvoiceProviderException {
     private final IzibizFailureCategory category;
-    private final String remoteErrorCode;
 
     public IzibizIntegrationException(IzibizFailureCategory category, String safeMessage) {
         this(category, safeMessage, null, null);
@@ -13,10 +14,8 @@ public final class IzibizIntegrationException extends RuntimeException {
     }
     public IzibizIntegrationException(IzibizFailureCategory category, String safeMessage,
                                       String remoteErrorCode, Throwable cause) {
-        super(safeMessage, cause);
+        super(FailureCategory.valueOf(category.name()), safeMessage, remoteErrorCode, cause);
         this.category = category;
-        this.remoteErrorCode = remoteErrorCode;
     }
     public IzibizFailureCategory category() { return category; }
-    public String remoteErrorCode() { return remoteErrorCode; }
 }

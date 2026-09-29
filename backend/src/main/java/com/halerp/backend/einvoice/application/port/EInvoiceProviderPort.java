@@ -7,6 +7,8 @@ import java.util.List;
  * today). Core logic must never reference the provider's SOAP client, XML schema or endpoints
  * directly - and, deliberately, never sees a session token either: session acquisition and caching
  * (Izibiz sessions last 8 hours) is entirely the adapter's concern.
+ * A normal return means the adapter validated the operation's required response evidence. Provider
+ * rejection, transport failure and malformed/ambiguous evidence surface as {@link EInvoiceProviderException}.
  */
 public interface EInvoiceProviderPort {
     /** Verifies the credentials work. Used for the account "connection check" action; throws on failure. */
@@ -19,7 +21,8 @@ public interface EInvoiceProviderPort {
     TaxpayerLookup checkUser(EInvoiceProviderAuthentication authentication, String vkn);
 
     ArchiveSendResult sendArchiveInvoice(EInvoiceProviderAuthentication authentication, byte[] content);
-    ArchiveStatus getArchiveInvoiceStatus(EInvoiceProviderAuthentication authentication, String invoiceUuid);
+    ArchiveStatus getArchiveInvoiceStatus(EInvoiceProviderAuthentication authentication, String invoiceId,
+                                          String invoiceUuid);
     void cancelArchiveInvoice(EInvoiceProviderAuthentication authentication, String invoiceUuid, String invoiceId,
                               String reason);
 

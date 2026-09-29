@@ -232,14 +232,15 @@ public class GlobalExceptionHandler {
                 "E-Invoice credential encryption is not configured for this deployment", request, Map.of());
     }
 
-    @ExceptionHandler(com.halerp.backend.einvoice.integration.soap.IzibizIntegrationException.class)
-    public ResponseEntity<ApiErrorResponse> handleIzibizIntegration(
-            com.halerp.backend.einvoice.integration.soap.IzibizIntegrationException exception,
+    @ExceptionHandler(com.halerp.backend.einvoice.application.port.EInvoiceProviderException.class)
+    public ResponseEntity<ApiErrorResponse> handleEInvoiceProvider(
+            com.halerp.backend.einvoice.application.port.EInvoiceProviderException exception,
             HttpServletRequest request) {
-        HttpStatus status = exception.category()
-                == com.halerp.backend.einvoice.integration.soap.IzibizFailureCategory.TRANSPORT_DISABLED
+        HttpStatus status = exception.failureCategory()
+                == com.halerp.backend.einvoice.application.port.EInvoiceProviderException.FailureCategory.TRANSPORT_DISABLED
                 ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY;
-        return response(status, "İzibiz isteği tamamlanamadı (" + exception.category().name() + ")", request, Map.of());
+        return response(status, "E-belge sağlayıcı isteği tamamlanamadı ("
+                + exception.failureCategory().name() + ")", request, Map.of());
     }
 
     @ExceptionHandler(com.halerp.backend.einvoice.application.EInvoiceConfigurationConflictException.class)

@@ -3,13 +3,12 @@ package com.halerp.backend.einvoice.application;
 import com.halerp.backend.einvoice.api.dto.CreateEInvoiceSubmissionRequest;
 import com.halerp.backend.einvoice.api.dto.EInvoiceSubmissionResponse;
 import com.halerp.backend.einvoice.application.port.EInvoiceProviderAuthentication;
+import com.halerp.backend.einvoice.application.port.EInvoiceProviderException;
 import com.halerp.backend.einvoice.application.port.EInvoiceProviderPort;
 import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.domain.EInvoiceDocumentType;
 import com.halerp.backend.einvoice.domain.EInvoiceSubmission;
 import com.halerp.backend.einvoice.integration.security.EInvoiceCredentialVault;
-import com.halerp.backend.einvoice.integration.soap.IzibizFailureCategory;
-import com.halerp.backend.einvoice.integration.soap.IzibizIntegrationException;
 import com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository;
 import com.halerp.backend.einvoice.persistence.EInvoiceSubmissionRepository;
 import com.halerp.backend.shared.security.CurrentUser;
@@ -109,14 +108,14 @@ public class EInvoiceSubmissionService {
             }
             EInvoiceProviderPort.ArchiveSendResult result = provider.sendArchiveInvoice(authentication, content);
             if (result == null || !invoiceNumber.equals(result.invoiceId())) {
-                throw new IzibizIntegrationException(
-                        IzibizFailureCategory.MALFORMED_RESPONSE,
-                        "Izibiz archive response did not match the submitted invoice identity");
+                throw new EInvoiceProviderException(
+                        EInvoiceProviderException.FailureCategory.MALFORMED_RESPONSE,
+                        "E-document provider archive response did not match the submitted invoice identity");
             }
             return writer.recordSendAttempt(submission.getId(), true, null, null, result.webKey());
-        } catch (IzibizIntegrationException exception) {
+        } catch (EInvoiceProviderException exception) {
             return writer.recordSendAttempt(submission.getId(), false,
-                    exception.category().name(), exception.getMessage(), null);
+                    exception.failureCategory().name(), exception.getMessage(), null);
         }
     }
 
@@ -130,7 +129,7 @@ public class EInvoiceSubmissionService {
             return writer.recordStatus(submissionId, status.gibStatusCode(), status.gibStatusDescription(), null);
         }
         EInvoiceProviderPort.ArchiveStatus status = provider.getArchiveInvoiceStatus(authentication,
-                submission.getInvoiceUuid());
+                submission.getInvoiceNumber(), submission.getInvoiceUuid());
         return writer.recordStatus(submissionId, status.status(), status.statusDescription(), status.webKey());
     }
 

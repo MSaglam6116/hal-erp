@@ -3,9 +3,9 @@ package com.halerp.backend.einvoice.application;
 import com.halerp.backend.einvoice.api.dto.EInvoiceConnectionTestResponse;
 import com.halerp.backend.einvoice.application.port.EInvoiceProviderPort;
 import com.halerp.backend.einvoice.application.port.EInvoiceProviderAuthentication;
+import com.halerp.backend.einvoice.application.port.EInvoiceProviderException;
 import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.integration.security.EInvoiceCredentialVault;
-import com.halerp.backend.einvoice.integration.soap.IzibizIntegrationException;
 import com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository;
 import com.halerp.backend.shared.security.CurrentUser;
 import org.springframework.stereotype.Service;
@@ -34,9 +34,9 @@ public class EInvoiceConnectionTestService {
             provider.login(EInvoiceProviderAuthentication.forAccount(account,
                     vault.open(account.encryptedCredentials())));
             return writer.record(accountId, true, elapsedMillis(started), null, null);
-        } catch (IzibizIntegrationException exception) {
+        } catch (EInvoiceProviderException exception) {
             return writer.record(accountId, false, elapsedMillis(started),
-                    exception.category().name(), exception.remoteErrorCode());
+                    exception.failureCategory().name(), exception.remoteErrorCode());
         }
     }
     private static long elapsedMillis(long started) { return (System.nanoTime() - started) / 1_000_000L; }
