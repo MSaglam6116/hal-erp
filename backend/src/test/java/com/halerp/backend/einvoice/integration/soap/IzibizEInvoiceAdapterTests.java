@@ -133,6 +133,33 @@ class IzibizEInvoiceAdapterTests {
         verify(client, times(1)).login("user", "pass");
     }
 
+    @Test void matchingSendInvoiceResponseIdentityIsAccepted() {
+        when(client.login("user", "pass")).thenReturn(new IzibizLoginResult("session-1"));
+        when(client.sendInvoice(eq("session-1"), any(), any(), any(), any(), eq("EFT2026000000001"),
+                any(), any())).thenReturn(new IzibizSendInvoiceResult("EFT2026000000001"));
+        EInvoiceProviderPort.SendInvoiceCommand command = new EInvoiceProviderPort.SendInvoiceCommand(
+                "4840847211", "urn:mail:sender", "2222222222", "urn:mail:receiver",
+                "EFT2026000000001", "b3f1c2f0-1111-2222-3333-444455556666", new byte[]{1});
+
+        assertThatCode(() -> adapter.sendInvoice(authentication, command)).doesNotThrowAnyException();
+    }
+
+    @Test void sendInvoiceResponseForAnotherDocumentIsRejectedAsMismatchedIdentity() {
+        when(client.login("user", "pass")).thenReturn(new IzibizLoginResult("session-1"));
+        when(client.sendInvoice(eq("session-1"), any(), any(), any(), any(), eq("EFT2026000000001"),
+                any(), any())).thenReturn(new IzibizSendInvoiceResult("EFT2026000000999"));
+        EInvoiceProviderPort.SendInvoiceCommand command = new EInvoiceProviderPort.SendInvoiceCommand(
+                "4840847211", "urn:mail:sender", "2222222222", "urn:mail:receiver",
+                "EFT2026000000001", "b3f1c2f0-1111-2222-3333-444455556666", new byte[]{1});
+
+        assertThatThrownBy(() -> adapter.sendInvoice(authentication, command))
+                .isInstanceOfSatisfying(IzibizIntegrationException.class, exception -> {
+                    assertThat(exception.category()).isEqualTo(IzibizFailureCategory.MALFORMED_RESPONSE);
+                    assertThat(exception.getMessage()).doesNotContain("EFT2026000000999");
+                });
+        verify(client, times(1)).sendInvoice(any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
     private void successfulStatus(String sessionId) {
         when(client.getInvoiceStatus(sessionId, "IZI1", "uuid-1")).thenReturn(
                 new IzibizInvoiceStatusResult("IZI1", "uuid-1", "OK", "d", "1300", "gd", "OUT"));

@@ -8,6 +8,7 @@ import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.domain.EInvoiceDocumentType;
 import com.halerp.backend.einvoice.domain.EInvoiceSubmission;
 import com.halerp.backend.einvoice.integration.security.EInvoiceCredentialVault;
+import com.halerp.backend.einvoice.integration.soap.IzibizFailureCategory;
 import com.halerp.backend.einvoice.integration.soap.IzibizIntegrationException;
 import com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository;
 import com.halerp.backend.einvoice.persistence.EInvoiceSubmissionRepository;
@@ -27,12 +28,14 @@ public class EInvoiceSubmissionService {
     private final EInvoiceProviderPort provider;
     private final EInvoiceSubmissionWriter writer;
     private final EInvoiceSaleIssuanceReservationService reservationService;
+    private final EInvoiceDocumentIdentityValidator identityValidator;
     private final CurrentUser currentUser;
     public EInvoiceSubmissionService(EInvoiceAccountRepository accountRepository,
                                      EInvoiceSubmissionRepository submissionRepository,
                                      EInvoiceCredentialVault vault, EInvoiceProviderPort provider,
                                      EInvoiceSubmissionWriter writer,
                                      EInvoiceSaleIssuanceReservationService reservationService,
+                                     EInvoiceDocumentIdentityValidator identityValidator,
                                      CurrentUser currentUser) {
         this.accountRepository = accountRepository;
         this.submissionRepository = submissionRepository;
@@ -40,6 +43,7 @@ public class EInvoiceSubmissionService {
         this.provider = provider;
         this.writer = writer;
         this.reservationService = reservationService;
+        this.identityValidator = identityValidator;
         this.currentUser = currentUser;
     }
 
@@ -55,10 +59,14 @@ public class EInvoiceSubmissionService {
         catch (IllegalArgumentException exception) {
             throw new EInvoiceInvalidRequestException("Invoice content must be valid Base64");
         }
+        EInvoiceDocumentIdentityValidator.ValidatedIdentity identity = identityValidator.validate(content,
+                new EInvoiceDocumentIdentityValidator.ExpectedIdentity(EInvoiceDocumentType.EFATURA,
+                        account.getSenderVkn(), request.receiverVkn(), request.receiverAlias(),
+                        request.invoiceNumber(), request.invoiceUuid()));
         EInvoiceSubmission submission = writer.createPending(account, EInvoiceDocumentType.EFATURA,
-                request.invoiceNumber(), request.invoiceUuid(), request.receiverVkn(), request.receiverAlias());
+                identity.invoiceNumber(), identity.invoiceUuid(), request.receiverVkn(), request.receiverAlias());
         return send(authentication(account), account, submission, EInvoiceDocumentType.EFATURA,
-                request.invoiceNumber(), request.invoiceUuid(), request.receiverVkn(), request.receiverAlias(), content);
+                identity.invoiceNumber(), identity.invoiceUuid(), request.receiverVkn(), request.receiverAlias(), content);
     }
 
     /**
@@ -66,21 +74,24 @@ public class EInvoiceSubmissionService {
      * is the caller-supplied UBL-TR invoice XML/zip; this service does not generate it.
      */
     public EInvoiceSubmissionResponse issueReserved(EInvoiceAccount account, EInvoiceDocumentType documentType,
-                                                     UUID saleId, UUID reservationToken, String invoiceNumber,
-                                                     String invoiceUuid, String receiverVkn, String receiverAlias,
-                                                     byte[] content) {
+                                                     UUID saleId, UUID reservationToken, String receiverVkn,
+                                                     String receiverAlias, byte[] content) {
         EInvoiceProviderAuthentication authentication;
         EInvoiceSubmission submission;
+        EInvoiceDocumentIdentityValidator.ValidatedIdentity identity;
         try {
+            identity = identityValidator.validate(content,
+                    new EInvoiceDocumentIdentityValidator.ExpectedIdentity(documentType, account.getSenderVkn(),
+                            receiverVkn, receiverAlias, null, null));
             authentication = authentication(account);
             submission = writer.createPendingReserved(account, documentType, saleId,
-                    reservationToken, invoiceNumber, invoiceUuid, receiverVkn, receiverAlias);
+                    reservationToken, identity.invoiceNumber(), identity.invoiceUuid(), receiverVkn, receiverAlias);
         } catch (RuntimeException exception) {
             reservationService.release(saleId, reservationToken);
             throw exception;
         }
-        return send(authentication, account, submission, documentType, invoiceNumber, invoiceUuid, receiverVkn,
-                receiverAlias, content);
+        return send(authentication, account, submission, documentType, identity.invoiceNumber(),
+                identity.invoiceUuid(), receiverVkn, receiverAlias, content);
     }
 
     private EInvoiceSubmissionResponse send(EInvoiceProviderAuthentication authentication,
@@ -97,6 +108,11 @@ public class EInvoiceSubmissionService {
                 return writer.recordSendAttempt(submission.getId(), true, null, null, null);
             }
             EInvoiceProviderPort.ArchiveSendResult result = provider.sendArchiveInvoice(authentication, content);
+            if (result == null || !invoiceNumber.equals(result.invoiceId())) {
+                throw new IzibizIntegrationException(
+                        IzibizFailureCategory.MALFORMED_RESPONSE,
+                        "Izibiz archive response did not match the submitted invoice identity");
+            }
             return writer.recordSendAttempt(submission.getId(), true, null, null, result.webKey());
         } catch (IzibizIntegrationException exception) {
             return writer.recordSendAttempt(submission.getId(), false,

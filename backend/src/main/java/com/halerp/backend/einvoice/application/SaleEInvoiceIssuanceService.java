@@ -7,13 +7,11 @@ import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.domain.EInvoiceDocumentType;
 import com.halerp.backend.einvoice.domain.EInvoiceTaxpayerCheck;
 import com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository;
-import com.halerp.backend.einvoice.persistence.EInvoiceNumberAllocator;
 import com.halerp.backend.sale.domain.Sale;
 import com.halerp.backend.sale.persistence.SaleRepository;
 import com.halerp.backend.shared.security.CurrentUser;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
 import java.util.Base64;
 import java.util.UUID;
 
@@ -24,28 +22,23 @@ import java.util.UUID;
  */
 @Service
 public class SaleEInvoiceIssuanceService {
-    private static final String EFATURA_SERIES = "EFT";
-    private static final String EARSIV_SERIES = "EAR";
-
     private final SaleRepository saleRepository;
     private final EInvoiceAccountRepository accountRepository;
     private final EInvoiceSaleIssuanceReservationService reservationService;
     private final EInvoiceTaxpayerService taxpayerService;
     private final EInvoiceSubmissionService submissionService;
-    private final EInvoiceNumberAllocator numberAllocator;
     private final CurrentUser currentUser;
 
     public SaleEInvoiceIssuanceService(SaleRepository saleRepository, EInvoiceAccountRepository accountRepository,
                                        EInvoiceSaleIssuanceReservationService reservationService,
                                        EInvoiceTaxpayerService taxpayerService,
                                        EInvoiceSubmissionService submissionService,
-                                       EInvoiceNumberAllocator numberAllocator, CurrentUser currentUser) {
+                                       CurrentUser currentUser) {
         this.saleRepository = saleRepository;
         this.accountRepository = accountRepository;
         this.reservationService = reservationService;
         this.taxpayerService = taxpayerService;
         this.submissionService = submissionService;
-        this.numberAllocator = numberAllocator;
         this.currentUser = currentUser;
     }
 
@@ -59,7 +52,6 @@ public class SaleEInvoiceIssuanceService {
     }
 
     public EInvoiceSubmissionResponse issue(UUID saleId, String contentBase64) {
-        UUID organizationId = currentUser.organizationId();
         byte[] content;
         try { content = Base64.getDecoder().decode(contentBase64); }
         catch (IllegalArgumentException exception) {
@@ -69,23 +61,18 @@ public class SaleEInvoiceIssuanceService {
         EInvoiceSaleIssuanceReservationService.Reservation reservation = reservationService.reserve(saleId);
         EInvoiceDocumentType documentType;
         String receiverAlias;
-        String invoiceNumber;
         try {
             String identifier = reservation.customerIdentifier();
             EInvoiceTaxpayerCheck check = taxpayerService.check(account, identifier);
             documentType = check.isRegistered()
                     ? EInvoiceDocumentType.EFATURA : EInvoiceDocumentType.EARSIV;
             receiverAlias = documentType == EInvoiceDocumentType.EFATURA ? check.getGibAlias() : null;
-
-            int year = LocalDate.now().getYear();
-            String series = documentType == EInvoiceDocumentType.EFATURA ? EFATURA_SERIES : EARSIV_SERIES;
-            invoiceNumber = numberAllocator.next(organizationId, series, year);
         } catch (RuntimeException exception) {
             reservationService.release(saleId, reservation.token());
             throw exception;
         }
-        return submissionService.issueReserved(account, documentType, saleId, reservation.token(), invoiceNumber,
-                UUID.randomUUID().toString(), reservation.customerIdentifier(), receiverAlias, content);
+        return submissionService.issueReserved(account, documentType, saleId, reservation.token(),
+                reservation.customerIdentifier(), receiverAlias, content);
     }
 
     private EInvoiceAccount defaultAccount() {

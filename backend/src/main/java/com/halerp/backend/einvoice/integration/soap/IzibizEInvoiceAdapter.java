@@ -23,9 +23,13 @@ public class IzibizEInvoiceAdapter implements EInvoiceProviderPort {
 
     @Override public void sendInvoice(EInvoiceProviderAuthentication authentication, SendInvoiceCommand command) {
         withSession(authentication, sessionId -> {
-            client.sendInvoice(sessionId, command.senderVkn(), command.senderAlias(),
+            IzibizSendInvoiceResult result = client.sendInvoice(sessionId, command.senderVkn(), command.senderAlias(),
                     command.receiverVkn(), command.receiverAlias(), command.invoiceId(), command.invoiceUuid(),
                     command.content());
+            if (result == null || !command.invoiceId().equals(result.invoiceId())) {
+                throw new IzibizIntegrationException(IzibizFailureCategory.MALFORMED_RESPONSE,
+                        "Izibiz e-Invoice response did not match the submitted invoice identity");
+            }
             return null;
         });
     }

@@ -7,7 +7,6 @@ import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.domain.EInvoiceDocumentType;
 import com.halerp.backend.einvoice.domain.EInvoiceTaxpayerCheck;
 import com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository;
-import com.halerp.backend.einvoice.persistence.EInvoiceNumberAllocator;
 import com.halerp.backend.organization.domain.Organization;
 import com.halerp.backend.sale.domain.Sale;
 import com.halerp.backend.sale.persistence.SaleRepository;
@@ -31,11 +30,10 @@ class SaleEInvoiceIssuanceServiceTests {
             mock(EInvoiceSaleIssuanceReservationService.class);
     private final EInvoiceTaxpayerService taxpayerService = mock(EInvoiceTaxpayerService.class);
     private final EInvoiceSubmissionService submissionService = mock(EInvoiceSubmissionService.class);
-    private final EInvoiceNumberAllocator numberAllocator = mock(EInvoiceNumberAllocator.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final SaleEInvoiceIssuanceService service = new SaleEInvoiceIssuanceService(
             saleRepository, accountRepository, reservationService, taxpayerService, submissionService,
-            numberAllocator, currentUser);
+            currentUser);
 
     private final UUID organizationId = UUID.randomUUID();
     private final UUID saleId = UUID.randomUUID();
@@ -111,7 +109,7 @@ class SaleEInvoiceIssuanceServiceTests {
         when(reservationService.reserve(saleId)).thenThrow(new EInvoiceInvalidRequestException("incomplete"));
         assertThatThrownBy(() -> service.issue(saleId, content()))
                 .isInstanceOf(EInvoiceInvalidRequestException.class);
-        verifyNoInteractions(taxpayerService, submissionService, numberAllocator);
+        verifyNoInteractions(taxpayerService, submissionService);
     }
 
     @Test void refusesIssuingASecondInvoiceWhileAnActiveOneAlreadyExists() {
@@ -123,10 +121,10 @@ class SaleEInvoiceIssuanceServiceTests {
 
         assertThatThrownBy(() -> service.issue(saleId, content()))
                 .isInstanceOf(EInvoiceConfigurationConflictException.class);
-        verifyNoInteractions(taxpayerService, submissionService, numberAllocator);
+        verifyNoInteractions(taxpayerService, submissionService);
     }
 
-    @Test void issuingAllocatesAYearAwareSeriesNumberAndDelegatesToSubmissionService() {
+    @Test void issuingDelegatesTheExternalDocumentToTheOwnedReservedLifecycle() {
         when(currentUser.organizationId()).thenReturn(organizationId);
         EInvoiceAccount account = enabledAccount();
         when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
@@ -138,10 +136,9 @@ class SaleEInvoiceIssuanceServiceTests {
         when(registered.isRegistered()).thenReturn(true);
         when(registered.getGibAlias()).thenReturn("urn:mail:mukellef@izibiz.com.tr");
         when(taxpayerService.check(account, "1234567890")).thenReturn(registered);
-        when(numberAllocator.next(eq(organizationId), eq("EFT"), anyInt())).thenReturn("EFT2026000000001");
         EInvoiceSubmissionResponse expected = mock(EInvoiceSubmissionResponse.class);
         when(submissionService.issueReserved(eq(account), eq(EInvoiceDocumentType.EFATURA), eq(saleId), eq(token),
-                eq("EFT2026000000001"), any(), eq("1234567890"), eq("urn:mail:mukellef@izibiz.com.tr"), any()))
+                eq("1234567890"), eq("urn:mail:mukellef@izibiz.com.tr"), any()))
                 .thenReturn(expected);
 
         assertThat(service.issue(saleId, content())).isSameAs(expected);
@@ -149,8 +146,7 @@ class SaleEInvoiceIssuanceServiceTests {
         order.verify(reservationService).reserve(saleId);
         order.verify(taxpayerService).check(account, "1234567890");
         order.verify(submissionService).issueReserved(eq(account), eq(EInvoiceDocumentType.EFATURA),
-                eq(saleId), eq(token), eq("EFT2026000000001"), any(), eq("1234567890"),
-                eq("urn:mail:mukellef@izibiz.com.tr"), any());
+                eq(saleId), eq(token), eq("1234567890"), eq("urn:mail:mukellef@izibiz.com.tr"), any());
     }
 
     @Test void earsivUsesTheSameReservationBeforeItsProviderPath() {
@@ -164,10 +160,9 @@ class SaleEInvoiceIssuanceServiceTests {
         EInvoiceTaxpayerCheck unregistered = mock(EInvoiceTaxpayerCheck.class);
         when(unregistered.isRegistered()).thenReturn(false);
         when(taxpayerService.check(account, "1234567890")).thenReturn(unregistered);
-        when(numberAllocator.next(eq(organizationId), eq("EAR"), anyInt())).thenReturn("EAR2026000000001");
         EInvoiceSubmissionResponse expected = mock(EInvoiceSubmissionResponse.class);
         when(submissionService.issueReserved(eq(account), eq(EInvoiceDocumentType.EARSIV), eq(saleId), eq(token),
-                eq("EAR2026000000001"), any(), eq("1234567890"), isNull(), any())).thenReturn(expected);
+                eq("1234567890"), isNull(), any())).thenReturn(expected);
 
         assertThat(service.issue(saleId, content())).isSameAs(expected);
     }
@@ -184,7 +179,7 @@ class SaleEInvoiceIssuanceServiceTests {
 
         assertThatThrownBy(() -> service.issue(saleId, content())).isInstanceOf(IllegalStateException.class);
         verify(reservationService).release(saleId, token);
-        verifyNoInteractions(submissionService, numberAllocator);
+        verifyNoInteractions(submissionService);
     }
 
     private EInvoiceAccount enabledAccount() { return mock(EInvoiceAccount.class); }
