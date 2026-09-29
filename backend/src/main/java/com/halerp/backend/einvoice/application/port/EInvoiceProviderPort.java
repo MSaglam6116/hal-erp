@@ -1,7 +1,5 @@
 package com.halerp.backend.einvoice.application.port;
 
-import com.halerp.backend.einvoice.integration.security.EInvoiceCredentials;
-
 import java.util.List;
 
 /**
@@ -12,17 +10,18 @@ import java.util.List;
  */
 public interface EInvoiceProviderPort {
     /** Verifies the credentials work. Used for the account "connection check" action; throws on failure. */
-    void login(EInvoiceCredentials credentials);
-    void sendInvoice(EInvoiceCredentials credentials, SendInvoiceCommand command);
-    InvoiceStatus getInvoiceStatus(EInvoiceCredentials credentials, String invoiceId, String invoiceUuid);
-    List<InvoiceRecord> getInvoice(EInvoiceCredentials credentials, String invoiceId, String invoiceUuid);
+    void login(EInvoiceProviderAuthentication authentication);
+    void sendInvoice(EInvoiceProviderAuthentication authentication, SendInvoiceCommand command);
+    InvoiceStatus getInvoiceStatus(EInvoiceProviderAuthentication authentication, String invoiceId, String invoiceUuid);
+    List<InvoiceRecord> getInvoice(EInvoiceProviderAuthentication authentication, String invoiceId, String invoiceUuid);
 
     /** VKN lookup against GİB's e-Fatura mükellef registry - the routing decision for Sales invoicing. */
-    TaxpayerLookup checkUser(EInvoiceCredentials credentials, String vkn);
+    TaxpayerLookup checkUser(EInvoiceProviderAuthentication authentication, String vkn);
 
-    ArchiveSendResult sendArchiveInvoice(EInvoiceCredentials credentials, byte[] content);
-    ArchiveStatus getArchiveInvoiceStatus(EInvoiceCredentials credentials, String invoiceUuid);
-    void cancelArchiveInvoice(EInvoiceCredentials credentials, String invoiceUuid, String invoiceId, String reason);
+    ArchiveSendResult sendArchiveInvoice(EInvoiceProviderAuthentication authentication, byte[] content);
+    ArchiveStatus getArchiveInvoiceStatus(EInvoiceProviderAuthentication authentication, String invoiceUuid);
+    void cancelArchiveInvoice(EInvoiceProviderAuthentication authentication, String invoiceUuid, String invoiceId,
+                              String reason);
 
     record SendInvoiceCommand(String senderVkn, String senderAlias, String receiverVkn, String receiverAlias,
                               String invoiceId, String invoiceUuid, byte[] content) {}

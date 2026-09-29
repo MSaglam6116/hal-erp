@@ -2,6 +2,7 @@ package com.halerp.backend.einvoice.application;
 
 import com.halerp.backend.einvoice.api.dto.CreateEInvoiceSubmissionRequest;
 import com.halerp.backend.einvoice.api.dto.EInvoiceSubmissionResponse;
+import com.halerp.backend.einvoice.application.port.EInvoiceProviderAuthentication;
 import com.halerp.backend.einvoice.application.port.EInvoiceProviderPort;
 import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.domain.EInvoiceSubmission;
@@ -12,6 +13,7 @@ import com.halerp.backend.einvoice.integration.soap.IzibizFailureCategory;
 import com.halerp.backend.einvoice.integration.soap.IzibizIntegrationException;
 import com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository;
 import com.halerp.backend.einvoice.persistence.EInvoiceSubmissionRepository;
+import com.halerp.backend.organization.domain.Organization;
 import com.halerp.backend.shared.security.CurrentUser;
 import org.junit.jupiter.api.Test;
 
@@ -65,7 +67,11 @@ class EInvoiceSubmissionServiceTests {
         EInvoiceSubmissionResponse response = service.create(request());
 
         assertThat(response).isSameAs(expected);
-        verify(provider).sendInvoice(eq(credentials), argThat(command ->
+        verify(provider).sendInvoice(argThat(authentication ->
+                        authentication.accountId().equals(accountId)
+                                && authentication.organizationId().equals(organizationId)
+                                && authentication.credentialVersion() == 1
+                                && authentication.credentials().equals(credentials)), argThat(command ->
                 command.senderVkn().equals("4840847211") && command.receiverVkn().equals("2222222222")
                         && command.invoiceId().equals("IZI2026000000001")));
         verify(provider, never()).login(any());
@@ -94,6 +100,11 @@ class EInvoiceSubmissionServiceTests {
 
     private EInvoiceAccount enabledAccount() {
         EInvoiceAccount account = mock(EInvoiceAccount.class);
+        Organization organization = mock(Organization.class);
+        when(organization.getId()).thenReturn(organizationId);
+        when(account.getId()).thenReturn(accountId);
+        when(account.getOrganization()).thenReturn(organization);
+        when(account.getCredentialVersion()).thenReturn(1L);
         when(account.isEnabled()).thenReturn(true);
         when(account.getSenderVkn()).thenReturn("4840847211");
         when(account.getSenderAlias()).thenReturn("urn:mail:defaultgb@izibiz.com.tr");

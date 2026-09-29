@@ -2,12 +2,12 @@ package com.halerp.backend.einvoice.application;
 
 import com.halerp.backend.einvoice.api.dto.CreateEInvoiceSubmissionRequest;
 import com.halerp.backend.einvoice.api.dto.EInvoiceSubmissionResponse;
+import com.halerp.backend.einvoice.application.port.EInvoiceProviderAuthentication;
 import com.halerp.backend.einvoice.application.port.EInvoiceProviderPort;
 import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.domain.EInvoiceDocumentType;
 import com.halerp.backend.einvoice.domain.EInvoiceSubmission;
 import com.halerp.backend.einvoice.integration.security.EInvoiceCredentialVault;
-import com.halerp.backend.einvoice.integration.security.EInvoiceCredentials;
 import com.halerp.backend.einvoice.integration.soap.IzibizIntegrationException;
 import com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository;
 import com.halerp.backend.einvoice.persistence.EInvoiceSubmissionRepository;
@@ -64,15 +64,15 @@ public class EInvoiceSubmissionService {
                                             String receiverAlias, byte[] content) {
         EInvoiceSubmission submission = writer.createPending(account, documentType, saleId, invoiceNumber,
                 invoiceUuid, receiverVkn, receiverAlias);
-        EInvoiceCredentials credentials = vault.open(account.encryptedCredentials());
+        EInvoiceProviderAuthentication authentication = authentication(account);
         try {
             if (documentType == EInvoiceDocumentType.EFATURA) {
-                provider.sendInvoice(credentials, new EInvoiceProviderPort.SendInvoiceCommand(
+                provider.sendInvoice(authentication, new EInvoiceProviderPort.SendInvoiceCommand(
                         account.getSenderVkn(), account.getSenderAlias(), receiverVkn, receiverAlias,
                         invoiceNumber, invoiceUuid, content));
                 return writer.recordSendAttempt(submission.getId(), true, null, null, null);
             }
-            EInvoiceProviderPort.ArchiveSendResult result = provider.sendArchiveInvoice(credentials, content);
+            EInvoiceProviderPort.ArchiveSendResult result = provider.sendArchiveInvoice(authentication, content);
             return writer.recordSendAttempt(submission.getId(), true, null, null, result.webKey());
         } catch (IzibizIntegrationException exception) {
             return writer.recordSendAttempt(submission.getId(), false,
@@ -83,13 +83,14 @@ public class EInvoiceSubmissionService {
     public EInvoiceSubmissionResponse refreshStatus(UUID submissionId) {
         EInvoiceSubmission submission = get(submissionId);
         EInvoiceAccount account = submission.getAccount();
-        EInvoiceCredentials credentials = vault.open(account.encryptedCredentials());
+        EInvoiceProviderAuthentication authentication = authentication(account);
         if (submission.getDocumentType() == EInvoiceDocumentType.EFATURA) {
-            EInvoiceProviderPort.InvoiceStatus status = provider.getInvoiceStatus(credentials,
+            EInvoiceProviderPort.InvoiceStatus status = provider.getInvoiceStatus(authentication,
                     submission.getInvoiceNumber(), submission.getInvoiceUuid());
             return writer.recordStatus(submissionId, status.gibStatusCode(), status.gibStatusDescription(), null);
         }
-        EInvoiceProviderPort.ArchiveStatus status = provider.getArchiveInvoiceStatus(credentials, submission.getInvoiceUuid());
+        EInvoiceProviderPort.ArchiveStatus status = provider.getArchiveInvoiceStatus(authentication,
+                submission.getInvoiceUuid());
         return writer.recordStatus(submissionId, status.status(), status.statusDescription(), status.webKey());
     }
 
@@ -100,8 +101,7 @@ public class EInvoiceSubmissionService {
                     "e-Arşiv faturaları GetInvoice ile değil, WEB_KEY üzerinden görüntülenir");
         }
         EInvoiceAccount account = submission.getAccount();
-        EInvoiceCredentials credentials = vault.open(account.encryptedCredentials());
-        return provider.getInvoice(credentials, submission.getInvoiceNumber(), submission.getInvoiceUuid());
+        return provider.getInvoice(authentication(account), submission.getInvoiceNumber(), submission.getInvoiceUuid());
     }
 
     public EInvoiceSubmissionResponse cancelArchiveInvoice(UUID submissionId, String reason) {
@@ -112,8 +112,8 @@ public class EInvoiceSubmissionService {
             throw new EInvoiceInvalidRequestException("e-Fatura iptali bu ekrandan desteklenmiyor");
         }
         EInvoiceAccount account = submission.getAccount();
-        EInvoiceCredentials credentials = vault.open(account.encryptedCredentials());
-        provider.cancelArchiveInvoice(credentials, submission.getInvoiceUuid(), submission.getInvoiceNumber(), reason);
+        provider.cancelArchiveInvoice(authentication(account), submission.getInvoiceUuid(), submission.getInvoiceNumber(),
+                reason);
         return writer.recordCancellation(submissionId, reason);
     }
 
@@ -129,5 +129,9 @@ public class EInvoiceSubmissionService {
     private EInvoiceSubmission get(UUID id) {
         return submissionRepository.findByIdAndOrganizationId(id, currentUser.organizationId())
                 .orElseThrow(EInvoiceResourceNotFoundException::new);
+    }
+
+    private EInvoiceProviderAuthentication authentication(EInvoiceAccount account) {
+        return EInvoiceProviderAuthentication.forAccount(account, vault.open(account.encryptedCredentials()));
     }
 }

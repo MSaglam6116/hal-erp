@@ -1,7 +1,7 @@
 package com.halerp.backend.einvoice.integration.soap;
 
 import com.halerp.backend.einvoice.application.port.EInvoiceProviderPort;
-import com.halerp.backend.einvoice.integration.security.EInvoiceCredentials;
+import com.halerp.backend.einvoice.application.port.EInvoiceProviderAuthentication;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -16,13 +16,13 @@ public class IzibizEInvoiceAdapter implements EInvoiceProviderPort {
         this.sessionCache = sessionCache;
     }
 
-    @Override public void login(EInvoiceCredentials credentials) {
-        String sessionId = client.login(credentials.username(), credentials.password()).sessionId();
-        sessionCache.put(credentials.username(), sessionId);
+    @Override public void login(EInvoiceProviderAuthentication authentication) {
+        String sessionId = freshLogin(authentication);
+        sessionCache.put(authentication, sessionId);
     }
 
-    @Override public void sendInvoice(EInvoiceCredentials credentials, SendInvoiceCommand command) {
-        withSession(credentials, sessionId -> {
+    @Override public void sendInvoice(EInvoiceProviderAuthentication authentication, SendInvoiceCommand command) {
+        withSession(authentication, sessionId -> {
             client.sendInvoice(sessionId, command.senderVkn(), command.senderAlias(),
                     command.receiverVkn(), command.receiverAlias(), command.invoiceId(), command.invoiceUuid(),
                     command.content());
@@ -30,46 +30,50 @@ public class IzibizEInvoiceAdapter implements EInvoiceProviderPort {
         });
     }
 
-    @Override public InvoiceStatus getInvoiceStatus(EInvoiceCredentials credentials, String invoiceId, String invoiceUuid) {
-        return withSession(credentials, sessionId -> {
+    @Override public InvoiceStatus getInvoiceStatus(EInvoiceProviderAuthentication authentication, String invoiceId,
+                                                   String invoiceUuid) {
+        return withSession(authentication, sessionId -> {
             IzibizInvoiceStatusResult result = client.getInvoiceStatus(sessionId, invoiceId, invoiceUuid);
             return new InvoiceStatus(result.id(), result.uuid(), result.status(), result.statusDescription(),
                     result.gibStatusCode(), result.gibStatusDescription(), result.direction());
         });
     }
 
-    @Override public List<InvoiceRecord> getInvoice(EInvoiceCredentials credentials, String invoiceId, String invoiceUuid) {
-        return withSession(credentials, sessionId -> client.getInvoice(sessionId, invoiceId, invoiceUuid).invoices().stream()
+    @Override public List<InvoiceRecord> getInvoice(EInvoiceProviderAuthentication authentication, String invoiceId,
+                                                    String invoiceUuid) {
+        return withSession(authentication, sessionId -> client.getInvoice(sessionId, invoiceId, invoiceUuid).invoices().stream()
                 .map(entry -> new InvoiceRecord(entry.id(), entry.uuid(), entry.status(), entry.statusDescription(),
                         entry.gibStatusCode(), entry.gibStatusDescription(), entry.contentBase64()))
                 .toList());
     }
 
-    @Override public TaxpayerLookup checkUser(EInvoiceCredentials credentials, String vkn) {
-        return withSession(credentials, sessionId -> {
+    @Override public TaxpayerLookup checkUser(EInvoiceProviderAuthentication authentication, String vkn) {
+        return withSession(authentication, sessionId -> {
             IzibizCheckUserResult result = client.checkUser(sessionId, vkn);
             return new TaxpayerLookup(result.registered(), result.alias(), result.title());
         });
     }
 
-    @Override public ArchiveSendResult sendArchiveInvoice(EInvoiceCredentials credentials, byte[] content) {
-        return withSession(credentials, sessionId -> {
+    @Override public ArchiveSendResult sendArchiveInvoice(EInvoiceProviderAuthentication authentication,
+                                                          byte[] content) {
+        return withSession(authentication, sessionId -> {
             IzibizArchiveSendResult result = client.sendArchiveInvoice(sessionId, content);
             return new ArchiveSendResult(result.invoiceId(), result.webKey());
         });
     }
 
-    @Override public ArchiveStatus getArchiveInvoiceStatus(EInvoiceCredentials credentials, String invoiceUuid) {
-        return withSession(credentials, sessionId -> {
+    @Override public ArchiveStatus getArchiveInvoiceStatus(EInvoiceProviderAuthentication authentication,
+                                                           String invoiceUuid) {
+        return withSession(authentication, sessionId -> {
             IzibizArchiveStatusResult result = client.getEArchiveInvoiceStatus(sessionId, invoiceUuid);
             return new ArchiveStatus(result.invoiceId(), result.uuid(), result.status(), result.statusDescription(),
                     result.emailStatus(), result.emailStatusDescription(), result.webKey());
         });
     }
 
-    @Override public void cancelArchiveInvoice(EInvoiceCredentials credentials, String invoiceUuid, String invoiceId,
-                                               String reason) {
-        withSession(credentials, sessionId -> {
+    @Override public void cancelArchiveInvoice(EInvoiceProviderAuthentication authentication, String invoiceUuid,
+                                               String invoiceId, String reason) {
+        withSession(authentication, sessionId -> {
             client.cancelEArchiveInvoice(sessionId, invoiceUuid, invoiceId, reason);
             return null;
         });
@@ -83,17 +87,17 @@ public class IzibizEInvoiceAdapter implements EInvoiceProviderPort {
      * SendInvoice. Any other failure category (business error, timeout, malformed response, ...) is
      * not retried here.
      */
-    private <T> T withSession(EInvoiceCredentials credentials, Function<String, T> operation) {
-        String sessionId = sessionCache.getOrLogin(credentials.username(), () -> freshLogin(credentials));
+    private <T> T withSession(EInvoiceProviderAuthentication authentication, Function<String, T> operation) {
+        String sessionId = sessionCache.getOrLogin(authentication, () -> freshLogin(authentication));
         try {
             return operation.apply(sessionId);
         } catch (IzibizIntegrationException exception) {
             if (exception.category() != IzibizFailureCategory.AUTHENTICATION_FAILURE) throw exception;
-            sessionCache.invalidate(credentials.username());
-            return operation.apply(sessionCache.getOrLogin(credentials.username(), () -> freshLogin(credentials)));
+            sessionCache.invalidate(authentication, sessionId);
+            return operation.apply(sessionCache.getOrLogin(authentication, () -> freshLogin(authentication)));
         }
     }
-    private String freshLogin(EInvoiceCredentials credentials) {
-        return client.login(credentials.username(), credentials.password()).sessionId();
+    private String freshLogin(EInvoiceProviderAuthentication authentication) {
+        return client.login(authentication.credentials().username(), authentication.credentials().password()).sessionId();
     }
 }

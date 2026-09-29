@@ -1,0 +1,49 @@
+spring:
+  config:
+    activate:
+      on-profile: test
+  datasource:
+    # Deliberately unusable until TestDatabaseSafetyEnvironmentPostProcessor installs
+    # the disposable PostgreSQL container connection at higher precedence.
+    url: jdbc:halerp-test-isolation:required
+    username: halerp_test
+    password: halerp_test
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      schema: public
+  jpa:
+    properties:
+      hibernate:
+        default_schema: public
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    url: jdbc:halerp-test-isolation:required
+    user: halerp_test
+    password: halerp_test
+    locations: classpath:db/migration
+    schemas: public
+    default-schema: public
+    validate-on-migrate: true
+    clean-disabled: true
+
+halerp:
+  test-database:
+    isolation-required: true
+  security:
+    bootstrap:
+      enabled: false
+    platform-admin:
+      enabled: false
+  provisioning:
+    enabled: false
+  hks:
+    transport:
+      enabled: false
+    write:
+      dispatch-enabled: false
+      scheduling-enabled: false
+  einvoice:
+    transport:
+      enabled: false

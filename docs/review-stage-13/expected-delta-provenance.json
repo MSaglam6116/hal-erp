@@ -1,0 +1,222 @@
+[
+  {
+    "file": "backend/src/main/java/com/halerp/backend/audit/application/AuditService.java",
+    "latest_sha_column": "stage_10_sha256",
+    "recorded_sha": "681592d5f652a46ffdd61351fd330fc92810c4ac15804458f69200d467faf3f6",
+    "current_sha": "c0200c7b21e81261dd453a6ea65dc373e4b3904a3b1d975b568ef06acdf3ddae",
+    "git_baseline_sha": "1b6433211f9d02a8b0d494b43482a978672d170edaed6d7ba681888d1ae81bb8",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": false,
+    "current_crlf_sequences": 99,
+    "current_lf": 145
+  },
+  {
+    "file": "backend/src/main/java/com/halerp/backend/einvoice/application/EInvoiceSubmissionWriter.java",
+    "latest_sha_column": "stage_10_sha256",
+    "recorded_sha": "0c10386694263afdc0bf4641d7b5d9107d0c86a747aeb92daf8bf27054090257",
+    "current_sha": "cfe81ab57590bf5093d69d60c0190e7cde51e39a4a637ed22525d8db58ff2a04",
+    "git_baseline_sha": "b4d6f86b50c5c3534a16f444cedac22a39da5b16b67d836032ab3b8efd6b2e6f",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": false,
+    "current_crlf_sequences": 103,
+    "current_lf": 110
+  },
+  {
+    "file": "backend/src/main/java/com/halerp/backend/inventory/application/InventoryMovementQueryService.java",
+    "latest_sha_column": "stage_4_sha256",
+    "recorded_sha": "9e074391195f753462c965292d156a9f4db98f0d2de00f62cf320b2f0dd06110",
+    "current_sha": "9e074391195f753462c965292d156a9f4db98f0d2de00f62cf320b2f0dd06110",
+    "git_baseline_sha": "55f987b60937b774e0d67b81ede8089370cce23b340b21d3924c99167ee32a90",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 212,
+    "current_lf": 221
+  },
+  {
+    "file": "backend/src/main/java/com/halerp/backend/inventory/domain/Lot.java",
+    "latest_sha_column": "stage_10_sha256",
+    "recorded_sha": "fae7ea2e5aad49b1f4764c2b3df976f3f21450a62b287b98e353ac2fafaef626",
+    "current_sha": "fae7ea2e5aad49b1f4764c2b3df976f3f21450a62b287b98e353ac2fafaef626",
+    "git_baseline_sha": "885020760921ba3918d3ae87a00b5194aa855e363b1e93931ac8db5d7cfa76ba",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 106,
+    "current_lf": 152
+  },
+  {
+    "file": "backend/src/main/java/com/halerp/backend/inventory/persistence/InventoryMovementRepository.java",
+    "latest_sha_column": "stage_5_sha256",
+    "recorded_sha": "9dfbe94fdcb217bf63e03f1a0d5df559bac6d7090139d3da7ed93f00478c2e62",
+    "current_sha": "9dfbe94fdcb217bf63e03f1a0d5df559bac6d7090139d3da7ed93f00478c2e62",
+    "git_baseline_sha": "45de121c18e05052ffd4a4a00c929d9e5dbde0ca1482af28c859e3b22e1a3723",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 183,
+    "current_lf": 199
+  },
+  {
+    "file": "backend/src/main/java/com/halerp/backend/organization/application/BranchService.java",
+    "latest_sha_column": "sha256",
+    "recorded_sha": "72d357a74834c0e8bed8ec864afc2884a2452828083438a9fe8f2e5c3b8eb85c",
+    "current_sha": "72d357a74834c0e8bed8ec864afc2884a2452828083438a9fe8f2e5c3b8eb85c",
+    "git_baseline_sha": "ad1146df00cdc8f729402de3d9c0bcda272b0a42b10c45dd6cb23e4afbbebee0",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 145,
+    "current_lf": 189
+  },
+  {
+    "file": "backend/src/main/java/com/halerp/backend/receiving/api/dto/CreateGoodsReceiptItemRequest.java",
+    "latest_sha_column": "stage_2_sha256",
+    "recorded_sha": "765aca9afb5066cd931a95cdcb2fe79b76b408626e7780f4af3ba7377aafeff0",
+    "current_sha": "765aca9afb5066cd931a95cdcb2fe79b76b408626e7780f4af3ba7377aafeff0",
+    "git_baseline_sha": "7ffb72175a2b61ed3d4045dc14aca293e4397f3b5dbdabd8edced6ca619f7464",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 20,
+    "current_lf": 21
+  },
+  {
+    "file": "backend/src/main/java/com/halerp/backend/receiving/application/GoodsReceiptService.java",
+    "latest_sha_column": "stage_8_sha256",
+    "recorded_sha": "3e6c17cfb8e16d24c7695330b8c7446e0f60b7addd412a0cb1b6e4065857ae71",
+    "current_sha": "3e6c17cfb8e16d24c7695330b8c7446e0f60b7addd412a0cb1b6e4065857ae71",
+    "git_baseline_sha": "d2ac5bf877f1141fa919c89c43f49700f769e47f7292fc1305554715ddd99f3d",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 473,
+    "current_lf": 497
+  },
+  {
+    "file": "backend/src/main/java/com/halerp/backend/receiving/domain/GoodsReceipt.java",
+    "latest_sha_column": "stage_3_sha256",
+    "recorded_sha": "07f18fb6f600f7c8c5a6e364f4794c526f1d4e17b16b800c7a818165335ad82a",
+    "current_sha": "07f18fb6f600f7c8c5a6e364f4794c526f1d4e17b16b800c7a818165335ad82a",
+    "git_baseline_sha": "33536e5f46cb21e2b67fee2250b2077cdf870348d22281dc246837d2df11de16",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 99,
+    "current_lf": 113
+  },
+  {
+    "file": "desktop/src/renderer/features/dashboard/components/QuickActions.tsx",
+    "latest_sha_column": "stage_10_sha256",
+    "recorded_sha": "f7c5898a6806a0f4dbfbad86ef073d864a1c80b4886806b7952a8fafc5ea55db",
+    "current_sha": "f7c5898a6806a0f4dbfbad86ef073d864a1c80b4886806b7952a8fafc5ea55db",
+    "git_baseline_sha": "f237190b9ced557aa6284d6e9fdb9fd42c4d4641ea71c0e242a7d8de8b0df378",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 21,
+    "current_lf": 22
+  },
+  {
+    "file": "desktop/src/renderer/features/definitions/DefinitionsLandingPage.tsx",
+    "latest_sha_column": "stage_8_sha256",
+    "recorded_sha": "a7ed361e6cb3aae3ba6dce8439c6f8b5ec24a9ee43ebfed0fffd61c4bf12a1bb",
+    "current_sha": "a7ed361e6cb3aae3ba6dce8439c6f8b5ec24a9ee43ebfed0fffd61c4bf12a1bb",
+    "git_baseline_sha": "a357c08648140e20650913a663d97e0f709d4f595c016e7cc82bb7b053b280e8",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 17,
+    "current_lf": 19
+  },
+  {
+    "file": "desktop/src/renderer/features/definitions/DefinitionsTabs.tsx",
+    "latest_sha_column": "stage_8_sha256",
+    "recorded_sha": "d128b53594c27464cc9107c3141237302ce84715dddc72ba3521ac5cbcaf1746",
+    "current_sha": "d128b53594c27464cc9107c3141237302ce84715dddc72ba3521ac5cbcaf1746",
+    "git_baseline_sha": "06ae10032d810873de3a0944b3e41700e1888a8ffb35e9b6359ddf644016ee50",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 21,
+    "current_lf": 23
+  },
+  {
+    "file": "desktop/src/renderer/features/definitions/OrganizationStructurePages.tsx",
+    "latest_sha_column": "sha256",
+    "recorded_sha": "0b205d278498bfe3a528673b0c8c5d1fc3f189394c7f7b39fabd71870614722e",
+    "current_sha": "0b205d278498bfe3a528673b0c8c5d1fc3f189394c7f7b39fabd71870614722e",
+    "git_baseline_sha": "869935a45cc1ab55e149ab08170c4ae0ead7a9b0a348672f6a3408c326e93700",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 29,
+    "current_lf": 37
+  },
+  {
+    "file": "desktop/src/renderer/features/definitions/types.ts",
+    "latest_sha_column": "sha256",
+    "recorded_sha": "6f97ce83544222ba08898d15471134494689ee48e5322d54d66b8ef624209122",
+    "current_sha": "6f97ce83544222ba08898d15471134494689ee48e5322d54d66b8ef624209122",
+    "git_baseline_sha": "5b04b94394d0fbee4e14c23e1de8acf9bfe13b85cd6cd112d368e7142e01f187",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 58,
+    "current_lf": 61
+  },
+  {
+    "file": "desktop/src/renderer/features/inventory/LotDetailPage.tsx",
+    "latest_sha_column": "stage_4_sha256",
+    "recorded_sha": "b2c348b7840d1527b28b5146e4dd8a28a9b20a367620c2a03d287419a570cd8f",
+    "current_sha": "b2c348b7840d1527b28b5146e4dd8a28a9b20a367620c2a03d287419a570cd8f",
+    "git_baseline_sha": "20432eb07d46237d499c902bcdf6a4bfaa8a2c841f5b1ebf2df6798b2487d884",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 57,
+    "current_lf": 58
+  },
+  {
+    "file": "desktop/src/renderer/features/inventory/types.ts",
+    "latest_sha_column": "stage_4_sha256",
+    "recorded_sha": "7277ddc5fa3184fd297a6f9d03c0b5006c93f7c45a595ebde1e933d68ac61494",
+    "current_sha": "7277ddc5fa3184fd297a6f9d03c0b5006c93f7c45a595ebde1e933d68ac61494",
+    "git_baseline_sha": "c109ebe249eb8a3daa25466c4c0c70034f8ee1fd883e0f3a02d9b687a1a46133",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 170,
+    "current_lf": 181
+  },
+  {
+    "file": "desktop/src/renderer/features/products/catalog.ts",
+    "latest_sha_column": "stage_2_sha256",
+    "recorded_sha": "5f7b2b7467bfa88d7f40bad4dafe08aa4875ee461f536f7c5e34eddbadb7cf71",
+    "current_sha": "5f7b2b7467bfa88d7f40bad4dafe08aa4875ee461f536f7c5e34eddbadb7cf71",
+    "git_baseline_sha": "47d4cb2f7705a2262daa4059c386a0502a103af3c7f389a93c64bc01ba6b9c72",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 19,
+    "current_lf": 20
+  },
+  {
+    "file": "desktop/src/renderer/features/receiving/ReceivingListPage.tsx",
+    "latest_sha_column": "stage_3_sha256",
+    "recorded_sha": "d1c2be8bf2effcf8e478f4cc00c076d8298d469ccff840b11c45921ca9610b66",
+    "current_sha": "d1c2be8bf2effcf8e478f4cc00c076d8298d469ccff840b11c45921ca9610b66",
+    "git_baseline_sha": "87e54fa206259bf7cc2e56f2a7acb11c77ea9b5b82bced86e2e653c40c38367b",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 245,
+    "current_lf": 250
+  },
+  {
+    "file": "desktop/src/renderer/routes/createMenu.ts",
+    "latest_sha_column": "sha256",
+    "recorded_sha": "686ed32884f6c84844adfe477f26a22263eae977641d54f3ebfdbd685b0e1c53",
+    "current_sha": "686ed32884f6c84844adfe477f26a22263eae977641d54f3ebfdbd685b0e1c53",
+    "git_baseline_sha": "6796db5fc3f19fddf93ac19275ba39fb19dce6b0df5797a5719627780cb2ec5a",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 25,
+    "current_lf": 27
+  },
+  {
+    "file": "desktop/src/renderer/shortcuts/shortcutDefinitions.ts",
+    "latest_sha_column": "sha256",
+    "recorded_sha": "31227813ef32d9021928f2fc2237b4cd0618ef2896cd435308b217a84ff1a66e",
+    "current_sha": "31227813ef32d9021928f2fc2237b4cd0618ef2896cd435308b217a84ff1a66e",
+    "git_baseline_sha": "ffa42db5aca95db0469e9c618d7f79b2c10b65233059b7610b3bc0c8cab9c4ab",
+    "current_equals_git_baseline_bytes": false,
+    "current_equals_git_baseline_lf": true,
+    "current_crlf_sequences": 53,
+    "current_lf": 54
+  }
+]

@@ -2,6 +2,7 @@ package com.halerp.backend.einvoice.application;
 
 import com.halerp.backend.einvoice.api.dto.EInvoiceConnectionTestResponse;
 import com.halerp.backend.einvoice.application.port.EInvoiceProviderPort;
+import com.halerp.backend.einvoice.application.port.EInvoiceProviderAuthentication;
 import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.integration.security.EInvoiceCredentialVault;
 import com.halerp.backend.einvoice.integration.soap.IzibizIntegrationException;
@@ -30,7 +31,8 @@ public class EInvoiceConnectionTestService {
                 .orElseThrow(EInvoiceResourceNotFoundException::new);
         long started = System.nanoTime();
         try {
-            provider.login(vault.open(account.encryptedCredentials()));
+            provider.login(EInvoiceProviderAuthentication.forAccount(account,
+                    vault.open(account.encryptedCredentials())));
             return writer.record(accountId, true, elapsedMillis(started), null, null);
         } catch (IzibizIntegrationException exception) {
             return writer.record(accountId, false, elapsedMillis(started),

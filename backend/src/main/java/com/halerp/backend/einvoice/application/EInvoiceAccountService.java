@@ -4,6 +4,7 @@ import com.halerp.backend.audit.application.AuditService;
 import com.halerp.backend.audit.domain.AuditAction;
 import com.halerp.backend.audit.domain.AuditEntityType;
 import com.halerp.backend.einvoice.api.dto.*;
+import com.halerp.backend.einvoice.application.port.EInvoiceProviderSessionInvalidator;
 import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.integration.security.EInvoiceCredentialVault;
 import com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository;
@@ -23,12 +24,15 @@ public class EInvoiceAccountService {
     private final EInvoiceCredentialVault vault;
     private final CurrentUser currentUser;
     private final AuditService auditService;
+    private final EInvoiceProviderSessionInvalidator sessionInvalidator;
     public EInvoiceAccountService(EInvoiceAccountRepository repository, EInvoiceCredentialVault vault,
-                                  CurrentUser currentUser, AuditService auditService) {
+                                  CurrentUser currentUser, AuditService auditService,
+                                  EInvoiceProviderSessionInvalidator sessionInvalidator) {
         this.repository = repository;
         this.vault = vault;
         this.currentUser = currentUser;
         this.auditService = auditService;
+        this.sessionInvalidator = sessionInvalidator;
     }
 
     @Transactional
@@ -76,6 +80,7 @@ public class EInvoiceAccountService {
         account = repository.saveAndFlush(account);
         auditService.record(currentUser.organizationId(), null, AuditEntityType.EINVOICE_ACCOUNT, id,
                 AuditAction.CREDENTIAL_ROTATE, Map.of("credentialVersion", account.getCredentialVersion()));
+        sessionInvalidator.invalidateAccount(id);
         return toResponse(account);
     }
 

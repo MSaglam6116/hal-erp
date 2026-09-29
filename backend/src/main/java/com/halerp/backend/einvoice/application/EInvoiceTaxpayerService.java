@@ -1,6 +1,7 @@
 package com.halerp.backend.einvoice.application;
 
 import com.halerp.backend.einvoice.application.port.EInvoiceProviderPort;
+import com.halerp.backend.einvoice.application.port.EInvoiceProviderAuthentication;
 import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.domain.EInvoiceTaxpayerCheck;
 import com.halerp.backend.einvoice.integration.security.EInvoiceCredentialVault;
@@ -42,7 +43,9 @@ public class EInvoiceTaxpayerService {
         Instant now = Instant.now();
         var cached = repository.findByOrganizationIdAndVkn(organizationId, vkn);
         if (cached.isPresent() && !cached.get().isStale(CACHE_TTL, now)) return cached.get();
-        EInvoiceProviderPort.TaxpayerLookup lookup = provider.checkUser(vault.open(account.encryptedCredentials()), vkn);
+        EInvoiceProviderAuthentication authentication = EInvoiceProviderAuthentication.forAccount(account,
+                vault.open(account.encryptedCredentials()));
+        EInvoiceProviderPort.TaxpayerLookup lookup = provider.checkUser(authentication, vkn);
         return upsert(currentUser.organization(), organizationId, vkn, lookup, now, cached.orElse(null));
     }
 

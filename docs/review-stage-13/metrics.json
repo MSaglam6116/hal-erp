@@ -1,0 +1,57 @@
+{
+  "historical_snapshot": "4c356e43d14e35093554b36e650d165703e24445",
+  "current_branch": "develop",
+  "current_head": "032c044b72359463b7daad6b5e73b4bb9416e83e",
+  "historical_static_coverage": {
+    "reviewed": 1107,
+    "total": 1107
+  },
+  "delta_reconciliation": {
+    "present": 1107,
+    "missing": 0,
+    "exact": 1105,
+    "eol_only": 0,
+    "real_content": 2,
+    "new_production_paths": 0,
+    "new_untracked_production_paths": 0
+  },
+  "stage13_full_files_reviewed": 2,
+  "stage13_full_file_lines": 255,
+  "bounded_context_lines_read": 1344,
+  "historical_confirmed_findings": {
+    "total": 69,
+    "High": 1,
+    "Medium": 33,
+    "Low": 35
+  },
+  "reconciled_historical_findings": {
+    "OPEN": 5,
+    "FIXED_IN_CURRENT_SOURCE": 1,
+    "PARTIALLY_FIXED": 0,
+    "SUPERSEDED": 0,
+    "NEEDS_RUNTIME_VERIFICATION": 0
+  },
+  "new_confirmed_findings": {
+    "total": 2,
+    "Critical": 0,
+    "High": 0,
+    "Medium": 2,
+    "Low": 0
+  },
+  "new_verification_risks": {
+    "total": 0
+  },
+  "current_open_confirmed_findings": {
+    "total": 70,
+    "Critical": 0,
+    "High": 1,
+    "Medium": 34,
+    "Low": 35
+  },
+  "current_register_rows": 71,
+  "historical_active_risks_carried_forward_without_full_rereview": 53,
+  "historical_questions_carried_forward_without_full_rereview": 103,
+  "application_tests_or_builds_run": false,
+  "runtime_database_migration_external_actions": false,
+  "application_source_modified_during_stage13": false
+}

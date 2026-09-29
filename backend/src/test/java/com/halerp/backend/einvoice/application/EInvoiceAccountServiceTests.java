@@ -2,6 +2,7 @@ package com.halerp.backend.einvoice.application;
 
 import com.halerp.backend.audit.application.AuditService;
 import com.halerp.backend.einvoice.api.dto.*;
+import com.halerp.backend.einvoice.application.port.EInvoiceProviderSessionInvalidator;
 import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.integration.security.*;
 import com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository;
@@ -35,7 +36,8 @@ class EInvoiceAccountServiceTests {
             return account;
         });
         EInvoiceCredentialVault vault = vault();
-        EInvoiceAccountService service = new EInvoiceAccountService(repository, vault, current, audit);
+        EInvoiceAccountService service = new EInvoiceAccountService(repository, vault, current, audit,
+                mock(EInvoiceProviderSessionInvalidator.class));
 
         EInvoiceAccountResponse response = service.create(new CreateEInvoiceAccountRequest("Izibiz Test", null,
                 "4840847211", "urn:mail:defaultgb@izibiz.com.tr",
@@ -60,7 +62,8 @@ class EInvoiceAccountServiceTests {
         CurrentUser current = mock(CurrentUser.class);
         UUID organizationId = UUID.randomUUID(), accountId = UUID.randomUUID();
         when(current.organizationId()).thenReturn(organizationId);
-        EInvoiceAccountService service = new EInvoiceAccountService(repository, vault(), current, mock(AuditService.class));
+        EInvoiceAccountService service = new EInvoiceAccountService(repository, vault(), current,
+                mock(AuditService.class), mock(EInvoiceProviderSessionInvalidator.class));
         assertThatThrownBy(() -> service.findById(accountId)).isInstanceOf(EInvoiceResourceNotFoundException.class);
         verify(repository).findByIdAndOrganizationId(accountId, organizationId);
         verify(repository, never()).findById(accountId);
@@ -78,10 +81,13 @@ class EInvoiceAccountServiceTests {
         when(account.getCredentialVersion()).thenReturn(2L);
         when(repository.findByIdForUpdate(accountId, organizationId)).thenReturn(Optional.of(account));
         when(repository.saveAndFlush(account)).thenReturn(account);
-        EInvoiceAccountService service = new EInvoiceAccountService(repository, vault(), current, mock(AuditService.class));
+        EInvoiceProviderSessionInvalidator invalidator = mock(EInvoiceProviderSessionInvalidator.class);
+        EInvoiceAccountService service = new EInvoiceAccountService(repository, vault(), current,
+                mock(AuditService.class), invalidator);
 
         service.rotateCredentials(accountId, new EInvoiceCredentialsRequest("new-user", "new-password"));
         verify(account).rotateCredentials(any(), any());
+        verify(invalidator).invalidateAccount(accountId);
     }
 
     @Test void changeEnabledIsIdempotentAndAudited() {
@@ -97,7 +103,8 @@ class EInvoiceAccountServiceTests {
         when(account.isEnabled()).thenReturn(false);
         when(repository.findByIdForUpdate(accountId, organizationId)).thenReturn(Optional.of(account));
         when(repository.saveAndFlush(account)).thenReturn(account);
-        EInvoiceAccountService service = new EInvoiceAccountService(repository, vault(), current, audit);
+        EInvoiceAccountService service = new EInvoiceAccountService(repository, vault(), current, audit,
+                mock(EInvoiceProviderSessionInvalidator.class));
 
         service.changeEnabled(accountId, new UpdateEInvoiceAccountEnabledRequest(false));
         verify(account, never()).setEnabled(anyBoolean());
