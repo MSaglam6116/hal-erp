@@ -126,13 +126,15 @@ public class HksRusumAssessmentService {
         UUID organizationId = currentUser.organizationId();
         HksKunyeAllocation allocation = kunyeAllocations.findByIdAndOrganizationId(kunyeAllocationId, organizationId)
                 .orElseThrow(HksResourceNotFoundException::new);
-        HksNotification notification = notifications.findByOrganizationIdAndSourceTypeAndSourceIdAndStatusNot(
-                        organizationId, HksNotificationSourceType.SALE_KUNYE_ALLOCATION, kunyeAllocationId,
-                        HksNotificationStatus.CANCELLED_BEFORE_SEND)
-                .orElseThrow(() -> new HksInvalidRequestException(
-                        "No active bildirim exists for this allocation to re-derive rüsum inputs from"));
-        String priorReviewReason = assessments.findByOrganizationIdAndKunyeAllocationId(organizationId, kunyeAllocationId)
-                .map(HksRusumAssessment::getReviewReason).orElse(null);
+        HksRusumAssessment assessment = assessments.findByOrganizationIdAndKunyeAllocationId(
+                        organizationId, kunyeAllocationId)
+                .orElseThrow(() -> new HksInvalidRequestException("No assessment exists yet for this allocation"));
+        HksNotification notification = assessment.getInputNotification();
+        if (notification == null) {
+            throw new HksInvalidRequestException(
+                    "Legacy assessment input provenance is unverified and cannot be recomputed automatically");
+        }
+        String priorReviewReason = assessment.getReviewReason();
         HksRusumAssessment result = rusumCalculation.recompute(organizationId, allocation, notification);
         auditService.record(organizationId, allocation.getSaleItem().getSale().getBranch().getId(),
                 AuditEntityType.HKS_RUSUM_ASSESSMENT, result.getId(), AuditAction.UPDATE,

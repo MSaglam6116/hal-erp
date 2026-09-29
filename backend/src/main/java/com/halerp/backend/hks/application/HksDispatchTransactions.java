@@ -5,6 +5,9 @@ import com.halerp.backend.hks.domain.*;
 import com.halerp.backend.hks.integration.soap.HksWriteException;
 import com.halerp.backend.hks.integration.soap.HksWriteProperties;
 import com.halerp.backend.hks.persistence.*;
+import com.halerp.backend.sale.domain.Sale;
+import com.halerp.backend.sale.domain.SaleStatus;
+import com.halerp.backend.sale.persistence.SaleRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,15 +26,17 @@ public class HksDispatchTransactions {
     private final HksKunyeAllocationLotBindingRepository kunyeAllocationBindings;
     private final HksRusumCalculationService rusumCalculation;
     private final HksWriteProperties properties;
+    private final SaleRepository sales;
 
     public HksDispatchTransactions(HksNotificationRepository notifications,
             HksSubmissionAttemptRepository attempts, HksNotificationStatusHistoryRepository history,
             HksKunyeAllocationRepository kunyeAllocations, HksKunyeAllocationLotBindingRepository kunyeAllocationBindings,
-            HksRusumCalculationService rusumCalculation, HksWriteProperties properties) {
+            HksRusumCalculationService rusumCalculation, HksWriteProperties properties, SaleRepository sales) {
         this.notifications = notifications; this.attempts = attempts; this.history = history;
         this.kunyeAllocations = kunyeAllocations; this.kunyeAllocationBindings = kunyeAllocationBindings;
         this.rusumCalculation = rusumCalculation;
         this.properties = properties;
+        this.sales = sales;
     }
 
     @Transactional
@@ -39,7 +44,8 @@ public class HksDispatchTransactions {
         if (!properties.isDispatchEnabled()) return List.of();
         Instant now = Instant.now();
         List<Claim> claims = new ArrayList<>();
-        for (HksNotification notification : notifications.claimCandidates(now, properties.getClaimBatchSize())) {
+        for (HksNotification notification : notifications.claimCandidatesForEnabledSources(
+                now, properties.getClaimBatchSize(), properties.isSaleDispatchEnabled())) {
             // Fail-closed, source-specific kill switch (Phase 5D): the official outbound HKS sales
             // contract is unverified, so a SALE_KUNYE_ALLOCATION notification must never even be
             // claimed - let alone dispatched - while halerp.hks.write.sale-dispatch-enabled is
@@ -269,6 +275,9 @@ public class HksDispatchTransactions {
         HksKunyeAllocation value = allocation.get();
         if (!value.getAccount().getId().equals(notification.getAccount().getId())) return true;
         if (value.getStatus() != HksKunyeAllocationStatus.CONFIRMED) return true;
+        Sale sale = sales.findByIdForUpdate(value.getSaleItem().getSale().getId()).orElse(null);
+        if (sale == null || !organizationId.equals(sale.getOrganization().getId())
+                || sale.getStatus() != SaleStatus.COMPLETED) return true;
         BigDecimal bound = kunyeAllocationBindings.sumBoundQuantityForAllocation(organizationId, value.getId());
         return bound.compareTo(value.getAllocatedQuantity()) < 0;
     }

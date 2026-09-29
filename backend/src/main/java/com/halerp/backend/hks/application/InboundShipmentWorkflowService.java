@@ -134,6 +134,7 @@ public class InboundShipmentWorkflowService {
     @Transactional(readOnly = true)
     public EnrichmentContext enrichmentContext(UUID id) {
         InboundShipmentDraft draft = get(id);
+        requireEvidenceMutable(draft);
         return new EnrichmentContext(draft.getId(), draft.getAccount().getId(), draft.getVehiclePlate(),
                 draft.getDocumentNumber(), draft.getNotificationDateRaw());
     }
@@ -141,6 +142,7 @@ public class InboundShipmentWorkflowService {
     @Transactional
     public InboundShipmentDraftResponse resolve(UUID id, ResolveInboundShipmentRequest request) {
         InboundShipmentDraft draft = getForUpdate(id);
+        requireEvidenceMutable(draft);
         List<InboundShipmentSource> sourceRows = sources.findAllByDraftIdOrderByAttachedAtAscIdAsc(id);
         List<HksIncomingObservation> sourceObservations = sourceRows.stream().map(InboundShipmentSource::getObservation).toList();
         resolveParty(draft, sourceObservations, request.producerId());
@@ -158,6 +160,7 @@ public class InboundShipmentWorkflowService {
     public InboundShipmentDraftResponse verifyLine(UUID draftId, UUID lineId,
             VerifyInboundShipmentLineRequest request) {
         InboundShipmentDraft draft = getForUpdate(draftId);
+        requireEvidenceMutable(draft);
         InboundShipmentLine line = lines.findForUpdate(lineId, draftId).orElseThrow(HksResourceNotFoundException::new);
         Instant now = Instant.now();
         try {
@@ -179,6 +182,7 @@ public class InboundShipmentWorkflowService {
     @Transactional
     public InboundShipmentDraftResponse acknowledgeRemoteChange(UUID id) {
         InboundShipmentDraft draft = getForUpdate(id);
+        requireEvidenceMutable(draft);
         draft.acknowledgeRemoteChange();
         List<InboundShipmentLine> draftLines = lines.findAllByDraftIdOrderById(id);
         refreshStatus(draft, draftLines);
@@ -192,6 +196,7 @@ public class InboundShipmentWorkflowService {
     public InboundShipmentDraftResponse attachEnrichment(UUID id,
             HksIncomingObservationWriter.WriteResult persisted, HksIncomingSourceRole role) {
         InboundShipmentDraft draft = getForUpdate(id);
+        requireEvidenceMutable(draft);
         List<InboundShipmentLine> draftLines = new ArrayList<>(lines.findAllByDraftIdOrderById(id));
         Set<String> existingKeys = draftLines.stream().map(InboundShipmentLine::getLineKey).collect(Collectors.toSet());
         Instant now = Instant.now();
@@ -285,6 +290,14 @@ public class InboundShipmentWorkflowService {
                 AuditEntityType.HKS_INBOUND_SHIPMENT, id, AuditAction.CANCEL,
                 Map.of("draftStatus", draft.getStatus()));
         return response(draft);
+    }
+
+    private static void requireEvidenceMutable(InboundShipmentDraft draft) {
+        if (draft.getStatus() == InboundShipmentStatus.CONVERTED
+                || draft.getStatus() == InboundShipmentStatus.CANCELLED) {
+            throw new HksConfigurationConflictException(
+                    "Converted or cancelled incoming HKS evidence is immutable");
+        }
     }
 
     private void resolveParty(InboundShipmentDraft draft, List<HksIncomingObservation> sourceRows, UUID explicitProducerId) {

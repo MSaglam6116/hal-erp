@@ -68,6 +68,10 @@ public class HksRusumAssessment {
     private HksAccount account;
     @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "kunye_allocation_id", nullable = false, updatable = false)
     private HksKunyeAllocation kunyeAllocation;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "input_notification_id", updatable = false)
+    private HksNotification inputNotification;
+    @Column(name = "input_evidence_hash", length = 64, updatable = false)
+    private String inputEvidenceHash;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) private HksRusumOutcome outcome;
     @Enumerated(EnumType.STRING) @Column(name = "exemption_reason", length = 40) private HksRusumTransactionClassification exemptionReason;
     @Column(name = "review_reason", length = 500) private String reviewReason;
@@ -142,6 +146,17 @@ public class HksRusumAssessment {
 
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
     @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
+
+    public void bindInputEvidence(HksNotification notification, String evidenceHash) {
+        if (inputNotification != null || inputEvidenceHash != null) {
+            throw new IllegalStateException("HKS rüsum input evidence is already frozen");
+        }
+        if (notification == null || evidenceHash == null || evidenceHash.length() != 64) {
+            throw new IllegalArgumentException("HKS rüsum input notification and SHA-256 evidence hash are required");
+        }
+        inputNotification = notification;
+        inputEvidenceHash = evidenceHash;
+    }
 
     /**
      * Recalculates this row in place, once, when (and only when) it is still NEEDS_REVIEW - the sole
@@ -261,6 +276,8 @@ public class HksRusumAssessment {
     public Organization getOrganization() { return organization; }
     public HksAccount getAccount() { return account; }
     public HksKunyeAllocation getKunyeAllocation() { return kunyeAllocation; }
+    public HksNotification getInputNotification() { return inputNotification; }
+    public String getInputEvidenceHash() { return inputEvidenceHash; }
     public HksRusumOutcome getOutcome() { return outcome; }
     public HksRusumTransactionClassification getExemptionReason() { return exemptionReason; }
     public String getReviewReason() { return reviewReason; }

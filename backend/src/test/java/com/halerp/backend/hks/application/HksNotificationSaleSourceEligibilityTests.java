@@ -7,18 +7,26 @@ import com.halerp.backend.hks.api.dto.HksNotificationResponse;
 import com.halerp.backend.hks.domain.*;
 import com.halerp.backend.hks.integration.security.HksSubmissionPayloadVault;
 import com.halerp.backend.hks.persistence.*;
+import com.halerp.backend.inventory.domain.Lot;
 import com.halerp.backend.organization.domain.Branch;
 import com.halerp.backend.organization.domain.Company;
 import com.halerp.backend.organization.domain.Organization;
+import com.halerp.backend.product.domain.OfficialProduct;
+import com.halerp.backend.product.domain.OfficialProductVariant;
+import com.halerp.backend.product.domain.Product;
 import com.halerp.backend.receiving.persistence.GoodsReceiptRepository;
 import com.halerp.backend.sale.domain.Sale;
 import com.halerp.backend.sale.domain.SaleItem;
+import com.halerp.backend.sale.domain.SaleItemLotAllocation;
+import com.halerp.backend.sale.domain.SaleStatus;
+import com.halerp.backend.sale.persistence.SaleRepository;
 import com.halerp.backend.shared.security.CurrentUser;
 import com.halerp.backend.user.domain.AppUser;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -53,10 +61,12 @@ class HksNotificationSaleSourceEligibilityTests {
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final AuditService audit = mock(AuditService.class);
     private final EntityManager entityManager = mock(EntityManager.class);
+    private final SaleRepository sales = mock(SaleRepository.class);
 
     private final HksNotificationService service = new HksNotificationService(notifications, attempts, history,
             reconciliations, accounts, productMappings, workplaceMappings, references, goodsReceipts, consignments,
-            inboundDrafts, kunyeAllocations, kunyeAllocationBindings, rusumCalculation, payloadVault, currentUser, audit, entityManager);
+            inboundDrafts, kunyeAllocations, kunyeAllocationBindings, rusumCalculation, payloadVault, currentUser, audit,
+            entityManager, sales);
 
     private final UUID organizationId = UUID.randomUUID();
     private final UUID accountId = UUID.randomUUID();
@@ -80,7 +90,7 @@ class HksNotificationSaleSourceEligibilityTests {
     @Test void createRejectsWhenAllocationIsNotConfirmed() {
         stubCommonTenant();
         HksKunyeAllocation allocation = allocation(HksKunyeAllocationStatus.RESERVED, account, new BigDecimal("5.000"));
-        when(kunyeAllocations.findByIdAndOrganizationId(allocation.getId(), organizationId)).thenReturn(Optional.of(allocation));
+        when(kunyeAllocations.findForUpdate(allocation.getId(), organizationId)).thenReturn(Optional.of(allocation));
 
         assertThatThrownBy(() -> service.create(request(allocation.getId(), new BigDecimal("5.000"))))
                 .isInstanceOf(HksInvalidRequestException.class);
@@ -90,9 +100,9 @@ class HksNotificationSaleSourceEligibilityTests {
     @Test void createRejectsWhenConfirmedAllocationHasNoPhysicalBindingEvidence() {
         stubCommonTenant();
         HksKunyeAllocation allocation = allocation(HksKunyeAllocationStatus.CONFIRMED, account, new BigDecimal("5.000"));
-        when(kunyeAllocations.findByIdAndOrganizationId(allocation.getId(), organizationId)).thenReturn(Optional.of(allocation));
-        when(kunyeAllocationBindings.sumBoundQuantityForAllocation(organizationId, allocation.getId()))
-                .thenReturn(BigDecimal.ZERO);
+        when(kunyeAllocations.findForUpdate(allocation.getId(), organizationId)).thenReturn(Optional.of(allocation));
+        when(kunyeAllocationBindings.findAllByOrganizationIdAndKunyeAllocationIdOrderByCreatedAtAsc(
+                organizationId, allocation.getId())).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.create(request(allocation.getId(), new BigDecimal("5.000"))))
                 .isInstanceOf(HksInvalidRequestException.class);
@@ -104,9 +114,10 @@ class HksNotificationSaleSourceEligibilityTests {
         // allocation with only 2kg of recorded evidence must still be rejected.
         stubCommonTenant();
         HksKunyeAllocation allocation = allocation(HksKunyeAllocationStatus.CONFIRMED, account, new BigDecimal("5.000"));
-        when(kunyeAllocations.findByIdAndOrganizationId(allocation.getId(), organizationId)).thenReturn(Optional.of(allocation));
-        when(kunyeAllocationBindings.sumBoundQuantityForAllocation(organizationId, allocation.getId()))
-                .thenReturn(new BigDecimal("2.000"));
+        when(kunyeAllocations.findForUpdate(allocation.getId(), organizationId)).thenReturn(Optional.of(allocation));
+        HksKunyeAllocationLotBinding partialBinding = binding(allocation, "2.000");
+        when(kunyeAllocationBindings.findAllByOrganizationIdAndKunyeAllocationIdOrderByCreatedAtAsc(
+                organizationId, allocation.getId())).thenReturn(List.of(partialBinding));
 
         assertThatThrownBy(() -> service.create(request(allocation.getId(), new BigDecimal("5.000"))))
                 .isInstanceOf(HksInvalidRequestException.class);
@@ -118,7 +129,7 @@ class HksNotificationSaleSourceEligibilityTests {
         HksAccount otherAccount = mock(HksAccount.class);
         when(otherAccount.getId()).thenReturn(UUID.randomUUID());
         HksKunyeAllocation allocation = allocation(HksKunyeAllocationStatus.CONFIRMED, otherAccount, new BigDecimal("5.000"));
-        when(kunyeAllocations.findByIdAndOrganizationId(allocation.getId(), organizationId)).thenReturn(Optional.of(allocation));
+        when(kunyeAllocations.findForUpdate(allocation.getId(), organizationId)).thenReturn(Optional.of(allocation));
 
         assertThatThrownBy(() -> service.create(request(allocation.getId(), new BigDecimal("5.000"))))
                 .isInstanceOf(HksResourceNotFoundException.class);
@@ -128,9 +139,10 @@ class HksNotificationSaleSourceEligibilityTests {
     @Test void createRejectsWhenNotifiedQuantityDoesNotMatchTheConfirmedAllocationQuantity() {
         stubCommonTenant();
         HksKunyeAllocation allocation = allocation(HksKunyeAllocationStatus.CONFIRMED, account, new BigDecimal("5.000"));
-        when(kunyeAllocations.findByIdAndOrganizationId(allocation.getId(), organizationId)).thenReturn(Optional.of(allocation));
-        when(kunyeAllocationBindings.sumBoundQuantityForAllocation(organizationId, allocation.getId()))
-                .thenReturn(new BigDecimal("5.000"));
+        when(kunyeAllocations.findForUpdate(allocation.getId(), organizationId)).thenReturn(Optional.of(allocation));
+        HksKunyeAllocationLotBinding fullBinding = binding(allocation, "5.000");
+        when(kunyeAllocationBindings.findAllByOrganizationIdAndKunyeAllocationIdOrderByCreatedAtAsc(
+                organizationId, allocation.getId())).thenReturn(List.of(fullBinding));
 
         // Payload declares 4kg but the confirmed allocation is for 5kg.
         assertThatThrownBy(() -> service.create(request(allocation.getId(), new BigDecimal("4.000"))))
@@ -138,12 +150,27 @@ class HksNotificationSaleSourceEligibilityTests {
         verify(notifications, never()).saveAndFlush(any());
     }
 
+    @Test void createRejectsAConfirmedAllocationWhoseAuthoritativeSaleIsCancelled() {
+        stubCommonTenant();
+        HksKunyeAllocation allocation = allocation(HksKunyeAllocationStatus.CONFIRMED, account,
+                new BigDecimal("5.000"));
+        when(kunyeAllocations.findForUpdate(allocation.getId(), organizationId)).thenReturn(Optional.of(allocation));
+        when(allocation.getSaleItem().getSale().getStatus()).thenReturn(SaleStatus.CANCELLED);
+
+        assertThatThrownBy(() -> service.create(request(allocation.getId(), new BigDecimal("5.000"))))
+                .isInstanceOf(HksInvalidRequestException.class);
+
+        verify(notifications, never()).saveAndFlush(any());
+        verifyNoInteractions(payloadVault);
+    }
+
     @Test void createSucceedsForAConfirmedAllocationWithMatchingQuantityAndBindingEvidence() {
         stubCommonTenant();
         HksKunyeAllocation allocation = allocation(HksKunyeAllocationStatus.CONFIRMED, account, new BigDecimal("5.000"));
-        when(kunyeAllocations.findByIdAndOrganizationId(allocation.getId(), organizationId)).thenReturn(Optional.of(allocation));
-        when(kunyeAllocationBindings.sumBoundQuantityForAllocation(organizationId, allocation.getId()))
-                .thenReturn(new BigDecimal("5.000"));
+        when(kunyeAllocations.findForUpdate(allocation.getId(), organizationId)).thenReturn(Optional.of(allocation));
+        HksKunyeAllocationLotBinding fullBinding = binding(allocation, "5.000");
+        when(kunyeAllocationBindings.findAllByOrganizationIdAndKunyeAllocationIdOrderByCreatedAtAsc(
+                organizationId, allocation.getId())).thenReturn(List.of(fullBinding));
 
         HksProductMapping productMapping = mock(HksProductMapping.class);
         UUID productMappingId = UUID.randomUUID();
@@ -155,6 +182,11 @@ class HksNotificationSaleSourceEligibilityTests {
         when(productMapping.getHksVarietyId()).thenReturn(null);
         when(productMapping.getHksQuantityUnitId()).thenReturn("2");
         when(productMapping.getVersion()).thenReturn(1L);
+        Product physicalProduct = allocation.getSaleItem().getProduct();
+        OfficialProductVariant physicalVariant = physicalProduct.getOfficialVariant();
+        OfficialProduct physicalOfficialProduct = physicalVariant.getProduct();
+        when(productMapping.getOfficialProduct()).thenReturn(physicalOfficialProduct);
+        when(productMapping.getOfficialVariant()).thenReturn(physicalVariant);
         when(productMappings.findForUpdate(productMappingId, organizationId)).thenReturn(Optional.of(productMapping));
 
         when(references.existsByOrganizationIdAndAccountIdAndDatasetAndExternalIdAndParentExternalIdAndCurrentlyObservedTrue(
@@ -170,7 +202,8 @@ class HksNotificationSaleSourceEligibilityTests {
         HksRusumAssessment assessment = mock(HksRusumAssessment.class);
         when(assessment.getOutcome()).thenReturn(HksRusumOutcome.CALCULATED);
         when(assessment.getCalculatedAmount()).thenReturn(new BigDecimal("0.05"));
-        when(rusumCalculation.assessNewAllocationNotification(eq(allocation), any(HksNotificationPayload.class), isNull())).thenReturn(assessment);
+        when(rusumCalculation.assessNewAllocationNotification(eq(allocation), any(HksNotificationPayload.class),
+                isNull(), eq(productMapping), any(HksNotification.class))).thenReturn(assessment);
 
         HksNotificationResponse response = service.create(request(allocation.getId(), new BigDecimal("5.000"), productMappingId));
 
@@ -179,6 +212,13 @@ class HksNotificationSaleSourceEligibilityTests {
         assertThat(response.sourceId()).isEqualTo(allocation.getId());
         verify(notifications).saveAndFlush(any());
         verify(history).save(any());
+
+        OfficialProductVariant unrelatedVariant = mock(OfficialProductVariant.class);
+        when(unrelatedVariant.getId()).thenReturn(UUID.randomUUID());
+        when(productMapping.getOfficialVariant()).thenReturn(unrelatedVariant);
+        assertThatThrownBy(() -> service.create(request(allocation.getId(), new BigDecimal("5.000"), productMappingId)))
+                .isInstanceOf(HksInvalidRequestException.class);
+        verify(notifications, times(1)).saveAndFlush(any());
     }
 
     private HksKunyeAllocation allocation(HksKunyeAllocationStatus status, HksAccount owningAccount, BigDecimal allocatedQuantity) {
@@ -189,14 +229,32 @@ class HksNotificationSaleSourceEligibilityTests {
         when(branch.getId()).thenReturn(UUID.randomUUID());
         when(branch.getCompany()).thenReturn(company);
         Sale sale = mock(Sale.class);
+        UUID saleId = UUID.randomUUID();
+        when(sale.getId()).thenReturn(saleId);
+        when(sale.getOrganization()).thenReturn(saleOrg);
         when(sale.getBranch()).thenReturn(branch);
+        when(sale.getStatus()).thenReturn(SaleStatus.COMPLETED);
+        when(sales.findByIdForUpdate(saleId)).thenReturn(Optional.of(sale));
         SaleItem saleItem = mock(SaleItem.class);
+        when(saleItem.getId()).thenReturn(UUID.randomUUID());
         when(saleItem.getSale()).thenReturn(sale);
+        when(saleItem.getUnit()).thenReturn(com.halerp.backend.shared.domain.UnitOfMeasure.KG);
+        Product product = mock(Product.class);
+        when(product.getId()).thenReturn(UUID.randomUUID());
+        OfficialProduct officialProduct = mock(OfficialProduct.class);
+        when(officialProduct.getId()).thenReturn(UUID.randomUUID());
+        OfficialProductVariant variant = mock(OfficialProductVariant.class);
+        when(variant.getId()).thenReturn(UUID.randomUUID());
+        when(variant.getProduct()).thenReturn(officialProduct);
+        when(variant.initialCommercialUnit()).thenReturn(com.halerp.backend.shared.domain.UnitOfMeasure.KG);
+        when(product.getOfficialVariant()).thenReturn(variant);
+        when(saleItem.getProduct()).thenReturn(product);
         HksKunyeAllocation allocation = mock(HksKunyeAllocation.class);
         when(allocation.getId()).thenReturn(UUID.randomUUID());
         when(allocation.getAccount()).thenReturn(owningAccount);
         when(allocation.getStatus()).thenReturn(status);
         when(allocation.getAllocatedQuantity()).thenReturn(allocatedQuantity);
+        when(allocation.getAllocatedUnit()).thenReturn(com.halerp.backend.shared.domain.UnitOfMeasure.KG);
         when(allocation.getSaleItem()).thenReturn(saleItem);
         return allocation;
     }
@@ -211,5 +269,21 @@ class HksNotificationSaleSourceEligibilityTests {
         HksNotificationPayload payload = new HksNotificationPayload(goods, "3", null, null, null, null, null);
         return new CreateHksNotificationRequest(accountId, HksNotificationSourceType.SALE_KUNYE_ALLOCATION,
                 allocationId, 1, productMappingId, null, null, payload);
+    }
+
+    private HksKunyeAllocationLotBinding binding(HksKunyeAllocation allocation, String quantity) {
+        HksKunyeAllocationLotBinding binding = mock(HksKunyeAllocationLotBinding.class);
+        SaleItemLotAllocation physical = mock(SaleItemLotAllocation.class);
+        Lot lot = mock(Lot.class);
+        SaleItem saleItem = allocation.getSaleItem();
+        Product product = saleItem.getProduct();
+        var unit = allocation.getAllocatedUnit();
+        when(binding.getBoundQuantity()).thenReturn(new BigDecimal(quantity));
+        when(binding.getSaleItemLotAllocation()).thenReturn(physical);
+        when(physical.getSaleItem()).thenReturn(saleItem);
+        when(physical.getLot()).thenReturn(lot);
+        when(lot.getProduct()).thenReturn(product);
+        when(lot.getUnit()).thenReturn(unit);
+        return binding;
     }
 }

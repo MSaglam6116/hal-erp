@@ -6,6 +6,10 @@ import com.halerp.backend.hks.persistence.*;
 import com.halerp.backend.organization.domain.Branch;
 import com.halerp.backend.organization.domain.Company;
 import com.halerp.backend.organization.domain.Organization;
+import com.halerp.backend.sale.persistence.SaleRepository;
+import com.halerp.backend.sale.domain.Sale;
+import com.halerp.backend.sale.domain.SaleItem;
+import com.halerp.backend.sale.domain.SaleStatus;
 import com.halerp.backend.user.domain.AppUser;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -35,8 +39,9 @@ class HksDispatchTransactionsSaleGuardTests {
     private final HksKunyeAllocationLotBindingRepository kunyeAllocationBindings = mock(HksKunyeAllocationLotBindingRepository.class);
     private final HksRusumCalculationService rusumCalculation = mock(HksRusumCalculationService.class);
     private final HksWriteProperties properties = new HksWriteProperties();
+    private final SaleRepository sales = mock(SaleRepository.class);
     private final HksDispatchTransactions transactions = new HksDispatchTransactions(notifications, attempts,
-            history, kunyeAllocations, kunyeAllocationBindings, rusumCalculation, properties);
+            history, kunyeAllocations, kunyeAllocationBindings, rusumCalculation, properties, sales);
 
     private final Organization organization = mock(Organization.class);
     private final HksAccount account = mock(HksAccount.class);
@@ -61,7 +66,8 @@ class HksDispatchTransactionsSaleGuardTests {
         // saleDispatchEnabled defaults to false: fail-closed.
         HksNotification saleNotification = readyNotification(HksNotificationSourceType.SALE_KUNYE_ALLOCATION, UUID.randomUUID());
         HksNotification otherNotification = readyNotification(HksNotificationSourceType.GOODS_RECEIPT, UUID.randomUUID());
-        when(notifications.claimCandidates(any(), anyInt())).thenReturn(List.of(saleNotification, otherNotification));
+        when(notifications.claimCandidatesForEnabledSources(any(), anyInt(), eq(false)))
+                .thenReturn(List.of(saleNotification, otherNotification));
 
         List<HksDispatchTransactions.Claim> claims = transactions.claimEligible();
 
@@ -76,7 +82,8 @@ class HksDispatchTransactionsSaleGuardTests {
         properties.setDispatchEnabled(true);
         properties.setSaleDispatchEnabled(true);
         HksNotification saleNotification = readyNotification(HksNotificationSourceType.SALE_KUNYE_ALLOCATION, UUID.randomUUID());
-        when(notifications.claimCandidates(any(), anyInt())).thenReturn(List.of(saleNotification));
+        when(notifications.claimCandidatesForEnabledSources(any(), anyInt(), eq(true)))
+                .thenReturn(List.of(saleNotification));
 
         List<HksDispatchTransactions.Claim> claims = transactions.claimEligible();
 
@@ -136,6 +143,7 @@ class HksDispatchTransactionsSaleGuardTests {
         when(allocation.getAccount()).thenReturn(account);
         when(allocation.getStatus()).thenReturn(HksKunyeAllocationStatus.CONFIRMED);
         when(allocation.getAllocatedQuantity()).thenReturn(new BigDecimal("10.000"));
+        stubCompletedSale(allocation);
         when(kunyeAllocations.findForUpdate(notification.getSourceId(), organizationId))
                 .thenReturn(Optional.of(allocation));
         when(kunyeAllocationBindings.sumBoundQuantityForAllocation(organizationId, allocationId))
@@ -145,6 +153,29 @@ class HksDispatchTransactionsSaleGuardTests {
 
         assertThat(snapshot).isNull();
         assertThat(notification.getStatus()).isEqualTo(HksNotificationStatus.REQUIRES_REVIEW);
+    }
+
+    @Test void prepareRoutesToReviewWhenTheAuthoritativeSaleWasCancelledAfterQueueing() {
+        HksNotification notification = readyNotification(HksNotificationSourceType.SALE_KUNYE_ALLOCATION,
+                UUID.randomUUID());
+        HksDispatchTransactions.Claim claim = claimDirectly(notification);
+        HksSubmissionAttempt attempt = mock(HksSubmissionAttempt.class);
+        when(notifications.findForUpdate(claim.notificationId(), organizationId)).thenReturn(Optional.of(notification));
+        when(attempts.findForUpdate(claim.notificationId(), claim.attemptNumber(), organizationId))
+                .thenReturn(Optional.of(attempt));
+        HksKunyeAllocation allocation = mock(HksKunyeAllocation.class);
+        when(allocation.getId()).thenReturn(UUID.randomUUID());
+        when(allocation.getAccount()).thenReturn(account);
+        when(allocation.getStatus()).thenReturn(HksKunyeAllocationStatus.CONFIRMED);
+        when(kunyeAllocations.findForUpdate(notification.getSourceId(), organizationId))
+                .thenReturn(Optional.of(allocation));
+        stubCompletedSale(allocation);
+        when(allocation.getSaleItem().getSale().getStatus()).thenReturn(SaleStatus.CANCELLED);
+
+        assertThat(transactions.prepare(claim)).isNull();
+
+        assertThat(notification.getStatus()).isEqualTo(HksNotificationStatus.REQUIRES_REVIEW);
+        verifyNoInteractions(kunyeAllocationBindings);
     }
 
     @Test void markDispatchStartedRoutesToReviewWhenTheAllocationWasReversedAfterPrepareSucceeded() {
@@ -195,6 +226,7 @@ class HksDispatchTransactionsSaleGuardTests {
         when(allocation.getAccount()).thenReturn(account);
         when(allocation.getStatus()).thenReturn(HksKunyeAllocationStatus.CONFIRMED);
         when(allocation.getAllocatedQuantity()).thenReturn(new BigDecimal("10.000"));
+        stubCompletedSale(allocation);
         when(kunyeAllocations.findForUpdate(notification.getSourceId(), organizationId))
                 .thenReturn(Optional.of(allocation));
         when(kunyeAllocationBindings.sumBoundQuantityForAllocation(organizationId, allocationId))
@@ -231,5 +263,17 @@ class HksDispatchTransactionsSaleGuardTests {
         notification.claim("test-worker", token, Instant.now(), java.time.Duration.ofMinutes(5));
         return new HksDispatchTransactions.Claim(organizationId, accountId, notification.getId(),
                 notification.getAttemptCount(), token, "test-worker");
+    }
+
+    private void stubCompletedSale(HksKunyeAllocation allocation) {
+        SaleItem item = mock(SaleItem.class);
+        Sale sale = mock(Sale.class);
+        UUID saleId = UUID.randomUUID();
+        when(allocation.getSaleItem()).thenReturn(item);
+        when(item.getSale()).thenReturn(sale);
+        when(sale.getId()).thenReturn(saleId);
+        when(sale.getOrganization()).thenReturn(organization);
+        when(sale.getStatus()).thenReturn(SaleStatus.COMPLETED);
+        when(sales.findByIdForUpdate(saleId)).thenReturn(Optional.of(sale));
     }
 }

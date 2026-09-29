@@ -18,7 +18,7 @@ class HksManualRetrySafetyTests {
     private final HksSubmissionAttemptRepository attempts = mock(HksSubmissionAttemptRepository.class);
     private final CurrentUser current = mock(CurrentUser.class);
     private final HksNotificationService service = new HksNotificationService(notifications, attempts,
-            null, null, null, null, null, null, null, null, null, null, null, null, null, current, null, null);
+            null, null, null, null, null, null, null, null, null, null, null, null, null, current, null, null, null);
 
     @Test void receivedBusinessOrAuthenticationResponseCannotRetrySameImmutablePayload() {
         for (HksSubmissionOutcome outcome : new HksSubmissionOutcome[]{

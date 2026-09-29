@@ -3,6 +3,7 @@ package com.halerp.backend.hks.application;
 import com.halerp.backend.audit.application.AuditService;
 import com.halerp.backend.consignment.application.ConsignmentReceiptService;
 import com.halerp.backend.hks.api.dto.CreateInboundShipmentDraftRequest;
+import com.halerp.backend.hks.api.dto.VerifyInboundShipmentLineRequest;
 import com.halerp.backend.hks.domain.*;
 import com.halerp.backend.hks.persistence.*;
 import com.halerp.backend.organization.domain.*;
@@ -119,6 +120,35 @@ class InboundShipmentWorkflowTests {
         when(sources.existsByObservationId(observation.getId())).thenReturn(true);
         assertThrows(HksConfigurationConflictException.class,()->service.create(f.accountId,
                 new CreateInboundShipmentDraftRequest(f.branchId,null,null,List.of(observation.getId()))));
+    }
+
+    @Test void convertedEvidenceCannotBeVerifiedAgain() {
+        UUID draftId = UUID.randomUUID();
+        InboundShipmentDraft terminal = mock(InboundShipmentDraft.class);
+        when(terminal.getBranch()).thenReturn(f.branch);
+        when(terminal.getStatus()).thenReturn(InboundShipmentStatus.CONVERTED);
+        when(drafts.findForUpdate(draftId, f.organizationId)).thenReturn(Optional.of(terminal));
+
+        assertThrows(HksConfigurationConflictException.class, () -> service.verifyLine(draftId, UUID.randomUUID(),
+                new VerifyInboundShipmentLineRequest(null, null, null, BigDecimal.ONE, null, null, null)));
+
+        verify(lines, never()).findForUpdate(any(), any());
+        verify(lines, never()).saveAndFlush(any());
+    }
+
+    @Test void cancelledDraftIsRejectedBeforeRemoteEnrichmentLookup() {
+        UUID draftId = UUID.randomUUID();
+        InboundShipmentDraft terminal = mock(InboundShipmentDraft.class);
+        when(terminal.getBranch()).thenReturn(f.branch);
+        when(terminal.getStatus()).thenReturn(InboundShipmentStatus.CANCELLED);
+        when(drafts.findByIdAndOrganizationId(draftId, f.organizationId)).thenReturn(Optional.of(terminal));
+        HksReadQueryService queries = mock(HksReadQueryService.class);
+        HksIncomingObservationWriter writer = mock(HksIncomingObservationWriter.class);
+        InboundShipmentEnrichmentService enrichment = new InboundShipmentEnrichmentService(service, queries, writer);
+
+        assertThrows(HksConfigurationConflictException.class, () -> enrichment.enrichBulkKunye(draftId));
+
+        verifyNoInteractions(queries, writer);
     }
 
     private void selected(HksIncomingObservation... selected){when(observations.findAllByIdInAndOrganizationId(any(),eq(f.organizationId))).thenReturn(List.of(selected));}

@@ -91,6 +91,17 @@ class HksRusumAssessmentTests {
         assertThat(assessment.getOfficialRusumAmount()).isEqualByComparingTo("5.00");
     }
 
+    @Test void inputEvidenceCanBeFrozenOnlyOnce() {
+        HksRusumAssessment assessment = HksRusumAssessment.needsReview(organization, account, allocation, "pending");
+        HksNotification notification = mock(HksNotification.class);
+        assessment.bindInputEvidence(notification, "a".repeat(64));
+
+        assertThat(assessment.getInputNotification()).isSameAs(notification);
+        assertThat(assessment.getInputEvidenceHash()).isEqualTo("a".repeat(64));
+        assertThatThrownBy(() -> assessment.bindInputEvidence(mock(HksNotification.class), "b".repeat(64)))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
     @Test void recordOfficialAmountStillRecordsConfirmationEvenWithNoReturnedFigure() {
         // HKS confirming receipt does not guarantee a rüsum figure comes back; the confirmation
         // itself must still be recorded so a later reversal knows an official outcome exists.

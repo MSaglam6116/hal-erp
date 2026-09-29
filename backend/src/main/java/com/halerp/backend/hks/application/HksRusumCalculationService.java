@@ -9,12 +9,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.HexFormat;
 
 /**
  * Calculates and maintains the local hal rüsumu (wholesale market fee) assessment for a
@@ -81,11 +85,22 @@ public class HksRusumCalculationService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public HksRusumAssessment assessNewAllocationNotification(HksKunyeAllocation allocation,
-            HksNotificationPayload payload, HksWorkplaceMapping workplaceMapping) {
+            HksNotificationPayload payload, HksWorkplaceMapping workplaceMapping,
+            HksProductMapping productMapping, HksNotification notification) {
         UUID organizationId = allocation.getOrganization().getId();
+        HksRusumAssessment candidate = calculate(allocation, payload, workplaceMapping);
+        String evidenceHash = inputEvidenceHash(
+                allocation, payload, workplaceMapping, productMapping, candidate);
         Optional<HksRusumAssessment> existing = assessments.findByOrganizationIdAndKunyeAllocationId(organizationId, allocation.getId());
-        if (existing.isPresent()) return existing.get();
-        return assessments.save(calculate(allocation, payload, workplaceMapping));
+        if (existing.isPresent()) {
+            if (!evidenceHash.equals(existing.get().getInputEvidenceHash())) {
+                throw new HksConfigurationConflictException(
+                        "This allocation already has a frozen rüsum assessment from different input evidence");
+            }
+            return existing.get();
+        }
+        candidate.bindInputEvidence(notification, evidenceHash);
+        return assessments.save(candidate);
     }
 
     /**
@@ -122,6 +137,13 @@ public class HksRusumCalculationService {
         }
         if (current.getOutcome() != HksRusumOutcome.NEEDS_REVIEW) {
             throw new HksInvalidRequestException("Only a NEEDS_REVIEW assessment can be recomputed");
+        }
+        if ((notification.getProductMapping() != null
+                && notification.getProductMappingVersion() != notification.getProductMapping().getVersion())
+                || (notification.getWorkplaceMapping() != null
+                && notification.getWorkplaceMappingVersion() != notification.getWorkplaceMapping().getVersion())) {
+            throw new HksInvalidRequestException(
+                    "Frozen HKS mapping evidence changed; this assessment requires explicit regulatory review");
         }
         HksNotificationPayload payload = payloadVault.open(notification.encryptedPayload(),
                 notification.getPayloadHash(), notification.getPayloadSchemaVersion());
@@ -173,9 +195,12 @@ public class HksRusumCalculationService {
             return HksRusumAssessment.needsReview(allocation.getOrganization(), account, allocation,
                     "No HKS workplace mapping is recorded on this bildirim; in-hal/outside-hal sale location cannot be determined.");
         }
-        boolean inHall = references.existsByOrganizationIdAndAccountIdAndDatasetAndExternalIdAndParentExternalIdAndCurrentlyObservedTrue(
-                organizationId, account.getId(), "HAL_ICI_ISYERI", workplaceMapping.getExternalId(), "");
-        HksRusumSaleLocation saleLocation = inHall ? HksRusumSaleLocation.IN_HALL : HksRusumSaleLocation.OUTSIDE_HALL;
+        HksRusumSaleLocation saleLocation = verifiedSaleLocation(workplaceMapping);
+        if (saleLocation == null) {
+            return HksRusumAssessment.needsReview(allocation.getOrganization(), account, allocation,
+                    "The HKS workplace has no unambiguous remotely observed location classification; "
+                            + "missing evidence is not proof of an outside-hall sale.");
+        }
 
         LocalDate today = LocalDate.now();
         Optional<HksRusumRateSchedule> rate = rateSchedules.findEffectiveOn(saleLocation, today);
@@ -208,6 +233,54 @@ public class HksRusumCalculationService {
         // evidence. The full rate is therefore the correct, final amount, not a guess.
         return HksRusumAssessment.calculated(allocation.getOrganization(), account, allocation,
                 saleLocation, basis, rate.get().getRatePercentage(), rate.get(), amount, true);
+    }
+
+    private static HksRusumSaleLocation verifiedSaleLocation(HksWorkplaceMapping mapping) {
+        if (mapping.getRemoteVerificationStatus() != HksRemoteVerificationStatus.OBSERVED) return null;
+        String type = mapping.getExternalWorkplaceType().toUpperCase(java.util.Locale.ROOT)
+                .replace('-', '_').replace(' ', '_');
+        return switch (type) {
+            case "HAL_ICI_ISYERI", "HALICIISYERI" -> HksRusumSaleLocation.IN_HALL;
+            case "DEPO", "DEPOLAR", "SUBE", "SUBELER" -> HksRusumSaleLocation.OUTSIDE_HALL;
+            default -> null;
+        };
+    }
+
+    private static String inputEvidenceHash(HksKunyeAllocation allocation, HksNotificationPayload payload,
+            HksWorkplaceMapping workplace, HksProductMapping product, HksRusumAssessment calculated) {
+        var saleItem = allocation.getSaleItem();
+        var physicalProduct = saleItem.getProduct();
+        var physicalVariant = physicalProduct.getOfficialVariant();
+        String material = String.join("|",
+                text(allocation.getId()), decimal(allocation.getAllocatedQuantity()), text(allocation.getAllocatedUnit()),
+                text(saleItem.getId()), text(physicalProduct.getId()),
+                text(physicalVariant == null ? null : physicalVariant.getId()), decimal(saleItem.getUnitPrice()),
+                text(payload.notificationTypeId()), text(payload.goods().sendToAnalysis()),
+                text(product.getId()), Long.toString(product.getVersion()), text(product.getHksProductId()),
+                text(product.getHksVarietyId()), text(product.getHksQuantityUnitId()),
+                text(product.getOfficialProduct().getId()),
+                text(product.getOfficialVariant() == null ? null : product.getOfficialVariant().getId()),
+                text(workplace == null ? null : workplace.getId()),
+                workplace == null ? "" : Long.toString(workplace.getVersion()),
+                text(workplace == null ? null : workplace.getExternalWorkplaceType()),
+                text(workplace == null ? null : workplace.getExternalId()),
+                text(workplace == null ? null : workplace.getRemoteVerificationStatus()),
+                text(calculated.getOutcome()), text(calculated.getExemptionReason()),
+                text(calculated.getSaleLocation()), decimal(calculated.getTaxableBaseAmount()),
+                decimal(calculated.getRatePercentage()),
+                text(calculated.getRateSchedule() == null ? null : calculated.getRateSchedule().getId()),
+                decimal(calculated.getCalculatedAmount()), text(calculated.getLabDiscountEvaluated()));
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(material.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    private static String text(Object value) { return value == null ? "" : value.toString(); }
+    private static String decimal(BigDecimal value) {
+        return value == null ? "" : value.stripTrailingZeros().toPlainString();
     }
 
     /**

@@ -11,6 +11,9 @@ import com.halerp.backend.hks.persistence.*;
 import com.halerp.backend.organization.domain.Branch;
 import com.halerp.backend.receiving.domain.GoodsReceipt;
 import com.halerp.backend.receiving.persistence.GoodsReceiptRepository;
+import com.halerp.backend.sale.domain.Sale;
+import com.halerp.backend.sale.domain.SaleStatus;
+import com.halerp.backend.sale.persistence.SaleRepository;
 import com.halerp.backend.shared.security.CurrentUser;
 import com.halerp.backend.user.domain.AppUser;
 import jakarta.persistence.EntityManager;
@@ -44,6 +47,7 @@ public class HksNotificationService {
     private final CurrentUser current;
     private final AuditService audit;
     private final EntityManager entityManager;
+    private final SaleRepository sales;
 
     public HksNotificationService(HksNotificationRepository notifications,
             HksSubmissionAttemptRepository attempts, HksNotificationStatusHistoryRepository history,
@@ -53,7 +57,8 @@ public class HksNotificationService {
             GoodsReceiptRepository goodsReceipts, ConsignmentReceiptRepository consignments,
             InboundShipmentDraftRepository inboundDrafts, HksKunyeAllocationRepository kunyeAllocations,
             HksKunyeAllocationLotBindingRepository kunyeAllocationBindings, HksRusumCalculationService rusumCalculation,
-            HksSubmissionPayloadVault payloadVault, CurrentUser current, AuditService audit, EntityManager entityManager) {
+            HksSubmissionPayloadVault payloadVault, CurrentUser current, AuditService audit, EntityManager entityManager,
+            SaleRepository sales) {
         this.notifications = notifications; this.attempts = attempts; this.history = history;
         this.reconciliations = reconciliations;
         this.accounts = accounts; this.productMappings = productMappings; this.workplaceMappings = workplaceMappings;
@@ -62,6 +67,7 @@ public class HksNotificationService {
         this.kunyeAllocationBindings = kunyeAllocationBindings; this.rusumCalculation = rusumCalculation;
         this.payloadVault = payloadVault; this.current = current;
         this.audit = audit; this.entityManager = entityManager;
+        this.sales = sales;
     }
 
     @Transactional
@@ -72,7 +78,7 @@ public class HksNotificationService {
         Source source = source(request.sourceType(), request.sourceId(), organizationId, account.getId(), request.payload());
         HksProductMapping productMapping = productMappings.findForUpdate(request.productMappingId(), organizationId)
                 .orElseThrow(HksResourceNotFoundException::new);
-        validateProductMapping(account, productMapping, request.payload());
+        validateProductMapping(account, productMapping, request.payload(), source);
         HksWorkplaceMapping workplace = workplace(request.workplaceMappingId(), account, source.branch(), request.payload(), organizationId);
         validateNotificationType(account, request.payload().notificationTypeId(), organizationId);
         HksNotification predecessor = request.predecessorNotificationId() == null ? null
@@ -107,7 +113,7 @@ public class HksNotificationService {
             // own creation - never earlier (mere reservation/confirmation of the allocation is not a
             // bildirim) and never later (a retry of this same notification must not recompute it).
             HksRusumAssessment assessment = rusumCalculation.assessNewAllocationNotification(
-                    source.allocation(), request.payload(), workplace);
+                    source.allocation(), request.payload(), workplace, productMapping, notification);
             auditRusum(notification, assessment);
         }
         return HksNotificationResponse.from(notification);
@@ -225,35 +231,71 @@ public class HksNotificationService {
                 // allocations are even ELIGIBLE to enter the same durable DRAFT->READY->SENDING->
                 // CONFIRMED outbox lifecycle every other source type already goes through. Actual
                 // delivery certainty still comes only from a real HksSubmissionAttempt outcome.
-                HksKunyeAllocation allocation = kunyeAllocations.findByIdAndOrganizationId(id, organizationId)
+                HksKunyeAllocation allocation = kunyeAllocations.findForUpdate(id, organizationId)
                         .orElseThrow(HksResourceNotFoundException::new);
                 if (!allocation.getAccount().getId().equals(accountId)) throw new HksResourceNotFoundException();
                 if (allocation.getStatus() != HksKunyeAllocationStatus.CONFIRMED) {
                     throw new HksInvalidRequestException(
                             "Only a CONFIRMED regulatory allocation can be notified to HKS");
                 }
+                Sale sale = sales.findByIdForUpdate(allocation.getSaleItem().getSale().getId())
+                        .filter(value -> organizationId.equals(value.getOrganization().getId()))
+                        .orElseThrow(HksResourceNotFoundException::new);
+                if (sale.getStatus() != SaleStatus.COMPLETED) {
+                    throw new HksInvalidRequestException(
+                            "The underlying sale must currently be COMPLETED before HKS notification creation");
+                }
                 // Full recorded quantity, not merely "a row exists": see
                 // HksKunyeAllocationLotBindingRepository#sumBoundQuantityForAllocation.
-                BigDecimal boundQuantity = kunyeAllocationBindings.sumBoundQuantityForAllocation(organizationId, allocation.getId());
+                List<HksKunyeAllocationLotBinding> physicalBindings = kunyeAllocationBindings
+                        .findAllByOrganizationIdAndKunyeAllocationIdOrderByCreatedAtAsc(
+                                organizationId, allocation.getId());
+                BigDecimal boundQuantity = physicalBindings.stream()
+                        .map(HksKunyeAllocationLotBinding::getBoundQuantity)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
                 if (boundQuantity.compareTo(allocation.getAllocatedQuantity()) < 0) {
                     throw new HksInvalidRequestException(
                             "A CONFIRMED allocation requires fully-recorded immutable physical lot binding evidence before it can be notified");
+                }
+                boolean mismatchedPhysicalProduct = physicalBindings.stream().anyMatch(binding ->
+                        !allocation.getSaleItem().getId().equals(
+                                binding.getSaleItemLotAllocation().getSaleItem().getId())
+                        || !allocation.getSaleItem().getProduct().getId().equals(
+                                binding.getSaleItemLotAllocation().getLot().getProduct().getId())
+                        || binding.getSaleItemLotAllocation().getLot().getUnit() != allocation.getAllocatedUnit());
+                if (mismatchedPhysicalProduct) {
+                    throw new HksInvalidRequestException(
+                            "The HKS notification product must be backed by the actual consumed destination-lot allocation");
                 }
                 if (payload.goods().quantity().compareTo(allocation.getAllocatedQuantity()) != 0) {
                     throw new HksInvalidRequestException(
                             "Notified quantity must exactly match the confirmed regulatory allocation quantity");
                 }
-                yield new Source(allocation.getSaleItem().getSale().getBranch(), allocation);
+                yield new Source(sale.getBranch(), allocation);
             }
         };
     }
 
-    private static void validateProductMapping(HksAccount account, HksProductMapping mapping, HksNotificationPayload payload) {
+    private static void validateProductMapping(HksAccount account, HksProductMapping mapping,
+            HksNotificationPayload payload, Source source) {
         if (!account.getId().equals(mapping.getAccount().getId()) || mapping.getStatus() != HksProductMappingStatus.APPROVED
                 || !mapping.getHksProductId().equals(payload.goods().productId())
                 || !optionalEquals(mapping.getHksVarietyId(), payload.goods().productVarietyId())
                 || !optionalEquals(mapping.getHksQuantityUnitId(), payload.goods().quantityUnitId())) {
             throw new HksInvalidRequestException("An approved exact HKS product mapping is required");
+        }
+        if (source.allocation() == null) return;
+        var saleItem = source.allocation().getSaleItem();
+        var physicalProduct = saleItem.getProduct();
+        var physicalVariant = physicalProduct.getOfficialVariant();
+        if (physicalVariant == null
+                || !mapping.getOfficialProduct().getId().equals(physicalVariant.getProduct().getId())
+                || mapping.getOfficialVariant() == null
+                || !mapping.getOfficialVariant().getId().equals(physicalVariant.getId())
+                || source.allocation().getAllocatedUnit() != saleItem.getUnit()
+                || physicalVariant.initialCommercialUnit() != source.allocation().getAllocatedUnit()) {
+            throw new HksInvalidRequestException(
+                    "The approved HKS product mapping must match the actual sale allocation product, variant and physical unit");
         }
     }
 

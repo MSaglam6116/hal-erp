@@ -4,6 +4,9 @@ import com.halerp.backend.hks.domain.*;
 import com.halerp.backend.hks.integration.security.HksSubmissionPayloadVault;
 import com.halerp.backend.hks.persistence.*;
 import com.halerp.backend.organization.domain.Organization;
+import com.halerp.backend.product.domain.OfficialProduct;
+import com.halerp.backend.product.domain.OfficialProductVariant;
+import com.halerp.backend.product.domain.Product;
 import com.halerp.backend.sale.domain.SaleItem;
 import org.junit.jupiter.api.Test;
 
@@ -40,6 +43,11 @@ class HksRusumCalculationServiceTests {
     private final Organization organization = mock(Organization.class);
     private final HksAccount account = mock(HksAccount.class);
     private final HksKunyeAllocation allocation = mock(HksKunyeAllocation.class);
+    private final HksProductMapping productMapping = mock(HksProductMapping.class);
+    private final HksNotification inputNotification = mock(HksNotification.class);
+    private final Product physicalProduct = mock(Product.class);
+    private final OfficialProduct officialProduct = mock(OfficialProduct.class);
+    private final OfficialProductVariant officialVariant = mock(OfficialProductVariant.class);
     private final UUID allocationId = UUID.randomUUID();
 
     {
@@ -49,6 +57,17 @@ class HksRusumCalculationServiceTests {
         when(allocation.getId()).thenReturn(allocationId);
         when(allocation.getOrganization()).thenReturn(organization);
         when(allocation.getAccount()).thenReturn(account);
+        when(productMapping.getId()).thenReturn(UUID.randomUUID());
+        when(productMapping.getHksProductId()).thenReturn("1");
+        when(productMapping.getHksVarietyId()).thenReturn("");
+        when(productMapping.getHksQuantityUnitId()).thenReturn("2");
+        when(productMapping.getOfficialProduct()).thenReturn(officialProduct);
+        when(productMapping.getOfficialVariant()).thenReturn(officialVariant);
+        when(officialProduct.getId()).thenReturn(UUID.randomUUID());
+        when(officialVariant.getId()).thenReturn(UUID.randomUUID());
+        when(officialVariant.getProduct()).thenReturn(officialProduct);
+        when(physicalProduct.getId()).thenReturn(UUID.randomUUID());
+        when(physicalProduct.getOfficialVariant()).thenReturn(officialVariant);
         when(assessments.findByOrganizationIdAndKunyeAllocationId(organizationId, allocationId)).thenReturn(Optional.empty());
         stubSaleItem(new BigDecimal("10.000"), new BigDecimal("100.0000"));
     }
@@ -58,7 +77,7 @@ class HksRusumCalculationServiceTests {
                 .thenReturn(Optional.empty());
         when(assessments.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        HksRusumAssessment result = service.assessNewAllocationNotification(allocation, payload("99"), null);
+        HksRusumAssessment result = assess(allocation, payload("99"), null);
 
         assertThat(result.getOutcome()).isEqualTo(HksRusumOutcome.NEEDS_REVIEW);
         assertThat(result.getReviewReason()).contains("99");
@@ -71,7 +90,7 @@ class HksRusumCalculationServiceTests {
                 .thenReturn(Optional.of(mapping));
         when(assessments.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        HksRusumAssessment result = service.assessNewAllocationNotification(allocation, payload("5"), null);
+        HksRusumAssessment result = assess(allocation, payload("5"), null);
 
         assertThat(result.getOutcome()).isEqualTo(HksRusumOutcome.NOT_APPLICABLE);
         assertThat(result.getExemptionReason()).isEqualTo(HksRusumTransactionClassification.EXEMPT_EXPORT);
@@ -87,7 +106,7 @@ class HksRusumCalculationServiceTests {
         stubTaxable("1");
         when(assessments.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        HksRusumAssessment result = service.assessNewAllocationNotification(allocation, payload("1", true), null);
+        HksRusumAssessment result = assess(allocation, payload("1", true), null);
 
         assertThat(result.getOutcome()).isEqualTo(HksRusumOutcome.NEEDS_REVIEW);
         assertThat(result.getReviewReason()).containsIgnoringCase("analysis");
@@ -98,10 +117,26 @@ class HksRusumCalculationServiceTests {
         stubTaxable("1");
         when(assessments.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        HksRusumAssessment result = service.assessNewAllocationNotification(allocation, payload("1"), null);
+        HksRusumAssessment result = assess(allocation, payload("1"), null);
 
         assertThat(result.getOutcome()).isEqualTo(HksRusumOutcome.NEEDS_REVIEW);
         assertThat(result.getReviewReason()).contains("workplace mapping");
+        verifyNoInteractions(rateSchedules);
+    }
+
+    @Test void taxableWithUnverifiedWorkplaceNeedsReviewInsteadOfAssumingOutsideHall() {
+        stubTaxable("1");
+        HksWorkplaceMapping workplace = mock(HksWorkplaceMapping.class);
+        when(workplace.getId()).thenReturn(UUID.randomUUID());
+        when(workplace.getExternalId()).thenReturn("WP-UNKNOWN");
+        when(workplace.getExternalWorkplaceType()).thenReturn("DEPO");
+        when(workplace.getRemoteVerificationStatus()).thenReturn(HksRemoteVerificationStatus.NOT_CHECKED);
+        when(assessments.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        HksRusumAssessment result = assess(allocation, payload("1"), workplace);
+
+        assertThat(result.getOutcome()).isEqualTo(HksRusumOutcome.NEEDS_REVIEW);
+        assertThat(result.getReviewReason()).containsIgnoringCase("location classification");
         verifyNoInteractions(rateSchedules);
     }
 
@@ -109,12 +144,13 @@ class HksRusumCalculationServiceTests {
         stubTaxable("1");
         HksWorkplaceMapping workplace = mock(HksWorkplaceMapping.class);
         when(workplace.getExternalId()).thenReturn("WP-1");
+        stubObservedWorkplace(workplace, "HAL_ICI_ISYERI");
         when(references.existsByOrganizationIdAndAccountIdAndDatasetAndExternalIdAndParentExternalIdAndCurrentlyObservedTrue(
                 organizationId, accountId, "HAL_ICI_ISYERI", "WP-1", "")).thenReturn(true);
         when(rateSchedules.findEffectiveOn(eq(HksRusumSaleLocation.IN_HALL), any())).thenReturn(Optional.empty());
         when(assessments.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        HksRusumAssessment result = service.assessNewAllocationNotification(allocation, payload("1"), workplace);
+        HksRusumAssessment result = assess(allocation, payload("1"), workplace);
 
         assertThat(result.getOutcome()).isEqualTo(HksRusumOutcome.NEEDS_REVIEW);
         assertThat(result.getReviewReason()).contains("IN_HALL");
@@ -124,13 +160,14 @@ class HksRusumCalculationServiceTests {
         stubTaxable("1");
         HksWorkplaceMapping workplace = mock(HksWorkplaceMapping.class);
         when(workplace.getExternalId()).thenReturn("WP-1");
+        stubObservedWorkplace(workplace, "HAL_ICI_ISYERI");
         when(references.existsByOrganizationIdAndAccountIdAndDatasetAndExternalIdAndParentExternalIdAndCurrentlyObservedTrue(
                 organizationId, accountId, "HAL_ICI_ISYERI", "WP-1", "")).thenReturn(true);
         when(rateSchedules.findEffectiveOn(eq(HksRusumSaleLocation.IN_HALL), any())).thenReturn(Optional.of(rate(HksRusumSaleLocation.IN_HALL, "1.0000")));
         stubSaleItem(new BigDecimal("10.000"), BigDecimal.ZERO);
         when(assessments.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        HksRusumAssessment result = service.assessNewAllocationNotification(allocation, payload("1"), workplace);
+        HksRusumAssessment result = assess(allocation, payload("1"), workplace);
 
         assertThat(result.getOutcome()).isEqualTo(HksRusumOutcome.NEEDS_REVIEW);
         assertThat(result.getReviewReason()).contains("unit price");
@@ -140,6 +177,7 @@ class HksRusumCalculationServiceTests {
         stubTaxable("1");
         HksWorkplaceMapping workplace = mock(HksWorkplaceMapping.class);
         when(workplace.getExternalId()).thenReturn("WP-1");
+        stubObservedWorkplace(workplace, "HAL_ICI_ISYERI");
         when(references.existsByOrganizationIdAndAccountIdAndDatasetAndExternalIdAndParentExternalIdAndCurrentlyObservedTrue(
                 organizationId, accountId, "HAL_ICI_ISYERI", "WP-1", "")).thenReturn(true);
         HksRusumRateSchedule rate = rate(HksRusumSaleLocation.IN_HALL, "1.0000");
@@ -147,7 +185,7 @@ class HksRusumCalculationServiceTests {
         stubSaleItem(new BigDecimal("10.000"), new BigDecimal("100.0000"));
         when(assessments.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        HksRusumAssessment result = service.assessNewAllocationNotification(allocation, payload("1"), workplace);
+        HksRusumAssessment result = assess(allocation, payload("1"), workplace);
 
         assertThat(result.getOutcome()).isEqualTo(HksRusumOutcome.CALCULATED);
         assertThat(result.getSaleLocation()).isEqualTo(HksRusumSaleLocation.IN_HALL);
@@ -158,10 +196,11 @@ class HksRusumCalculationServiceTests {
         assertThat(result.getLabDiscountEvaluated()).isTrue();
     }
 
-    @Test void taxableOutsideHallUsesTheOutsideHallRateWhenWorkplaceIsNotAnObservedInHallWorkplace() {
+    @Test void taxableOutsideHallUsesTheOutsideHallRateOnlyForAnObservedOutsideWorkplace() {
         stubTaxable("1");
         HksWorkplaceMapping workplace = mock(HksWorkplaceMapping.class);
         when(workplace.getExternalId()).thenReturn("WP-9");
+        stubObservedWorkplace(workplace, "DEPO");
         when(references.existsByOrganizationIdAndAccountIdAndDatasetAndExternalIdAndParentExternalIdAndCurrentlyObservedTrue(
                 organizationId, accountId, "HAL_ICI_ISYERI", "WP-9", "")).thenReturn(false);
         HksRusumRateSchedule rate = rate(HksRusumSaleLocation.OUTSIDE_HALL, "2.0000");
@@ -169,7 +208,7 @@ class HksRusumCalculationServiceTests {
         stubSaleItem(new BigDecimal("10.000"), new BigDecimal("100.0000"));
         when(assessments.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        HksRusumAssessment result = service.assessNewAllocationNotification(allocation, payload("1"), workplace);
+        HksRusumAssessment result = assess(allocation, payload("1"), workplace);
 
         assertThat(result.getOutcome()).isEqualTo(HksRusumOutcome.CALCULATED);
         assertThat(result.getSaleLocation()).isEqualTo(HksRusumSaleLocation.OUTSIDE_HALL);
@@ -184,6 +223,7 @@ class HksRusumCalculationServiceTests {
         stubTaxable("1");
         HksWorkplaceMapping workplace = mock(HksWorkplaceMapping.class);
         when(workplace.getExternalId()).thenReturn("WP-1");
+        stubObservedWorkplace(workplace, "HAL_ICI_ISYERI");
         when(references.existsByOrganizationIdAndAccountIdAndDatasetAndExternalIdAndParentExternalIdAndCurrentlyObservedTrue(
                 organizationId, accountId, "HAL_ICI_ISYERI", "WP-1", "")).thenReturn(true);
         when(rateSchedules.findEffectiveOn(eq(HksRusumSaleLocation.IN_HALL), any()))
@@ -203,8 +243,10 @@ class HksRusumCalculationServiceTests {
         when(allocation.getAllocatedQuantity()).thenReturn(new BigDecimal("6.000"));
         when(assessments.findByOrganizationIdAndKunyeAllocationId(organizationId, otherAllocationId)).thenReturn(Optional.empty());
 
-        HksRusumAssessment first = service.assessNewAllocationNotification(allocation, payload("1"), workplace);
-        HksRusumAssessment second = service.assessNewAllocationNotification(otherAllocation, payload("1"), workplace);
+        when(sharedSaleItem.getProduct()).thenReturn(physicalProduct);
+        when(sharedSaleItem.getId()).thenReturn(UUID.randomUUID());
+        HksRusumAssessment first = assess(allocation, payload("1"), workplace);
+        HksRusumAssessment second = assess(otherAllocation, payload("1"), workplace);
 
         assertThat(first.getTaxableBaseAmount()).isEqualByComparingTo("600.00");
         assertThat(second.getTaxableBaseAmount()).isEqualByComparingTo("400.00");
@@ -214,11 +256,27 @@ class HksRusumCalculationServiceTests {
         HksRusumAssessment existing = mock(HksRusumAssessment.class);
         when(assessments.findByOrganizationIdAndKunyeAllocationId(organizationId, allocationId)).thenReturn(Optional.of(existing));
 
-        HksRusumAssessment result = service.assessNewAllocationNotification(allocation, payload("1"), null);
+        assertThatThrownBy(() -> assess(allocation, payload("1"), null))
+                .isInstanceOf(HksConfigurationConflictException.class);
 
-        assertThat(result).isSameAs(existing);
-        verifyNoInteractions(classifications, rateSchedules, references);
         verify(assessments, never()).save(any());
+    }
+
+    @Test void sameFrozenInputsReuseAssessmentButChangedReplacementInputsAreRejected() {
+        HksRusumNotificationTypeClassification exempt = classification(HksRusumTransactionClassification.EXEMPT_EXPORT);
+        when(classifications.findByOrganizationIdAndAccountIdAndReferenceExternalId(organizationId, accountId, "5"))
+                .thenReturn(Optional.of(exempt));
+        when(assessments.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        HksRusumAssessment first = assess(allocation, payload("5"), null);
+        when(assessments.findByOrganizationIdAndKunyeAllocationId(organizationId, allocationId))
+                .thenReturn(Optional.of(first));
+
+        assertThat(assess(allocation, payload("5"), null)).isSameAs(first);
+        assertThatThrownBy(() -> assess(allocation, payload("6"), null))
+                .isInstanceOf(HksConfigurationConflictException.class);
+        assertThat(first.getInputNotification()).isSameAs(inputNotification);
+        assertThat(first.getInputEvidenceHash()).hasSize(64);
+        verify(assessments, times(1)).save(any());
     }
 
     @Test void reversingTwiceIsIdempotent() {
@@ -374,6 +432,24 @@ class HksRusumCalculationServiceTests {
         verifyNoInteractions(payloadVault);
     }
 
+    @Test void recomputeRejectsChangedFrozenMappingVersionBeforeDecryptingPayload() {
+        HksRusumAssessment currentAssessment = HksRusumAssessment.needsReview(
+                organization, account, allocation, "pending");
+        when(assessments.findForUpdateByKunyeAllocationId(allocationId, organizationId))
+                .thenReturn(Optional.of(currentAssessment));
+        HksNotification notification = mock(HksNotification.class);
+        HksProductMapping changed = mock(HksProductMapping.class);
+        when(notification.getProductMapping()).thenReturn(changed);
+        when(notification.getProductMappingVersion()).thenReturn(1L);
+        when(changed.getVersion()).thenReturn(2L);
+
+        assertThatThrownBy(() -> service.recompute(organizationId, allocation, notification))
+                .isInstanceOf(HksInvalidRequestException.class)
+                .hasMessageContaining("mapping evidence changed");
+
+        verifyNoInteractions(payloadVault);
+    }
+
     @Test void recomputeRejectsAReversedAssessment() {
         HksRusumAssessment current = HksRusumAssessment.needsReview(organization, account, allocation, "pending");
         current.reverse("sale cancelled", Instant.now());
@@ -392,6 +468,8 @@ class HksRusumCalculationServiceTests {
 
     private void stubSaleItem(BigDecimal allocatedQuantity, BigDecimal unitPrice) {
         SaleItem saleItem = mock(SaleItem.class);
+        when(saleItem.getId()).thenReturn(UUID.randomUUID());
+        when(saleItem.getProduct()).thenReturn(physicalProduct);
         when(saleItem.getUnitPrice()).thenReturn(unitPrice);
         when(allocation.getAllocatedQuantity()).thenReturn(allocatedQuantity);
         when(allocation.getSaleItem()).thenReturn(saleItem);
@@ -416,5 +494,16 @@ class HksRusumCalculationServiceTests {
         HksNotificationPayload.Goods goods = new HksNotificationPayload.Goods(
                 sendToAnalysis, null, null, "1", BigDecimal.TEN, null, null, "2", null, null, null, null);
         return new HksNotificationPayload(goods, notificationTypeId, null, null, null, null, null);
+    }
+
+    private void stubObservedWorkplace(HksWorkplaceMapping workplace, String type) {
+        when(workplace.getId()).thenReturn(UUID.randomUUID());
+        when(workplace.getExternalWorkplaceType()).thenReturn(type);
+        when(workplace.getRemoteVerificationStatus()).thenReturn(HksRemoteVerificationStatus.OBSERVED);
+    }
+
+    private HksRusumAssessment assess(HksKunyeAllocation target, HksNotificationPayload payload,
+            HksWorkplaceMapping workplace) {
+        return service.assessNewAllocationNotification(target, payload, workplace, productMapping, inputNotification);
     }
 }
