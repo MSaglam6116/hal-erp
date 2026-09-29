@@ -5,13 +5,10 @@ import com.halerp.backend.einvoice.api.dto.EInvoiceRoutingDecisionResponse;
 import com.halerp.backend.einvoice.api.dto.EInvoiceSubmissionResponse;
 import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.domain.EInvoiceDocumentType;
-import com.halerp.backend.einvoice.domain.EInvoiceSubmissionStatus;
 import com.halerp.backend.einvoice.domain.EInvoiceTaxpayerCheck;
 import com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository;
 import com.halerp.backend.einvoice.persistence.EInvoiceNumberAllocator;
-import com.halerp.backend.einvoice.persistence.EInvoiceSubmissionRepository;
 import com.halerp.backend.sale.domain.Sale;
-import com.halerp.backend.sale.domain.SaleStatus;
 import com.halerp.backend.sale.persistence.SaleRepository;
 import com.halerp.backend.shared.security.CurrentUser;
 import org.springframework.stereotype.Service;
@@ -32,20 +29,20 @@ public class SaleEInvoiceIssuanceService {
 
     private final SaleRepository saleRepository;
     private final EInvoiceAccountRepository accountRepository;
-    private final EInvoiceSubmissionRepository submissionRepository;
+    private final EInvoiceSaleIssuanceReservationService reservationService;
     private final EInvoiceTaxpayerService taxpayerService;
     private final EInvoiceSubmissionService submissionService;
     private final EInvoiceNumberAllocator numberAllocator;
     private final CurrentUser currentUser;
 
     public SaleEInvoiceIssuanceService(SaleRepository saleRepository, EInvoiceAccountRepository accountRepository,
-                                       EInvoiceSubmissionRepository submissionRepository,
+                                       EInvoiceSaleIssuanceReservationService reservationService,
                                        EInvoiceTaxpayerService taxpayerService,
                                        EInvoiceSubmissionService submissionService,
                                        EInvoiceNumberAllocator numberAllocator, CurrentUser currentUser) {
         this.saleRepository = saleRepository;
         this.accountRepository = accountRepository;
-        this.submissionRepository = submissionRepository;
+        this.reservationService = reservationService;
         this.taxpayerService = taxpayerService;
         this.submissionService = submissionService;
         this.numberAllocator = numberAllocator;
@@ -62,36 +59,33 @@ public class SaleEInvoiceIssuanceService {
     }
 
     public EInvoiceSubmissionResponse issue(UUID saleId, String contentBase64) {
-        Sale sale = getSale(saleId);
-        if (sale.getStatus() != SaleStatus.COMPLETED) {
-            throw new EInvoiceInvalidRequestException("Fatura yalnızca tamamlanmış bir satış için kesilebilir");
-        }
         UUID organizationId = currentUser.organizationId();
-        submissionRepository.findFirstByOrganizationIdAndSaleIdOrderByCreatedAtDesc(organizationId, saleId)
-                .filter(existing -> existing.getStatus() != EInvoiceSubmissionStatus.FAILED
-                        && existing.getStatus() != EInvoiceSubmissionStatus.CANCELLED)
-                .ifPresent(existing -> { throw new EInvoiceConfigurationConflictException(
-                        "Bu satış için zaten bir e-belge gönderimi mevcut (" + existing.getInvoiceNumber() + ")"); });
-
         byte[] content;
         try { content = Base64.getDecoder().decode(contentBase64); }
         catch (IllegalArgumentException exception) {
             throw new EInvoiceInvalidRequestException("Invoice content must be valid Base64");
         }
-
         EInvoiceAccount account = defaultAccount();
-        String identifier = customerIdentifier(sale.getCustomer());
-        EInvoiceTaxpayerCheck check = taxpayerService.check(account, identifier);
-        EInvoiceDocumentType documentType = check.isRegistered() ? EInvoiceDocumentType.EFATURA : EInvoiceDocumentType.EARSIV;
-        String receiverAlias = documentType == EInvoiceDocumentType.EFATURA ? check.getGibAlias() : null;
+        EInvoiceSaleIssuanceReservationService.Reservation reservation = reservationService.reserve(saleId);
+        EInvoiceDocumentType documentType;
+        String receiverAlias;
+        String invoiceNumber;
+        try {
+            String identifier = reservation.customerIdentifier();
+            EInvoiceTaxpayerCheck check = taxpayerService.check(account, identifier);
+            documentType = check.isRegistered()
+                    ? EInvoiceDocumentType.EFATURA : EInvoiceDocumentType.EARSIV;
+            receiverAlias = documentType == EInvoiceDocumentType.EFATURA ? check.getGibAlias() : null;
 
-        int year = LocalDate.now().getYear();
-        String series = documentType == EInvoiceDocumentType.EFATURA ? EFATURA_SERIES : EARSIV_SERIES;
-        String invoiceNumber = numberAllocator.next(organizationId, series, year);
-        String invoiceUuid = UUID.randomUUID().toString();
-
-        return submissionService.issue(account, documentType, saleId, invoiceNumber, invoiceUuid, identifier,
-                receiverAlias, content);
+            int year = LocalDate.now().getYear();
+            String series = documentType == EInvoiceDocumentType.EFATURA ? EFATURA_SERIES : EARSIV_SERIES;
+            invoiceNumber = numberAllocator.next(organizationId, series, year);
+        } catch (RuntimeException exception) {
+            reservationService.release(saleId, reservation.token());
+            throw exception;
+        }
+        return submissionService.issueReserved(account, documentType, saleId, reservation.token(), invoiceNumber,
+                UUID.randomUUID().toString(), reservation.customerIdentifier(), receiverAlias, content);
     }
 
     private EInvoiceAccount defaultAccount() {

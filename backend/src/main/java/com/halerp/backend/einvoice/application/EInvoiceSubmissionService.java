@@ -26,16 +26,20 @@ public class EInvoiceSubmissionService {
     private final EInvoiceCredentialVault vault;
     private final EInvoiceProviderPort provider;
     private final EInvoiceSubmissionWriter writer;
+    private final EInvoiceSaleIssuanceReservationService reservationService;
     private final CurrentUser currentUser;
     public EInvoiceSubmissionService(EInvoiceAccountRepository accountRepository,
                                      EInvoiceSubmissionRepository submissionRepository,
                                      EInvoiceCredentialVault vault, EInvoiceProviderPort provider,
-                                     EInvoiceSubmissionWriter writer, CurrentUser currentUser) {
+                                     EInvoiceSubmissionWriter writer,
+                                     EInvoiceSaleIssuanceReservationService reservationService,
+                                     CurrentUser currentUser) {
         this.accountRepository = accountRepository;
         this.submissionRepository = submissionRepository;
         this.vault = vault;
         this.provider = provider;
         this.writer = writer;
+        this.reservationService = reservationService;
         this.currentUser = currentUser;
     }
 
@@ -51,20 +55,40 @@ public class EInvoiceSubmissionService {
         catch (IllegalArgumentException exception) {
             throw new EInvoiceInvalidRequestException("Invoice content must be valid Base64");
         }
-        return issue(account, EInvoiceDocumentType.EFATURA, null, request.invoiceNumber(), request.invoiceUuid(),
-                request.receiverVkn(), request.receiverAlias(), content);
+        EInvoiceSubmission submission = writer.createPending(account, EInvoiceDocumentType.EFATURA,
+                request.invoiceNumber(), request.invoiceUuid(), request.receiverVkn(), request.receiverAlias());
+        return send(authentication(account), account, submission, EInvoiceDocumentType.EFATURA,
+                request.invoiceNumber(), request.invoiceUuid(), request.receiverVkn(), request.receiverAlias(), content);
     }
 
     /**
      * Shared by the standalone test flow above and {@code SaleEInvoiceIssuanceService}. {@code content}
      * is the caller-supplied UBL-TR invoice XML/zip; this service does not generate it.
      */
-    public EInvoiceSubmissionResponse issue(EInvoiceAccount account, EInvoiceDocumentType documentType, UUID saleId,
-                                            String invoiceNumber, String invoiceUuid, String receiverVkn,
-                                            String receiverAlias, byte[] content) {
-        EInvoiceSubmission submission = writer.createPending(account, documentType, saleId, invoiceNumber,
-                invoiceUuid, receiverVkn, receiverAlias);
-        EInvoiceProviderAuthentication authentication = authentication(account);
+    public EInvoiceSubmissionResponse issueReserved(EInvoiceAccount account, EInvoiceDocumentType documentType,
+                                                     UUID saleId, UUID reservationToken, String invoiceNumber,
+                                                     String invoiceUuid, String receiverVkn, String receiverAlias,
+                                                     byte[] content) {
+        EInvoiceProviderAuthentication authentication;
+        EInvoiceSubmission submission;
+        try {
+            authentication = authentication(account);
+            submission = writer.createPendingReserved(account, documentType, saleId,
+                    reservationToken, invoiceNumber, invoiceUuid, receiverVkn, receiverAlias);
+        } catch (RuntimeException exception) {
+            reservationService.release(saleId, reservationToken);
+            throw exception;
+        }
+        return send(authentication, account, submission, documentType, invoiceNumber, invoiceUuid, receiverVkn,
+                receiverAlias, content);
+    }
+
+    private EInvoiceSubmissionResponse send(EInvoiceProviderAuthentication authentication,
+                                            EInvoiceAccount account,
+                                            EInvoiceSubmission submission,
+                                            EInvoiceDocumentType documentType, String invoiceNumber,
+                                            String invoiceUuid, String receiverVkn, String receiverAlias,
+                                            byte[] content) {
         try {
             if (documentType == EInvoiceDocumentType.EFATURA) {
                 provider.sendInvoice(authentication, new EInvoiceProviderPort.SendInvoiceCommand(

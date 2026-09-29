@@ -7,7 +7,11 @@ import com.halerp.backend.einvoice.api.dto.EInvoiceSubmissionResponse;
 import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.domain.EInvoiceDocumentType;
 import com.halerp.backend.einvoice.domain.EInvoiceSubmission;
+import com.halerp.backend.einvoice.persistence.EInvoiceSaleIssuanceReservationRepository;
 import com.halerp.backend.einvoice.persistence.EInvoiceSubmissionRepository;
+import com.halerp.backend.sale.domain.Sale;
+import com.halerp.backend.sale.domain.SaleStatus;
+import com.halerp.backend.sale.persistence.SaleRepository;
 import com.halerp.backend.shared.security.CurrentUser;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -21,17 +25,61 @@ import java.util.UUID;
 @Service
 public class EInvoiceSubmissionWriter {
     private final EInvoiceSubmissionRepository repository;
+    private final EInvoiceSaleIssuanceReservationRepository reservationRepository;
+    private final SaleRepository saleRepository;
     private final CurrentUser currentUser;
     private final AuditService auditService;
-    public EInvoiceSubmissionWriter(EInvoiceSubmissionRepository repository, CurrentUser currentUser,
+    public EInvoiceSubmissionWriter(EInvoiceSubmissionRepository repository,
+                                    EInvoiceSaleIssuanceReservationRepository reservationRepository,
+                                    SaleRepository saleRepository, CurrentUser currentUser,
                                     AuditService auditService) {
-        this.repository = repository; this.currentUser = currentUser; this.auditService = auditService;
+        this.repository = repository;
+        this.reservationRepository = reservationRepository;
+        this.saleRepository = saleRepository;
+        this.currentUser = currentUser;
+        this.auditService = auditService;
     }
 
     @Transactional
-    public EInvoiceSubmission createPending(EInvoiceAccount account, EInvoiceDocumentType documentType, UUID saleId,
+    public EInvoiceSubmission createPending(EInvoiceAccount account, EInvoiceDocumentType documentType,
                                             String invoiceNumber, String invoiceUuid, String receiverVkn,
                                             String receiverAlias) {
+        requireAccountOrganization(account);
+        return persistPending(account, documentType, null, invoiceNumber, invoiceUuid, receiverVkn, receiverAlias);
+    }
+
+    @Transactional
+    public EInvoiceSubmission createPendingReserved(EInvoiceAccount account, EInvoiceDocumentType documentType,
+                                                    UUID saleId, UUID reservationToken, String invoiceNumber,
+                                                    String invoiceUuid, String receiverVkn, String receiverAlias) {
+        UUID organizationId = currentUser.organizationId();
+        requireAccountOrganization(account);
+        Sale sale = saleRepository.findByIdForUpdate(saleId)
+                .orElseThrow(EInvoiceResourceNotFoundException::new);
+        if (!sale.getOrganization().getId().equals(organizationId)) {
+            throw new EInvoiceResourceNotFoundException();
+        }
+        if (sale.getStatus() != SaleStatus.COMPLETED) {
+            throw new EInvoiceInvalidRequestException("Fatura yalnızca tamamlanmış bir satış için kesilebilir");
+        }
+        var reservation = reservationRepository.findBySaleIdAndOrganizationIdAndReservationToken(
+                        saleId, organizationId, reservationToken)
+                .orElseThrow(() -> new EInvoiceConfigurationConflictException(
+                        "Bu satış için geçerli bir e-belge gönderim rezervasyonu bulunamadı"));
+        repository.findFirstByOrganizationIdAndSaleIdAndStatusNotInOrderByCreatedAtDesc(
+                        organizationId, saleId, EInvoiceSaleIssuanceReservationService.TERMINAL_STATUSES)
+                .ifPresent(existing -> { throw EInvoiceSaleIssuanceReservationService
+                        .currentSubmissionConflict(existing.getInvoiceNumber()); });
+
+        EInvoiceSubmission submission = persistPending(account, documentType, saleId, invoiceNumber,
+                invoiceUuid, receiverVkn, receiverAlias);
+        reservationRepository.delete(reservation);
+        return submission;
+    }
+
+    private EInvoiceSubmission persistPending(EInvoiceAccount account, EInvoiceDocumentType documentType,
+                                              UUID saleId, String invoiceNumber, String invoiceUuid,
+                                              String receiverVkn, String receiverAlias) {
         UUID organizationId = currentUser.organizationId();
         if (repository.existsByOrganizationIdAndInvoiceNumber(organizationId, invoiceNumber)) {
             throw new EInvoiceConfigurationConflictException(
@@ -42,7 +90,7 @@ public class EInvoiceSubmissionWriter {
         try { submission = repository.saveAndFlush(submission); }
         catch (DataIntegrityViolationException exception) {
             throw new EInvoiceConfigurationConflictException(
-                    "An e-Invoice submission with this invoice number already exists");
+                    "An e-Invoice submission with this invoice number or sale lifecycle already exists");
         }
         auditService.record(organizationId, null, AuditEntityType.EINVOICE_SUBMISSION, submission.getId(),
                 AuditAction.CREATE, Map.of("invoiceNumber", submission.getInvoiceNumber(),
@@ -59,10 +107,13 @@ public class EInvoiceSubmissionWriter {
                 || !errorCategory.matches("[A-Z][A-Z0-9_]*"))) {
             throw new IllegalArgumentException("Invalid e-invoice audit failure category");
         }
-        EInvoiceSubmission submission = repository.findByIdForUpdate(submissionId, organizationId)
-                .orElseThrow(EInvoiceResourceNotFoundException::new);
+        EInvoiceSubmission submission = findForLifecycleUpdate(submissionId, organizationId);
         submission.recordSendAttempt(accepted, Instant.now(), errorCategory, errorMessage, webKey);
-        repository.save(submission);
+        try { repository.saveAndFlush(submission); }
+        catch (DataIntegrityViolationException exception) {
+            throw new EInvoiceConfigurationConflictException(
+                    "Bu satış için başka bir güncel e-belge yaşam döngüsü mevcut");
+        }
         Map<String, Object> metadata = new HashMap<>();
         metadata.put("status", submission.getStatus());
         metadata.put("attemptCount", submission.getAttemptCount());
@@ -76,10 +127,13 @@ public class EInvoiceSubmissionWriter {
     public EInvoiceSubmissionResponse recordStatus(UUID submissionId, String statusCode, String statusDescription,
                                                    String webKey) {
         UUID organizationId = currentUser.organizationId();
-        EInvoiceSubmission submission = repository.findByIdForUpdate(submissionId, organizationId)
-                .orElseThrow(EInvoiceResourceNotFoundException::new);
+        EInvoiceSubmission submission = findForLifecycleUpdate(submissionId, organizationId);
         submission.recordStatus(Instant.now(), statusCode, statusDescription, webKey);
-        repository.save(submission);
+        try { repository.saveAndFlush(submission); }
+        catch (DataIntegrityViolationException exception) {
+            throw new EInvoiceConfigurationConflictException(
+                    "Bu satış için başka bir güncel e-belge yaşam döngüsü mevcut");
+        }
         auditService.record(organizationId, null, AuditEntityType.EINVOICE_SUBMISSION, submissionId,
                 AuditAction.VERIFY, Map.of("status", submission.getStatus(),
                         "statusCode", statusCode == null ? "" : statusCode));
@@ -89,13 +143,32 @@ public class EInvoiceSubmissionWriter {
     @Transactional
     public EInvoiceSubmissionResponse recordCancellation(UUID submissionId, String reason) {
         UUID organizationId = currentUser.organizationId();
-        EInvoiceSubmission submission = repository.findByIdForUpdate(submissionId, organizationId)
-                .orElseThrow(EInvoiceResourceNotFoundException::new);
+        EInvoiceSubmission submission = findForLifecycleUpdate(submissionId, organizationId);
         submission.cancel(Instant.now(), reason);
-        repository.save(submission);
+        repository.saveAndFlush(submission);
         auditService.record(organizationId, null, AuditEntityType.EINVOICE_SUBMISSION, submissionId,
                 AuditAction.CANCEL, Map.of("reason", reason == null ? "" : reason));
         return toResponse(submission);
+    }
+
+    private EInvoiceSubmission findForLifecycleUpdate(UUID submissionId, UUID organizationId) {
+        EInvoiceSubmission current = repository.findByIdAndOrganizationId(submissionId, organizationId)
+                .orElseThrow(EInvoiceResourceNotFoundException::new);
+        if (current.getSaleId() != null) {
+            Sale sale = saleRepository.findByIdForUpdate(current.getSaleId())
+                    .orElseThrow(EInvoiceResourceNotFoundException::new);
+            if (!sale.getOrganization().getId().equals(organizationId)) {
+                throw new EInvoiceResourceNotFoundException();
+            }
+        }
+        return repository.findByIdForUpdate(submissionId, organizationId)
+                .orElseThrow(EInvoiceResourceNotFoundException::new);
+    }
+
+    private void requireAccountOrganization(EInvoiceAccount account) {
+        if (!account.getOrganization().getId().equals(currentUser.organizationId())) {
+            throw new EInvoiceResourceNotFoundException();
+        }
     }
 
     static EInvoiceSubmissionResponse toResponse(EInvoiceSubmission submission) {

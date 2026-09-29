@@ -9,8 +9,10 @@ import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.domain.EInvoiceDocumentType;
 import com.halerp.backend.einvoice.domain.EInvoiceSubmission;
 import com.halerp.backend.einvoice.persistence.EInvoiceSubmissionRepository;
+import com.halerp.backend.einvoice.persistence.EInvoiceSaleIssuanceReservationRepository;
 import com.halerp.backend.organization.domain.Organization;
 import com.halerp.backend.shared.security.CurrentUser;
+import com.halerp.backend.sale.persistence.SaleRepository;
 import com.halerp.backend.user.domain.AppUser;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +32,9 @@ import static org.mockito.Mockito.*;
 /** Real writer-to-audit contract, with mocked persistence and no provider/application context. */
 class EInvoiceSubmissionWriterAuditTests {
     private final EInvoiceSubmissionRepository submissions = mock(EInvoiceSubmissionRepository.class);
+    private final EInvoiceSaleIssuanceReservationRepository reservations =
+            mock(EInvoiceSaleIssuanceReservationRepository.class);
+    private final SaleRepository sales = mock(SaleRepository.class);
     private final AuditEventRepository events = mock(AuditEventRepository.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final EntityManager entityManager = mock(EntityManager.class);
@@ -38,8 +43,8 @@ class EInvoiceSubmissionWriterAuditTests {
     private final UUID organizationId = UUID.randomUUID();
     private final UUID actorId = UUID.randomUUID();
     private final UUID submissionId = UUID.randomUUID();
-    private final EInvoiceSubmissionWriter writer = new EInvoiceSubmissionWriter(submissions, currentUser,
-            new AuditService(events, currentUser, entityManager));
+    private final EInvoiceSubmissionWriter writer = new EInvoiceSubmissionWriter(submissions, reservations, sales,
+            currentUser, new AuditService(events, currentUser, entityManager));
 
     @BeforeEach void setUp() {
         when(currentUser.organizationId()).thenReturn(organizationId);
@@ -47,6 +52,7 @@ class EInvoiceSubmissionWriterAuditTests {
         when(currentUser.userId()).thenReturn(actorId);
         when(organization.getId()).thenReturn(organizationId);
         when(account.getId()).thenReturn(UUID.randomUUID());
+        when(account.getOrganization()).thenReturn(organization);
         when(entityManager.getReference(Organization.class, organizationId)).thenReturn(organization);
         when(entityManager.getReference(AppUser.class, actorId)).thenReturn(mock(AppUser.class));
         when(submissions.saveAndFlush(any(EInvoiceSubmission.class))).thenAnswer(invocation -> {
@@ -58,7 +64,7 @@ class EInvoiceSubmissionWriterAuditTests {
 
     @Test void pendingCreationAuditsOnlyIdentityForBothDocumentTypes() {
         for (EInvoiceDocumentType type : EInvoiceDocumentType.values()) {
-            writer.createPending(account, type, UUID.randomUUID(), "IZI2026000000001",
+            writer.createPending(account, type, "IZI2026000000001",
                     UUID.randomUUID().toString(), "2222222222", "urn:mail:fixture");
         }
 
@@ -133,9 +139,10 @@ class EInvoiceSubmissionWriterAuditTests {
     }
 
     private EInvoiceSubmission submission(EInvoiceDocumentType type) {
-        EInvoiceSubmission submission = new EInvoiceSubmission(organization, account, type, UUID.randomUUID(),
+        EInvoiceSubmission submission = new EInvoiceSubmission(organization, account, type, null,
                 "IZI2026000000001", UUID.randomUUID().toString(), "2222222222", "urn:mail:fixture");
         ReflectionTestUtils.setField(submission, "id", submissionId);
+        when(submissions.findByIdAndOrganizationId(submissionId, organizationId)).thenReturn(Optional.of(submission));
         when(submissions.findByIdForUpdate(submissionId, organizationId)).thenReturn(Optional.of(submission));
         return submission;
     }

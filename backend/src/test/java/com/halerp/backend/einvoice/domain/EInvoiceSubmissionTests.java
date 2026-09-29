@@ -36,6 +36,17 @@ class EInvoiceSubmissionTests {
         assertThat(submission.getSentAt()).isNull();
     }
 
+    @Test void retryAttemptsRemainOnTheSameLogicalSubmission() {
+        UUID originalId = submission.getId();
+        submission.recordSendAttempt(false, Instant.now(), "HTTP_ERROR", "first failure", null);
+        submission.recordSendAttempt(true, Instant.now(), null, null, null);
+
+        assertThat(submission.getId()).isEqualTo(originalId);
+        assertThat(submission.getAttemptCount()).isEqualTo(2);
+        assertThat(submission.getStatus()).isEqualTo(EInvoiceSubmissionStatus.PROCESSING);
+        assertThat(submission.getLastErrorCategory()).isNull();
+    }
+
     @Test void gibCode1300MeansSuccessAndTerminalErrorCodesMeanFailed() {
         submission.recordSendAttempt(true, Instant.now(), null, null, null);
         submission.recordStatus(Instant.now(), "1300", "BASARIYLA TAMAMLANDI", null);

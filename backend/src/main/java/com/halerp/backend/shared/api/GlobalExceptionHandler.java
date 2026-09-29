@@ -242,6 +242,12 @@ public class GlobalExceptionHandler {
         return response(status, "İzibiz isteği tamamlanamadı (" + exception.category().name() + ")", request, Map.of());
     }
 
+    @ExceptionHandler(com.halerp.backend.einvoice.application.EInvoiceConfigurationConflictException.class)
+    public ResponseEntity<ApiErrorResponse> handleEInvoiceConfigurationConflict(RuntimeException exception,
+                                                                                 HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, exception.getMessage(), request, Map.of());
+    }
+
     @ExceptionHandler(com.halerp.backend.einvoice.application.EInvoiceInvalidRequestException.class)
     public ResponseEntity<ApiErrorResponse> handleEInvoiceInvalidRequest(RuntimeException exception,
                                                                           HttpServletRequest request) {
