@@ -105,10 +105,7 @@ public class BranchService {
 
     @Transactional
     public BranchResponse updateActive(UUID id, boolean active) {
-        Branch existing = getBranch(id);
-        companyService.getCompanyForUpdate(existing.getCompany().getId());
-        Branch branch = branchRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new BranchNotFoundException(id));
+        Branch branch = lockBranchInHierarchyOrder(id);
         if (branch.isActive() == active) return toResponse(branch);
         if (active && !branch.getCompany().isActive()) {
             throw new OrganizationStructureConflictException(
@@ -126,9 +123,7 @@ public class BranchService {
 
     @Transactional
     public BranchResponse updateOperatingMode(UUID id, UpdateOperatingModeRequest request) {
-        Branch branch = branchRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new BranchNotFoundException(id));
-        companyService.getCompanyForUpdate(branch.getCompany().getId());
+        Branch branch = lockBranchInHierarchyOrder(id);
         var previousPolicy = branch.getOperatingModePolicy();
         var previousDefault = branch.getDefaultBusinessMode();
         try {
@@ -144,6 +139,21 @@ public class BranchService {
                         "fromDefaultBusinessMode", previousDefault,
                         "toDefaultBusinessMode", branch.getDefaultBusinessMode()));
         return toResponse(branch);
+    }
+
+    /** Organization hierarchy mutations lock parent before child: company -> branch. */
+    private Branch lockBranchInHierarchyOrder(UUID id) {
+        Branch observedBranch = getBranch(id);
+        Company lockedCompany = companyService.getCompanyForUpdate(observedBranch.getCompany().getId());
+        Branch lockedBranch = branchRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new BranchNotFoundException(id));
+        if (!lockedCompany.getId().equals(lockedBranch.getCompany().getId())
+                || !lockedCompany.getOrganization().getId().equals(
+                        lockedBranch.getCompany().getOrganization().getId())) {
+            throw new OrganizationStructureConflictException(
+                    "Şubenin şirket ilişkisi işlem sırasında değişti. İşlemi yeniden deneyin.");
+        }
+        return lockedBranch;
     }
 
     private void ensureDeactivationAllowed(Branch branch) {
