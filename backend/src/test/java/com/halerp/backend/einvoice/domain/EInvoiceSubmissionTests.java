@@ -81,19 +81,82 @@ class EInvoiceSubmissionTests {
     @Test void cancellingASuccessfulEarsivInvoiceMarksItCancelled() {
         EInvoiceSubmission earsiv = earsiv("EAR2026000000003", "uuid-5");
         earsiv.recordSendAttempt(true, Instant.now(), null, null, "web-key-3");
-        earsiv.cancel(Instant.now(), "customer requested a cancellation");
+        UUID token = UUID.randomUUID();
+        earsiv.reserveCancellation(Instant.now(), "customer requested a cancellation", token);
+        assertThat(earsiv.getStatus()).isEqualTo(EInvoiceSubmissionStatus.CANCELLATION_PENDING);
+        earsiv.completeCancellation(Instant.now(), token);
         assertThat(earsiv.getStatus()).isEqualTo(EInvoiceSubmissionStatus.CANCELLED);
         assertThat(earsiv.getGibStatusDescription()).isEqualTo("customer requested a cancellation");
     }
 
     @Test void anEfaturaSubmissionCannotBeCancelledThroughTheArchiveFlow() {
         submission.recordSendAttempt(true, Instant.now(), null, null, null);
-        assertThatThrownBy(() -> submission.cancel(Instant.now(), "reason")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> submission.reserveCancellation(Instant.now(), "reason", UUID.randomUUID()))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test void aPendingEarsivSubmissionCannotBeCancelledBeforeItEverSucceeded() {
         EInvoiceSubmission earsiv = earsiv("EAR2026000000004", "uuid-6");
-        assertThatThrownBy(() -> earsiv.cancel(Instant.now(), "reason")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> earsiv.reserveCancellation(Instant.now(), "reason", UUID.randomUUID()))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test void onlyTheClaimOwnerCanCompleteOrReleaseCancellation() {
+        EInvoiceSubmission earsiv = earsiv("EAR2026000000006", "uuid-9");
+        earsiv.recordSendAttempt(true, Instant.now(), null, null, "web-key");
+        UUID owner = UUID.randomUUID();
+        earsiv.reserveCancellation(Instant.now(), "reason", owner);
+
+        assertThatThrownBy(() -> earsiv.completeCancellation(Instant.now(), UUID.randomUUID()))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> earsiv.releaseCancellation(UUID.randomUUID()))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(earsiv.getStatus()).isEqualTo(EInvoiceSubmissionStatus.CANCELLATION_PENDING);
+        assertThat(earsiv.getCancellationToken()).isEqualTo(owner);
+    }
+
+    @Test void explicitRejectionReleasesTheClaimButUncertainOutcomeRetainsIt() {
+        EInvoiceSubmission rejected = successfulEarsiv("EAR2026000000007", "uuid-10");
+        UUID rejectedToken = UUID.randomUUID();
+        rejected.reserveCancellation(Instant.now(), "reason", rejectedToken);
+        rejected.rejectCancellation(rejectedToken, "BUSINESS_ERROR", "rejected");
+        assertThat(rejected.getStatus()).isEqualTo(EInvoiceSubmissionStatus.SUCCESS);
+        assertThat(rejected.getCancellationToken()).isNull();
+
+        EInvoiceSubmission uncertain = successfulEarsiv("EAR2026000000008", "uuid-11");
+        UUID uncertainToken = UUID.randomUUID();
+        uncertain.reserveCancellation(Instant.now(), "reason", uncertainToken);
+        uncertain.recordCancellationUncertain(Instant.now(), uncertainToken, "TIMEOUT", "uncertain");
+        assertThat(uncertain.getStatus()).isEqualTo(EInvoiceSubmissionStatus.CANCELLATION_PENDING);
+        assertThat(uncertain.getCancellationToken()).isEqualTo(uncertainToken);
+    }
+
+    @Test void cancellationReasonUsesOneThreeHundredCharacterContractWithoutTruncation() {
+        EInvoiceSubmission earsiv = successfulEarsiv("EAR2026000000009", "uuid-12");
+        String maximum = "İ".repeat(EInvoiceCancellationReason.MAX_LENGTH);
+        earsiv.reserveCancellation(Instant.now(), maximum, UUID.randomUUID());
+        assertThat(earsiv.getCancellationReason()).isEqualTo(maximum);
+
+        EInvoiceSubmission tooLong = successfulEarsiv("EAR2026000000010", "uuid-13");
+        assertThatThrownBy(() -> tooLong.reserveCancellation(Instant.now(), maximum + "X", UUID.randomUUID()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("300");
+        assertThatThrownBy(() -> tooLong.reserveCancellation(
+                Instant.now(), "<script>unsafe</script>", UUID.randomUUID()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("invalid characters");
+        assertThatThrownBy(() -> tooLong.reserveCancellation(
+                Instant.now(), "\u0000reason", UUID.randomUUID()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("invalid characters");
+    }
+
+    @Test void cancellationClaimBlocksFurtherSendAttempts() {
+        EInvoiceSubmission earsiv = successfulEarsiv("EAR2026000000011", "uuid-14");
+        earsiv.reserveCancellation(Instant.now(), "reason", UUID.randomUUID());
+
+        assertThatThrownBy(() -> earsiv.recordSendAttempt(true, Instant.now(), null, null, "web-key"))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test void efaturaRequiresAReceiverAliasButEarsivDoesNot() {
@@ -113,5 +176,10 @@ class EInvoiceSubmissionTests {
     private static EInvoiceSubmission earsiv(String invoiceNumber, String uuid) {
         return new EInvoiceSubmission(mock(Organization.class), mock(EInvoiceAccount.class),
                 EInvoiceDocumentType.EARSIV, UUID.randomUUID(), invoiceNumber, uuid, "33333333333", null);
+    }
+    private static EInvoiceSubmission successfulEarsiv(String invoiceNumber, String uuid) {
+        EInvoiceSubmission submission = earsiv(invoiceNumber, uuid);
+        submission.recordSendAttempt(true, Instant.now(), null, null, "web-key");
+        return submission;
     }
 }

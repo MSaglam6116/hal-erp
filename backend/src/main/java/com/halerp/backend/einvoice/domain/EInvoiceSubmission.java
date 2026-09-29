@@ -33,6 +33,10 @@ public class EInvoiceSubmission {
     @Column(name = "attempt_count", nullable = false) private int attemptCount;
     @Column(name = "sent_at") private Instant sentAt;
     @Column(name = "last_checked_at") private Instant lastCheckedAt;
+    @Column(name = "cancellation_token") private UUID cancellationToken;
+    @Column(name = "cancellation_reason", length = EInvoiceCancellationReason.MAX_LENGTH)
+    private String cancellationReason;
+    @Column(name = "cancellation_requested_at") private Instant cancellationRequestedAt;
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
     @Column(name = "updated_at", nullable = false) private Instant updatedAt;
     @Version @Column(nullable = false) private long version;
@@ -61,6 +65,10 @@ public class EInvoiceSubmission {
 
     public void recordSendAttempt(boolean accepted, Instant now, String errorCategory, String errorMessage,
                                   String webKey) {
+        if (status == EInvoiceSubmissionStatus.CANCELLATION_PENDING
+                || status == EInvoiceSubmissionStatus.CANCELLED) {
+            throw new IllegalStateException("A cancellation lifecycle cannot accept another send attempt");
+        }
         attemptCount++;
         if (accepted) {
             // e-Fatura's acceptance only means it entered GİB's processing queue (confirmed later via
@@ -91,16 +99,62 @@ public class EInvoiceSubmission {
         // table the way GİB's e-Fatura codes are - see AGENTS.md docs/domain/REGULATORY_ASSUMPTIONS.md
         // once real e-Arşiv responses have been observed).
     }
-    public void cancel(Instant now, String reason) {
+    public void reserveCancellation(Instant now, String reason, UUID token) {
         if (documentType != EInvoiceDocumentType.EARSIV) {
             throw new IllegalStateException("Only an e-Arşiv submission can be cancelled through this flow");
         }
         if (status != EInvoiceSubmissionStatus.SUCCESS) {
             throw new IllegalStateException("Only a successfully archived e-Arşiv invoice can be cancelled");
         }
+        if (invoiceNumber == null || invoiceNumber.isBlank() || invoiceUuid == null || invoiceUuid.isBlank()) {
+            throw new IllegalStateException("The e-Arşiv submission is missing provider document identity");
+        }
+        if (token == null) throw new IllegalArgumentException("Cancellation token is required");
+        this.cancellationReason = EInvoiceCancellationReason.normalize(reason);
+        this.cancellationToken = token;
+        this.cancellationRequestedAt = now;
+        this.status = EInvoiceSubmissionStatus.CANCELLATION_PENDING;
+        this.lastErrorCategory = null;
+        this.lastErrorMessage = null;
+    }
+    public void completeCancellation(Instant now, UUID token) {
+        requireCancellationOwner(token);
         this.status = EInvoiceSubmissionStatus.CANCELLED;
         this.lastCheckedAt = now;
-        this.gibStatusDescription = reason;
+        this.gibStatusDescription = cancellationReason;
+        this.cancellationToken = null;
+        this.lastErrorCategory = null;
+        this.lastErrorMessage = null;
+    }
+    public void rejectCancellation(UUID token, String errorCategory, String errorMessage) {
+        requireCancellationOwner(token);
+        this.status = EInvoiceSubmissionStatus.SUCCESS;
+        this.cancellationToken = null;
+        this.cancellationReason = null;
+        this.cancellationRequestedAt = null;
+        this.lastErrorCategory = errorCategory;
+        this.lastErrorMessage = errorMessage;
+    }
+    public void recordCancellationUncertain(Instant now, UUID token, String errorCategory, String errorMessage) {
+        requireCancellationOwner(token);
+        this.lastCheckedAt = now;
+        this.lastErrorCategory = errorCategory;
+        this.lastErrorMessage = errorMessage;
+    }
+    public void releaseCancellation(UUID token) {
+        requireCancellationOwner(token);
+        this.status = EInvoiceSubmissionStatus.SUCCESS;
+        this.cancellationToken = null;
+        this.cancellationReason = null;
+        this.cancellationRequestedAt = null;
+        this.lastErrorCategory = null;
+        this.lastErrorMessage = null;
+    }
+    private void requireCancellationOwner(UUID token) {
+        if (status != EInvoiceSubmissionStatus.CANCELLATION_PENDING
+                || token == null || !token.equals(cancellationToken)) {
+            throw new IllegalStateException("Cancellation reservation is not owned by this request");
+        }
     }
     private static EInvoiceSubmissionStatus deriveEfaturaStatus(String gibStatusCode, EInvoiceSubmissionStatus current) {
         if (gibStatusCode == null || gibStatusCode.isBlank()) return current;
@@ -136,6 +190,9 @@ public class EInvoiceSubmission {
     public int getAttemptCount() { return attemptCount; }
     public Instant getSentAt() { return sentAt; }
     public Instant getLastCheckedAt() { return lastCheckedAt; }
+    public UUID getCancellationToken() { return cancellationToken; }
+    public String getCancellationReason() { return cancellationReason; }
+    public Instant getCancellationRequestedAt() { return cancellationRequestedAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

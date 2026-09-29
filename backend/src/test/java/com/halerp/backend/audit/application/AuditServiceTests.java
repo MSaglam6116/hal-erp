@@ -92,7 +92,7 @@ class AuditServiceTests {
         assertThat(AuditService.safeMetadata(Map.of("invoiceNumber", "A".repeat(16),
                 "documentType", "A".repeat(10), "status", "A".repeat(20),
                 "attemptCount", Integer.MAX_VALUE, "statusCode", "0".repeat(10),
-                "reason", "a".repeat(500)))).hasSize(6);
+                "reason", "a".repeat(300)))).hasSize(6);
         assertThat(AuditService.safeMetadata(Map.of("statusCode", "", "reason", "")))
                 .containsEntry("statusCode", "").containsEntry("reason", "");
         for (EInvoiceSubmissionStatus status : EInvoiceSubmissionStatus.values()) {
@@ -114,7 +114,7 @@ class AuditServiceTests {
                 Map.of("invoiceNumber", "A".repeat(17)), Map.of("invoiceNumber", " "),
                 Map.of("documentType", "A".repeat(11)), Map.of("documentType", "eFatura"),
                 Map.of("status", "A".repeat(21)), Map.of("status", "SUCCESS FAIL"),
-                Map.of("statusCode", "0".repeat(11)), Map.of("reason", "a".repeat(501)),
+                Map.of("statusCode", "0".repeat(11)), Map.of("reason", "a".repeat(301)),
                 Map.of("attemptCount", -1), Map.of("attemptCount", 1L),
                 Map.of("attemptCount", new BigDecimal("1.5")), Map.of("attemptCount", "1"))) {
             assertThatThrownBy(() -> AuditService.safeMetadata(invalid))

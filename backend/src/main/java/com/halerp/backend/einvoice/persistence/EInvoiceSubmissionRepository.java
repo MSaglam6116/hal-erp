@@ -13,7 +13,15 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface EInvoiceSubmissionRepository extends JpaRepository<EInvoiceSubmission, UUID> {
+    interface SubmissionSaleIdentity {
+        UUID getId();
+        UUID getSaleId();
+    }
+
     Optional<EInvoiceSubmission> findByIdAndOrganizationId(UUID id, UUID organizationId);
+    @Query("select submission.id as id, submission.saleId as saleId from EInvoiceSubmission submission where submission.id=:id and submission.organization.id=:organizationId")
+    Optional<SubmissionSaleIdentity> findSaleIdentityByIdAndOrganizationId(@Param("id") UUID id,
+                                                                           @Param("organizationId") UUID organizationId);
     List<EInvoiceSubmission> findAllByOrganizationIdOrderByCreatedAtDesc(UUID organizationId);
     Optional<EInvoiceSubmission> findFirstByOrganizationIdAndSaleIdAndStatusNotInOrderByCreatedAtDesc(
             UUID organizationId, UUID saleId, List<EInvoiceSubmissionStatus> terminalStatuses);

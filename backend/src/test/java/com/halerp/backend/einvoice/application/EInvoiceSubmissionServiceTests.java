@@ -324,6 +324,104 @@ class EInvoiceSubmissionServiceTests {
         verifyNoInteractions(provider, writer);
     }
 
+    @Test void validArchiveCancellationClaimsBeforeProviderAndFinalizesAfterValidatedSuccess() {
+        EInvoiceAccount account = enabledAccount();
+        UUID token = UUID.randomUUID();
+        String reason = "Müşteri talebi";
+        var claim = cancellationClaim(account, token, reason);
+        EInvoiceSubmissionResponse expected = mock(EInvoiceSubmissionResponse.class);
+        when(writer.reserveCancellation(submissionId, reason)).thenReturn(claim);
+        when(vault.open(any())).thenReturn(new EInvoiceCredentials("user", "pass"));
+        when(writer.recordCancellation(submissionId, token)).thenReturn(expected);
+
+        assertThat(service.cancelArchiveInvoice(submissionId, reason)).isSameAs(expected);
+
+        InOrder order = inOrder(writer, provider);
+        order.verify(writer).reserveCancellation(submissionId, reason);
+        order.verify(provider).cancelArchiveInvoice(any(), eq(claim.invoiceUuid()),
+                eq(claim.invoiceNumber()), eq(reason));
+        order.verify(writer).recordCancellation(submissionId, token);
+    }
+
+    @Test void failedAuthoritativePreflightMakesNoProviderCall() {
+        when(writer.reserveCancellation(submissionId, "reason"))
+                .thenThrow(new EInvoiceConfigurationConflictException("not cancellable"));
+
+        assertThatThrownBy(() -> service.cancelArchiveInvoice(submissionId, "reason"))
+                .isInstanceOf(EInvoiceConfigurationConflictException.class);
+
+        verifyNoInteractions(provider, vault);
+    }
+
+    @Test void localPreparationFailureReleasesOnlyTheOwnedCancellationClaim() {
+        EInvoiceAccount account = enabledAccount();
+        UUID token = UUID.randomUUID();
+        when(writer.reserveCancellation(submissionId, "reason"))
+                .thenReturn(cancellationClaim(account, token, "reason"));
+        when(vault.open(any())).thenThrow(new IllegalStateException("local credential failure"));
+
+        assertThatThrownBy(() -> service.cancelArchiveInvoice(submissionId, "reason"))
+                .isInstanceOf(IllegalStateException.class);
+
+        verify(writer).releaseCancellation(submissionId, token);
+        verifyNoInteractions(provider);
+    }
+
+    @Test void explicitProviderRejectionReleasesClaimWithoutRecordingCancellation() {
+        EInvoiceAccount account = enabledAccount();
+        UUID token = UUID.randomUUID();
+        when(writer.reserveCancellation(submissionId, "reason"))
+                .thenReturn(cancellationClaim(account, token, "reason"));
+        when(vault.open(any())).thenReturn(new EInvoiceCredentials("user", "pass"));
+        EInvoiceProviderException rejected = new EInvoiceProviderException(
+                EInvoiceProviderException.FailureCategory.BUSINESS_ERROR, "provider rejected cancellation");
+        doThrow(rejected).when(provider).cancelArchiveInvoice(any(), any(), any(), any());
+
+        assertThatThrownBy(() -> service.cancelArchiveInvoice(submissionId, "reason")).isSameAs(rejected);
+
+        verify(writer).recordCancellationRejected(submissionId, token,
+                "BUSINESS_ERROR", "provider rejected cancellation");
+        verify(writer, never()).recordCancellation(any(), any());
+    }
+
+    @Test void malformedOrUncertainProviderOutcomeRetainsTheClaimAndCannotRecordSuccess() {
+        EInvoiceAccount account = enabledAccount();
+        UUID token = UUID.randomUUID();
+        when(writer.reserveCancellation(submissionId, "reason"))
+                .thenReturn(cancellationClaim(account, token, "reason"));
+        when(vault.open(any())).thenReturn(new EInvoiceCredentials("user", "pass"));
+        EInvoiceProviderException malformed = new EInvoiceProviderException(
+                EInvoiceProviderException.FailureCategory.MALFORMED_RESPONSE,
+                "Malformed Izibiz cancellation response");
+        doThrow(malformed).when(provider).cancelArchiveInvoice(any(), any(), any(), any());
+
+        assertThatThrownBy(() -> service.cancelArchiveInvoice(submissionId, "reason")).isSameAs(malformed);
+
+        verify(writer).recordCancellationUncertain(submissionId, token,
+                "MALFORMED_RESPONSE", "Malformed Izibiz cancellation response");
+        verify(writer, never()).recordCancellation(any(), any());
+        verify(writer, never()).releaseCancellation(any(), any());
+    }
+
+    @Test void reasonAtMaximumIsPassedUnchangedAndReasonAboveMaximumFailsBeforePreflight() {
+        EInvoiceAccount account = enabledAccount();
+        UUID token = UUID.randomUUID();
+        String maximum = "İ".repeat(300);
+        when(writer.reserveCancellation(submissionId, maximum))
+                .thenReturn(cancellationClaim(account, token, maximum));
+        when(vault.open(any())).thenReturn(new EInvoiceCredentials("user", "pass"));
+        when(writer.recordCancellation(submissionId, token)).thenReturn(mock(EInvoiceSubmissionResponse.class));
+
+        service.cancelArchiveInvoice(submissionId, maximum);
+        verify(provider).cancelArchiveInvoice(any(), any(), any(), eq(maximum));
+
+        clearInvocations(provider, writer, vault);
+        assertThatThrownBy(() -> service.cancelArchiveInvoice(submissionId, maximum + "X"))
+                .isInstanceOf(EInvoiceInvalidRequestException.class)
+                .hasMessageContaining("300");
+        verifyNoInteractions(provider, writer, vault);
+    }
+
     private EInvoiceAccount enabledAccount() {
         EInvoiceAccount account = mock(EInvoiceAccount.class);
         Organization organization = mock(Organization.class);
@@ -342,6 +440,11 @@ class EInvoiceSubmissionServiceTests {
                 "4840847211", "2222222222", "urn:mail:receiver@izibiz.com.tr"));
         return new CreateEInvoiceSubmissionRequest(accountId, "IZI2026000000001",
                 "b3f1c2f0-1111-2222-3333-444455556666", "2222222222", "urn:mail:receiver@izibiz.com.tr", content);
+    }
+    private EInvoiceSubmissionWriter.CancellationClaim cancellationClaim(EInvoiceAccount account, UUID token,
+                                                                          String reason) {
+        return new EInvoiceSubmissionWriter.CancellationClaim(submissionId, token, account,
+                "b3f1c2f0-1111-2222-3333-444455556666", "EAR2026000000001", reason);
     }
 
     private static byte[] efaturaContent() {

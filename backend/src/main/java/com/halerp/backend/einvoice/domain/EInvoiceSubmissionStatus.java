@@ -1,9 +1,11 @@
 package com.halerp.backend.einvoice.domain;
 
 /**
- * PENDING/PROCESSING/SUCCESS/FAILED/RETRY_WAIT mirror the future integration job status set from
- * AGENTS.md (the send pipeline's own mechanics). CANCELLED is a distinct, later business state - a
- * document that succeeded and was explicitly voided afterward, per AGENTS.md's "prefer cancellation
- * over deletion" rule - not a dispatch failure.
+ * PENDING/PROCESSING/SUCCESS/FAILED/RETRY_WAIT mirror the send pipeline. CANCELLATION_PENDING is a
+ * durable, token-owned claim across the provider boundary; it deliberately remains non-terminal when
+ * the remote outcome is uncertain. CANCELLED is the later confirmed business state, not a dispatch
+ * failure.
  */
-public enum EInvoiceSubmissionStatus { PENDING, PROCESSING, SUCCESS, FAILED, RETRY_WAIT, CANCELLED }
+public enum EInvoiceSubmissionStatus {
+    PENDING, PROCESSING, SUCCESS, FAILED, RETRY_WAIT, CANCELLATION_PENDING, CANCELLED
+}

@@ -105,18 +105,23 @@ class EInvoiceSubmissionWriterAuditTests {
     @Test void archiveCancellationAuditsOnlyTheBoundedSafeReason() {
         EInvoiceSubmission submission = submission(EInvoiceDocumentType.EARSIV);
         submission.recordSendAttempt(true, Instant.now(), null, null, "synthetic-web-key");
-        String reason = "İ".repeat(500); // Audit bound follows the existing request; no schema/lifecycle change.
-        writer.recordCancellation(submissionId, reason);
+        String reason = "İ".repeat(300);
+        EInvoiceSubmissionWriter.CancellationClaim claim = writer.reserveCancellation(submissionId, reason);
+        writer.recordCancellation(submissionId, claim.token());
 
-        assertEvent(capturedEvents(1).getFirst(), AuditAction.CANCEL, Map.of("reason", reason));
+        List<AuditEvent> recorded = capturedEvents(2);
+        assertEvent(recorded.getFirst(), AuditAction.UPDATE, Map.of("status", "CANCELLATION_PENDING"));
+        assertEvent(recorded.getLast(), AuditAction.CANCEL, Map.of("reason", reason));
     }
 
-    @Test void cancellationPreservesTheExistingMissingReasonAuditShape() {
+    @Test void cancellationDoesNotSilentlyTruncateAnOversizedReason() {
         EInvoiceSubmission submission = submission(EInvoiceDocumentType.EARSIV);
         submission.recordSendAttempt(true, Instant.now(), null, null, null);
-        writer.recordCancellation(submissionId, null);
 
-        assertEvent(capturedEvents(1).getFirst(), AuditAction.CANCEL, Map.of("reason", ""));
+        assertThatThrownBy(() -> writer.reserveCancellation(submissionId, "X".repeat(301)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("300");
+        verifyNoInteractions(events);
     }
 
     @Test void rejectsUnsafeOrUnboundedFailureCategoryBeforePersistence() {
@@ -143,6 +148,12 @@ class EInvoiceSubmissionWriterAuditTests {
                 "IZI2026000000001", UUID.randomUUID().toString(), "2222222222", "urn:mail:fixture");
         ReflectionTestUtils.setField(submission, "id", submissionId);
         when(submissions.findByIdAndOrganizationId(submissionId, organizationId)).thenReturn(Optional.of(submission));
+        EInvoiceSubmissionRepository.SubmissionSaleIdentity identity =
+                mock(EInvoiceSubmissionRepository.SubmissionSaleIdentity.class);
+        when(identity.getId()).thenReturn(submissionId);
+        when(identity.getSaleId()).thenReturn(submission.getSaleId());
+        when(submissions.findSaleIdentityByIdAndOrganizationId(submissionId, organizationId))
+                .thenReturn(Optional.of(identity));
         when(submissions.findByIdForUpdate(submissionId, organizationId)).thenReturn(Optional.of(submission));
         return submission;
     }

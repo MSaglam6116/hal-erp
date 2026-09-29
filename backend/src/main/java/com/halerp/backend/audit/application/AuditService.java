@@ -106,7 +106,7 @@ public class AuditService {
                 yield count;
             }
             case "statusCode" -> safeText(key, value, 10); // Empty means no provider code was supplied.
-            case "reason" -> safeText(key, value, 500); // Matches CancelEArchiveInvoiceRequest, not provider bodies.
+            case "reason" -> safeText(key, value, 300); // Matches e-Archive cancellation storage and request bounds.
             default -> safeValue(value);
         };
     }

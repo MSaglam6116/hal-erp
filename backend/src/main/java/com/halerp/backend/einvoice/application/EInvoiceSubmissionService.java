@@ -7,6 +7,7 @@ import com.halerp.backend.einvoice.application.port.EInvoiceProviderException;
 import com.halerp.backend.einvoice.application.port.EInvoiceProviderPort;
 import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.domain.EInvoiceDocumentType;
+import com.halerp.backend.einvoice.domain.EInvoiceCancellationReason;
 import com.halerp.backend.einvoice.domain.EInvoiceSubmission;
 import com.halerp.backend.einvoice.integration.security.EInvoiceCredentialVault;
 import com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository;
@@ -144,16 +145,38 @@ public class EInvoiceSubmissionService {
     }
 
     public EInvoiceSubmissionResponse cancelArchiveInvoice(UUID submissionId, String reason) {
-        EInvoiceSubmission submission = get(submissionId);
-        if (submission.getDocumentType() != EInvoiceDocumentType.EARSIV) {
-            // e-Fatura cancellation needs a signed ticari-fatura RED application response, a separate,
-            // not-yet-built flow (SendInvoiceResponseWithServerSign) - deliberately unsupported here.
-            throw new EInvoiceInvalidRequestException("e-Fatura iptali bu ekrandan desteklenmiyor");
+        String normalizedReason;
+        try {
+            normalizedReason = EInvoiceCancellationReason.normalize(reason);
+        } catch (IllegalArgumentException exception) {
+            throw new EInvoiceInvalidRequestException(exception.getMessage());
         }
-        EInvoiceAccount account = submission.getAccount();
-        provider.cancelArchiveInvoice(authentication(account), submission.getInvoiceUuid(), submission.getInvoiceNumber(),
-                reason);
-        return writer.recordCancellation(submissionId, reason);
+        EInvoiceSubmissionWriter.CancellationClaim claim =
+                writer.reserveCancellation(submissionId, normalizedReason);
+        EInvoiceProviderAuthentication authentication;
+        try {
+            authentication = authentication(claim.account());
+        } catch (RuntimeException exception) {
+            writer.releaseCancellation(submissionId, claim.token());
+            throw exception;
+        }
+        try {
+            provider.cancelArchiveInvoice(authentication, claim.invoiceUuid(), claim.invoiceNumber(), claim.reason());
+        } catch (EInvoiceProviderException exception) {
+            if (exception.failureCategory() == EInvoiceProviderException.FailureCategory.BUSINESS_ERROR) {
+                writer.recordCancellationRejected(submissionId, claim.token(),
+                        exception.failureCategory().name(), exception.getMessage());
+            } else {
+                writer.recordCancellationUncertain(submissionId, claim.token(),
+                        exception.failureCategory().name(), exception.getMessage());
+            }
+            throw exception;
+        } catch (RuntimeException exception) {
+            writer.recordCancellationUncertain(submissionId, claim.token(),
+                    "PROVIDER_OUTCOME_UNCERTAIN", "E-document cancellation outcome is uncertain");
+            throw exception;
+        }
+        return writer.recordCancellation(submissionId, claim.token());
     }
 
     @Transactional(readOnly = true)

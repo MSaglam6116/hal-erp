@@ -7,12 +7,14 @@ import com.halerp.backend.einvoice.api.dto.EInvoiceSubmissionResponse;
 import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.domain.EInvoiceDocumentType;
 import com.halerp.backend.einvoice.domain.EInvoiceSubmission;
+import com.halerp.backend.einvoice.domain.EInvoiceSubmissionStatus;
 import com.halerp.backend.einvoice.persistence.EInvoiceSaleIssuanceReservationRepository;
 import com.halerp.backend.einvoice.persistence.EInvoiceSubmissionRepository;
 import com.halerp.backend.sale.domain.Sale;
 import com.halerp.backend.sale.domain.SaleStatus;
 import com.halerp.backend.sale.persistence.SaleRepository;
 import com.halerp.backend.shared.security.CurrentUser;
+import com.halerp.backend.shared.validation.InputRules;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +26,9 @@ import java.util.UUID;
 
 @Service
 public class EInvoiceSubmissionWriter {
+    public record CancellationClaim(UUID submissionId, UUID token, EInvoiceAccount account,
+                                    String invoiceUuid, String invoiceNumber, String reason) {}
+
     private final EInvoiceSubmissionRepository repository;
     private final EInvoiceSaleIssuanceReservationRepository reservationRepository;
     private final SaleRepository saleRepository;
@@ -141,21 +146,99 @@ public class EInvoiceSubmissionWriter {
     }
 
     @Transactional
-    public EInvoiceSubmissionResponse recordCancellation(UUID submissionId, String reason) {
+    public CancellationClaim reserveCancellation(UUID submissionId, String reason) {
         UUID organizationId = currentUser.organizationId();
         EInvoiceSubmission submission = findForLifecycleUpdate(submissionId, organizationId);
-        submission.cancel(Instant.now(), reason);
+        if (submission.getDocumentType() != EInvoiceDocumentType.EARSIV) {
+            throw new EInvoiceInvalidRequestException("e-Fatura iptali bu ekrandan desteklenmiyor");
+        }
+        if (submission.getStatus() != EInvoiceSubmissionStatus.SUCCESS) {
+            throw new EInvoiceConfigurationConflictException(
+                    "Yalnızca başarıyla arşivlenmiş bir e-Arşiv faturası iptal edilebilir");
+        }
+        if (submission.getInvoiceNumber() == null || submission.getInvoiceNumber().isBlank()
+                || submission.getInvoiceUuid() == null || submission.getInvoiceUuid().isBlank()) {
+            throw new EInvoiceConfigurationConflictException(
+                    "E-Arşiv gönderiminde sağlayıcı belge kimliği eksik");
+        }
+        requireAccountOrganization(submission.getAccount());
+        if (submission.getSaleId() != null) {
+            repository.findFirstByOrganizationIdAndSaleIdAndStatusNotInOrderByCreatedAtDesc(
+                            organizationId, submission.getSaleId(),
+                            EInvoiceSaleIssuanceReservationService.TERMINAL_STATUSES)
+                    .filter(current -> !current.getId().equals(submissionId))
+                    .ifPresent(current -> { throw EInvoiceSaleIssuanceReservationService
+                            .currentSubmissionConflict(current.getInvoiceNumber()); });
+        }
+        UUID token = UUID.randomUUID();
+        submission.reserveCancellation(Instant.now(), reason, token);
         repository.saveAndFlush(submission);
         auditService.record(organizationId, null, AuditEntityType.EINVOICE_SUBMISSION, submissionId,
-                AuditAction.CANCEL, Map.of("reason", reason == null ? "" : reason));
+                AuditAction.UPDATE, Map.of("status", submission.getStatus()));
+        return new CancellationClaim(submissionId, token, submission.getAccount(), submission.getInvoiceUuid(),
+                submission.getInvoiceNumber(), submission.getCancellationReason());
+    }
+
+    @Transactional
+    public void releaseCancellation(UUID submissionId, UUID token) {
+        UUID organizationId = currentUser.organizationId();
+        EInvoiceSubmission submission = findForLifecycleUpdate(submissionId, organizationId);
+        try { submission.releaseCancellation(token); }
+        catch (IllegalStateException exception) { throw cancellationOwnershipConflict(); }
+        repository.saveAndFlush(submission);
+        auditService.record(organizationId, null, AuditEntityType.EINVOICE_SUBMISSION, submissionId,
+                AuditAction.UPDATE, Map.of("status", submission.getStatus()));
+    }
+
+    @Transactional
+    public void recordCancellationRejected(UUID submissionId, UUID token,
+                                           String errorCategory, String errorMessage) {
+        recordCancellationFailure(submissionId, token, errorCategory, errorMessage, false);
+    }
+
+    @Transactional
+    public void recordCancellationUncertain(UUID submissionId, UUID token,
+                                            String errorCategory, String errorMessage) {
+        recordCancellationFailure(submissionId, token, errorCategory, errorMessage, true);
+    }
+
+    private void recordCancellationFailure(UUID submissionId, UUID token, String errorCategory,
+                                           String errorMessage, boolean uncertain) {
+        validateProviderFailure(errorCategory, errorMessage);
+        UUID organizationId = currentUser.organizationId();
+        EInvoiceSubmission submission = findForLifecycleUpdate(submissionId, organizationId);
+        try {
+            if (uncertain) {
+                submission.recordCancellationUncertain(Instant.now(), token, errorCategory, errorMessage);
+            } else {
+                submission.rejectCancellation(token, errorCategory, errorMessage);
+            }
+        } catch (IllegalStateException exception) {
+            throw cancellationOwnershipConflict();
+        }
+        repository.saveAndFlush(submission);
+        auditService.record(organizationId, null, AuditEntityType.EINVOICE_SUBMISSION, submissionId,
+                AuditAction.UPDATE, Map.of("status", submission.getStatus(), "failureCategory", errorCategory));
+    }
+
+    @Transactional
+    public EInvoiceSubmissionResponse recordCancellation(UUID submissionId, UUID token) {
+        UUID organizationId = currentUser.organizationId();
+        EInvoiceSubmission submission = findForLifecycleUpdate(submissionId, organizationId);
+        try { submission.completeCancellation(Instant.now(), token); }
+        catch (IllegalStateException exception) { throw cancellationOwnershipConflict(); }
+        repository.saveAndFlush(submission);
+        auditService.record(organizationId, null, AuditEntityType.EINVOICE_SUBMISSION, submissionId,
+                AuditAction.CANCEL, Map.of("reason", submission.getCancellationReason()));
         return toResponse(submission);
     }
 
     private EInvoiceSubmission findForLifecycleUpdate(UUID submissionId, UUID organizationId) {
-        EInvoiceSubmission current = repository.findByIdAndOrganizationId(submissionId, organizationId)
+        EInvoiceSubmissionRepository.SubmissionSaleIdentity identity =
+                repository.findSaleIdentityByIdAndOrganizationId(submissionId, organizationId)
                 .orElseThrow(EInvoiceResourceNotFoundException::new);
-        if (current.getSaleId() != null) {
-            Sale sale = saleRepository.findByIdForUpdate(current.getSaleId())
+        if (identity.getSaleId() != null) {
+            Sale sale = saleRepository.findByIdForUpdate(identity.getSaleId())
                     .orElseThrow(EInvoiceResourceNotFoundException::new);
             if (!sale.getOrganization().getId().equals(organizationId)) {
                 throw new EInvoiceResourceNotFoundException();
@@ -163,6 +246,18 @@ public class EInvoiceSubmissionWriter {
         }
         return repository.findByIdForUpdate(submissionId, organizationId)
                 .orElseThrow(EInvoiceResourceNotFoundException::new);
+    }
+
+    private static void validateProviderFailure(String category, String message) {
+        if (category == null || category.length() > 60 || !category.matches("[A-Z][A-Z0-9_]*")
+                || message == null || message.length() > 500 || !InputRules.isSafeText(message)) {
+            throw new IllegalArgumentException("Invalid e-document provider failure evidence");
+        }
+    }
+
+    private static EInvoiceConfigurationConflictException cancellationOwnershipConflict() {
+        return new EInvoiceConfigurationConflictException(
+                "E-Arşiv iptal rezervasyonu artık bu isteğe ait değil");
     }
 
     private void requireAccountOrganization(EInvoiceAccount account) {
