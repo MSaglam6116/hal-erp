@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { ConfirmDialog } from '../../shared/ConfirmDialog'
@@ -9,6 +9,7 @@ import { KeyFigures } from '../../shared/KeyFigures'
 import { PasswordInput } from '../../shared/PasswordInput'
 import { useNotify } from '../../shared/notifications'
 import { formatDateTime } from '../../shared/format'
+import { identityKey, RouteIdentityGuard } from '../definitions/routeIdentity'
 import { hksApi } from './api'
 import type { HksAccount, HksQueryResult, HksQueryType, HksReferenceSync } from './types'
 
@@ -25,6 +26,8 @@ const queryTypes: { value: HksQueryType; label: string }[] = [
 ]
 const modeLabel = { READ_ONLY: 'Salt-okuma', READ_WRITE: 'Okuma/yazma yapılandırılmış' } as const
 const healthLabel = { NOT_CHECKED: 'Kontrol edilmedi', HEALTHY: 'Sağlıklı', UNHEALTHY: 'Sorunlu' } as const
+interface VerifiedQueryResult { key: string; accountId: string; queryType: HksQueryType; result: HksQueryResult }
+interface VerifiedSyncResult { key: string; accountId: string; dataset: string; parentId: string; result: HksReferenceSync }
 
 export function HksReadOnlyPage(): React.JSX.Element {
   const notify = useNotify()
@@ -38,12 +41,25 @@ export function HksReadOnlyPage(): React.JSX.Element {
   const [label, setLabel] = useState(''), [profile, setProfile] = useState('')
   const [username, setUsername] = useState(''), [password, setPassword] = useState(''), [servicePassword, setServicePassword] = useState('')
   const [dataset, setDataset] = useState<(typeof referenceDatasets)[number]>('BILDIRIM_TURLERI')
-  const [parentId, setParentId] = useState(''), [syncResult, setSyncResult] = useState<HksReferenceSync | null>(null)
+  const [parentId, setParentId] = useState(''), [syncResult, setSyncResult] = useState<VerifiedSyncResult | null>(null)
+  const [syncBusy, setSyncBusy] = useState(false)
   const [queryType, setQueryType] = useState<HksQueryType>('REGISTERED_PERSON')
   const [identifier, setIdentifier] = useState(''), [from, setFrom] = useState(''), [to, setTo] = useState('')
   const [plate, setPlate] = useState(''), [documentNo, setDocumentNo] = useState(''), [queryDate, setQueryDate] = useState('')
-  const [queryResult, setQueryResult] = useState<HksQueryResult | null>(null)
+  const [queryResult, setQueryResult] = useState<VerifiedQueryResult | null>(null)
+  const [queryBusy, setQueryBusy] = useState(false)
   const selected = useMemo(() => accounts.find(row => row.id === selectedId) ?? null, [accounts, selectedId])
+  const queryIdentity = useRef(new RouteIdentityGuard())
+  const syncIdentity = useRef(new RouteIdentityGuard())
+  const syncKey = identityKey(selectedId, dataset, parentId)
+  const queryKey = identityKey(selectedId, queryType, identifier, from, to, plate, documentNo, queryDate)
+  syncIdentity.current.routeTo(syncKey)
+  queryIdentity.current.routeTo(queryKey)
+  const verifiedSync = syncResult?.key === syncKey && syncResult.accountId === selectedId ? syncResult : null
+  const verifiedQuery = queryResult?.key === queryKey && queryResult.accountId === selectedId ? queryResult : null
+
+  useEffect(() => { setSyncResult(null); setSyncBusy(false) }, [syncKey])
+  useEffect(() => { setQueryResult(null); setQueryBusy(false) }, [queryKey])
 
   async function load(): Promise<void> {
     try {
@@ -81,23 +97,33 @@ export function HksReadOnlyPage(): React.JSX.Element {
   }
   async function sync(): Promise<void> {
     if (!selected) return
-    setBusy(true); setError('')
+    const accountId = selected.id, capturedDataset = dataset, capturedParentId = parentId, capturedKey = syncKey
+    const request = syncIdentity.current.request(capturedKey)
+    setSyncBusy(true); setError(''); setSyncResult(null)
     try {
       const criteria: Record<string, string> = {}
-      if (dataset === 'ILCELER') criteria.IlId = parentId
-      if (dataset === 'BELDELER') criteria.IlceId = parentId
-      if (dataset === 'URUN_CINSLERI') criteria.UrunId = parentId
-      setSyncResult(await hksApi.sync(selected.id, dataset, criteria))
-      notify.success('Referans yenileme tamamlandı.')
-    } catch (caught) { setError(message(caught)) }
-    finally { setBusy(false) }
+      if (capturedDataset === 'ILCELER') criteria.IlId = capturedParentId
+      if (capturedDataset === 'BELDELER') criteria.IlceId = capturedParentId
+      if (capturedDataset === 'URUN_CINSLERI') criteria.UrunId = capturedParentId
+      const result = await hksApi.sync(accountId, capturedDataset, criteria)
+      if (request.isCurrent()) {
+        setSyncResult({ key: capturedKey, accountId, dataset: capturedDataset, parentId: capturedParentId, result })
+        notify.success('Referans yenileme tamamlandı.')
+      }
+    } catch (caught) { if (request.isCurrent()) setError(message(caught)) }
+    finally { if (request.isCurrent()) setSyncBusy(false) }
   }
   async function query(): Promise<void> {
     if (!selected) return
-    setBusy(true); setError(''); setQueryResult(null)
-    try { setQueryResult(await hksApi.query(selected.id, queryType, queryCriteria(queryType, { identifier, from, to, plate, documentNo, queryDate }))) }
-    catch (caught) { setError(message(caught)) }
-    finally { setBusy(false) }
+    const accountId = selected.id, capturedType = queryType, capturedKey = queryKey
+    const criteria = queryCriteria(capturedType, { identifier, from, to, plate, documentNo, queryDate })
+    const request = queryIdentity.current.request(capturedKey)
+    setQueryBusy(true); setError(''); setQueryResult(null)
+    try {
+      const result = await hksApi.query(accountId, capturedType, criteria)
+      if (request.isCurrent()) setQueryResult({ key: capturedKey, accountId, queryType: capturedType, result })
+    } catch (caught) { if (request.isCurrent()) setError(message(caught)) }
+    finally { if (request.isCurrent()) setQueryBusy(false) }
   }
 
   return <div className="feature-page hks-page">
@@ -128,19 +154,19 @@ export function HksReadOnlyPage(): React.JSX.Element {
 
       {selected && <>
         <details className="sub-collapse hks-collapse">
-          <summary><span>Referans önbelleği</span><small>{syncResult ? `Durum: ${syncResult.status} · ${syncResult.entries.length} kayıt` : 'Henüz yenilenmedi'}</small></summary>
+          <summary><span>Referans önbelleği</span><small>{verifiedSync ? `Durum: ${verifiedSync.result.status} · ${verifiedSync.result.entries.length} kayıt` : 'Henüz yenilenmedi'}</small></summary>
           <div className="sub-collapse-body">
             <div className="form-grid">
               <label className="field">Veri kümesi<select value={dataset} onChange={event => setDataset(event.target.value as typeof dataset)}>{referenceDatasets.map(value => <option key={value}>{value}</option>)}</select></label>
               {(['ILCELER', 'BELDELER', 'URUN_CINSLERI'] as string[]).includes(dataset) && <label className="field">Üst HKS kimliği<input value={parentId} onChange={event => setParentId(event.target.value)} /></label>}
             </div>
-            <button className="primary-button compact" disabled={busy || !selected.enabled} onClick={() => void sync()}>Seçili Referansı Yenile</button>
-            {syncResult && <p className="muted">Son başarılı: {syncResult.lastSuccessfulSyncAt ? formatDateTime(syncResult.lastSuccessfulSyncAt) : 'Henüz yok'}</p>}
+            <button className="primary-button compact" disabled={busy || syncBusy || !selected.enabled} onClick={() => void sync()}>Seçili Referansı Yenile</button>
+            {verifiedSync && <p className="muted">Son başarılı: {verifiedSync.result.lastSuccessfulSyncAt ? formatDateTime(verifiedSync.result.lastSuccessfulSyncAt) : 'Henüz yok'}</p>}
           </div>
         </details>
 
         <details className="sub-collapse hks-collapse" open>
-          <summary><span>Salt-okuma sorgusu</span><small>{queryResult ? `${queryResult.rows.length} sonuç` : ''}</small></summary>
+          <summary><span>Salt-okuma sorgusu</span><small>{verifiedQuery ? `${verifiedQuery.result.rows.length} sonuç` : ''}</small></summary>
           <div className="sub-collapse-body">
             <div className="form-grid">
               <label className="field">Sorgu<select value={queryType} onChange={event => setQueryType(event.target.value as HksQueryType)}>{queryTypes.map(row => <option key={row.value} value={row.value}>{row.label}</option>)}</select></label>
@@ -152,10 +178,10 @@ export function HksReadOnlyPage(): React.JSX.Element {
               <label className="field">Belge no<input value={documentNo} onChange={event => setDocumentNo(event.target.value)} /></label>
             </div>
             <div className="toolbar-actions">
-              <button className="primary-button compact" disabled={busy || !selected.enabled} onClick={() => void query()}>Salt-Okuma Sorgusunu Çalıştır</button>
-              {queryResult && queryResult.rows.length > 0 && <ExportMenu csvOnly fileName={`hks-sorgu-${queryType.toLowerCase()}`} csvHint="Görüntülenen sonuçlar" csvRows={() => queryResultRows(queryResult)} />}
+              <button className="primary-button compact" disabled={busy || queryBusy || !selected.enabled} onClick={() => void query()}>Salt-Okuma Sorgusunu Çalıştır</button>
+              {verifiedQuery && verifiedQuery.result.rows.length > 0 && <ExportMenu csvOnly fileName={`hks-sorgu-${verifiedQuery.queryType.toLowerCase()}`} csvHint="Görüntülenen sonuçlar" csvRows={() => queryResultRows(verifiedQuery.result)} />}
             </div>
-            {queryResult && <QueryTable result={queryResult} />}
+            {verifiedQuery && <QueryTable result={verifiedQuery.result} />}
           </div>
         </details>
       </>}

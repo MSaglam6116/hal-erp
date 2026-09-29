@@ -4,7 +4,8 @@ import { KeyFigures } from '../../../shared/KeyFigures'
 import { usePopover } from '../../../shared/usePopover'
 import { ExportMenu } from '../../../shared/ExportMenu'
 import { PrintLetterhead } from '../../../shared/PrintLetterhead'
-import { movementLabels } from '../format'
+import { movementLabel } from '../format'
+import { collectAllPages } from '../../../shared/pagination'
 import { localDateString } from '../../../shared/dateRanges'
 import { useCreateSubmission } from '../../../shared/useCreateSubmission'
 import { useSubmissionLock } from '../../../shared/useSubmissionLock'
@@ -90,15 +91,12 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
   async function fetchAllMovements(): Promise<FinancialMovementResponse[]> {
     if (!partyId||party?.id!==partyId||loadedContext!==contextKey) return []
     const target=party.id,request=identity.current.request(contextKey)
-    const rows: FinancialMovementResponse[] = []
-    for (let pageIndex = 0; pageIndex < 100; pageIndex++) {
+    return collectAllPages(async pageIndex => {
       const filtersForPage = { ...appliedFilters, page: pageIndex, size: 100 }
       const result = customer ? await currentAccountsApi.customerStatement(target, filtersForPage) : await currentAccountsApi.producerStatement(target, filtersForPage)
-      if(!request.isCurrent())return []
-      rows.push(...result.movements.content)
-      if (result.movements.last) break
-    }
-    return rows
+      if(!request.isCurrent())throw new Error('Cari bağlamı değişti; dışa aktarım iptal edildi.')
+      return result.movements
+    })
   }
   const filterPopover = usePopover()
   function applyFilters(patch: Partial<typeof filters>): void { const next = { ...filters, ...patch }; setFilters(next); setAppliedFilters(next); setPage(0) }
@@ -129,7 +127,7 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
         const rows = await fetchAllMovements()
         return [[customer ? 'Müşteri cari ekstresi' : 'Müstahsil cari ekstresi', `${party.businessNumber} · ${party.name}`], ['Dönem', periodLabel], statement ? ['Devir bakiye', statement.openingBalance, 'Kapanış bakiye', statement.closingBalance] : [], [],
           ['Tarih', 'İşlem', 'Açıklama', 'Kaynak', 'Tutar', 'Oluşturma'],
-          ...rows.map(row => [row.movementDate, movementLabels[row.movementType], row.description ?? '', row.businessReference ?? row.referenceType, row.amount, row.createdAt])]
+          ...rows.map(row => [row.movementDate, movementLabel(row.movementType), row.description ?? '', row.businessReference ?? row.referenceType, row.amount, row.createdAt])]
       }} /></div>
       <div className="list-filters statement-filters">
         <div className="topbar-menu" ref={filterPopover.ref}>
@@ -153,7 +151,7 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
             </div>
             <p className="menu-caption">Hareket türü</p>
             <select value={filters.movementType} aria-label="Hareket türü" onChange={event => applyFilters({ movementType: event.target.value as FinancialMovementType | '' })}>
-              <option value="">Tümü</option>{movementOptions(type).map(value => <option key={value} value={value}>{movementLabels[value]}</option>)}
+              <option value="">Tümü</option>{movementOptions(type).map(value => <option key={value} value={value}>{movementLabel(value)}</option>)}
             </select>
             <div className="filter-panel-footer">
               <button type="button" className="link-button" disabled={filterCount === 0} onClick={() => applyFilters({ from: '', to: '', movementType: '' })}>Filtreleri temizle</button>
@@ -163,7 +161,7 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
         </div>
         <div className="active-filters" aria-label="Etkin filtreler">
           <span className="active-chip period-chip">Dönem: {appliedFilters.from || appliedFilters.to ? periodLabel : 'Tüm dönem'}</span>
-          {appliedFilters.movementType && <span className="active-chip">{movementLabels[appliedFilters.movementType]}<button type="button" aria-label="Hareket türü filtresini kaldır" onClick={() => applyFilters({ movementType: '' })}>×</button></span>}
+          {appliedFilters.movementType && <span className="active-chip">{movementLabel(appliedFilters.movementType)}<button type="button" aria-label="Hareket türü filtresini kaldır" onClick={() => applyFilters({ movementType: '' })}>×</button></span>}
         </div>
       </div>
       {statement && <><KeyFigures items={[{ label: 'Devir bakiye', value: formatMoney(statement.openingBalance) }, { label: 'Dönem hareketleri', value: formatMoney(statement.periodMovementTotal) }, { label: 'Kapanış bakiye', value: formatMoney(statement.closingBalance), emphasis: true }, { label: 'Hareket sayısı', value: String(statement.movements.totalElements) }]} />
@@ -180,7 +178,7 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
 function partyType(party: Party): string { const type = 'customerType' in party ? party.customerType : party.producerType; return type === 'COMPANY' ? 'Tüzel Kişi' : 'Gerçek Kişi' }
 function movementOptions(type: PartyType): FinancialMovementType[] {
   return type === 'CUSTOMER'
-    ? ['CUSTOMER_SALE', 'CUSTOMER_COLLECTION', 'CUSTOMER_SALE_REVERSAL', 'CUSTOMER_COLLECTION_REVERSAL']
-    : ['PRODUCER_PURCHASE', 'PRODUCER_PAYMENT', 'PRODUCER_PURCHASE_REVERSAL', 'PRODUCER_PAYMENT_REVERSAL']
+    ? ['CUSTOMER_SALE', 'CUSTOMER_COLLECTION', 'CUSTOMER_SALE_REVERSAL', 'CUSTOMER_COLLECTION_REVERSAL', 'CUSTOMER_OPENING_BALANCE', 'CUSTOMER_OPENING_BALANCE_REVERSAL']
+    : ['PRODUCER_PURCHASE', 'PRODUCER_PAYMENT', 'PRODUCER_PURCHASE_REVERSAL', 'PRODUCER_PAYMENT_REVERSAL', 'PRODUCER_OPENING_BALANCE', 'PRODUCER_OPENING_BALANCE_REVERSAL', 'PRODUCER_SETTLEMENT', 'PRODUCER_SETTLEMENT_REVERSAL']
 }
 function errorMessage(error: unknown): string { if (error instanceof ApiClientError) { if (error.details.status === 403) return 'Bu cari işlem için yetkiniz bulunmuyor.'; if (error.details.status === 404) return 'Cari taraf bulunamadı.'; return error.details.message === 'İşlem tamamlanamadı.' ? 'Cari işlem gerçekleştirilemedi. Lütfen tekrar deneyin.' : error.details.message } return 'Cari işlem gerçekleştirilemedi. Lütfen tekrar deneyin.' }

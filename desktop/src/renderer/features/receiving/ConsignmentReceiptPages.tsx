@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
@@ -16,7 +15,7 @@ import { useUnsavedChanges } from '../../shared/UnsavedChangesContext'
 import { formatDateTime, formatQuantity, unitLabel } from '../../shared/format'
 import { receivingApi } from './api'
 import type {
-  ConsignmentReceiptRequest, ConsignmentReceiptResponse, ProducerResponse, ProductResponse, UnitOfMeasure
+  ConsignmentReceiptRequest, ConsignmentReceiptResponse, PageResponse, ProducerResponse, ProductResponse, UnitOfMeasure
 } from './types'
 import { identityKey, RouteIdentityGuard } from '../definitions/routeIdentity'
 
@@ -43,13 +42,19 @@ export function ConsignmentReceiptListPage(): React.JSX.Element {
   const [producers, setProducers] = useState<ProducerResponse[]>([])
   const [status, setStatus] = useState('')
   const [search, setSearch] = useState('')
+  const [pageNumber, setPageNumber] = useState(0)
+  const [pageData, setPageData] = useState<PageResponse<ConsignmentReceiptResponse> | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const identity = useRef(new RouteIdentityGuard())
+  const listKey = identityKey(currentUser?.id, selectedBranch?.id, status, search.trim(), String(pageNumber))
+  identity.current.routeTo(listKey)
 
   const load = useCallback(async () => {
     if (!selectedBranch || !currentUser) return
-    setLoading(true); setError(null)
-    const query = new URLSearchParams({ page: '0', size: '100' })
+    const request = identity.current.request(listKey)
+    setLoading(true); setError(null); setRows([]); setPageData(null)
+    const query = new URLSearchParams({ page: String(pageNumber), size: '25' })
     if (status) query.set('status', status)
     if (search.trim()) query.set('receiptNumber', search.trim())
     try {
@@ -57,10 +62,10 @@ export function ConsignmentReceiptListPage(): React.JSX.Element {
         receivingApi.searchConsignmentReceipts(selectedBranch.id, query.toString()),
         receivingApi.listProducers(currentUser.organizationId)
       ])
-      setRows(page.content); setProducers(parties)
-    } catch (caught) { setError(errorMessage(caught, 'Emanet mal kabulleri yüklenemedi.')) }
-    finally { setLoading(false) }
-  }, [currentUser, selectedBranch, status, search])
+      if (request.isCurrent()) { setRows(page.content); setPageData(page); setProducers(parties) }
+    } catch (caught) { if (request.isCurrent()) setError(errorMessage(caught, 'Emanet mal kabulleri yüklenemedi.')) }
+    finally { if (request.isCurrent()) setLoading(false) }
+  }, [currentUser, selectedBranch, status, search, pageNumber, listKey])
   useEffect(() => { void load() }, [load])
 
   if (!selectedBranch) return <EmptyState title="Şube erişimi bulunmuyor" description="Emanet mal kabul için erişilebilir bir şube gereklidir." />
@@ -68,11 +73,12 @@ export function ConsignmentReceiptListPage(): React.JSX.Element {
   return <div className="feature-page">
     <header className="page-header"><div><p className="eyebrow">Komisyon / Emanet</p><div className="title-row"><h1>Emanet Mal Kabulleri</h1><RefreshButton onClick={() => void load()} loading={loading} /></div><p>Fiziksel stok oluşturur; teslim alma anında müstahsil alacağı oluşturmaz.</p></div><div className="toolbar-actions"><Link className="secondary-link" to="/app/receiving">Satın Alma Kabulleri</Link><Link className="primary-link" to="/app/receiving/consignments/new">Yeni Emanet Kabul</Link></div></header>
     {error && <div className="page-error" role="alert">{error}</div>}
-    <div className="list-filters"><label className="search-field"><span>Fiş no</span><input type="search" maxLength={100} value={search} onChange={event => setSearch(event.target.value)} /></label><label className="search-field"><span>Durum</span><select value={status} onChange={event => setStatus(event.target.value)}><option value="">Tümü</option><option value="DRAFT">Taslak</option><option value="COMPLETED">Tamamlandı</option><option value="REVERSED">Tersine Alındı</option></select></label></div>
+    <div className="list-filters"><label className="search-field"><span>Fiş no</span><input type="search" maxLength={100} value={search} onChange={event => { setSearch(event.target.value); setPageNumber(0) }} /></label><label className="search-field"><span>Durum</span><select value={status} onChange={event => { setStatus(event.target.value); setPageNumber(0) }}><option value="">Tümü</option><option value="DRAFT">Taslak</option><option value="COMPLETED">Tamamlandı</option><option value="REVERSED">Tersine Alındı</option></select></label></div>
     <section className="table-card table-scroll">{loading && rows.length === 0 ? <div className="loading-state">Emanet kabuller yükleniyor…</div> : rows.length === 0
       ? <EmptyState title="Emanet mal kabul bulunmuyor" description="Komisyon için teslim alınan ilk ürünü yeni emanet kabul ile kaydedin." action={<Link className="primary-link" to="/app/receiving/consignments/new">Yeni Emanet Kabul</Link>} />
       : <table className="data-table"><thead><tr><th>Fiş No</th><th>Tarih</th><th>Müstahsil</th><th className="numeric-cell">Kalem</th><th>Durum</th><th /></tr></thead><tbody>{rows.map(row => <tr key={row.id} tabIndex={0} className="clickable-row" onDoubleClick={() => navigate(`/app/receiving/consignments/${row.id}`)}><td><strong>{row.receiptNumber}</strong></td><td>{formatDate(row.receiptDate)}</td><td>{producerNames.get(row.producerId) ?? 'Müstahsil'}</td><td className="numeric-cell">{row.items.length}</td><td><StatusBadge tone={row.status.toLowerCase() as 'draft' | 'completed' | 'reversed'}>{statusLabels[row.status]}</StatusBadge></td><td><Link className="table-link" to={`/app/receiving/consignments/${row.id}`}>Detay</Link></td></tr>)}</tbody></table>}
     </section>
+    {pageData && <div className="pagination-controls"><button disabled={loading || pageData.first} onClick={() => setPageNumber(value => value - 1)}>Önceki</button><span>Sayfa {pageData.number + 1}/{Math.max(1, pageData.totalPages)}</span><button disabled={loading || pageData.last} onClick={() => setPageNumber(value => value + 1)}>Sonraki</button></div>}
   </div>
 }
 

@@ -2,6 +2,7 @@ package com.halerp.backend.financial.application;
 
 import com.halerp.backend.customer.domain.Customer;
 import com.halerp.backend.customer.persistence.CustomerRepository;
+import com.halerp.backend.businessnumber.persistence.BusinessReferenceRepository;
 import com.halerp.backend.financial.domain.*;
 import com.halerp.backend.financial.persistence.*;
 import com.halerp.backend.organization.domain.Organization;
@@ -24,8 +25,9 @@ class FinancialStatementServiceTests {
     private final ProducerRepository producers = mock(ProducerRepository.class);
     private final FinancialAccountRepository accounts = mock(FinancialAccountRepository.class);
     private final FinancialMovementRepository movements = mock(FinancialMovementRepository.class);
+    private final BusinessReferenceRepository references = mock(BusinessReferenceRepository.class);
     private final FinancialQueryService service = new FinancialQueryService(customers, producers, accounts,
-            movements, mock(OrganizationRepository.class),mock(com.halerp.backend.businessnumber.persistence.BusinessReferenceRepository.class));
+            movements, mock(OrganizationRepository.class), references);
 
     @Test
     void customerStatementUsesDatabaseAggregatesAndInclusivePeriodFilter() {
@@ -80,6 +82,36 @@ class FinancialStatementServiceTests {
         verifyNoInteractions(movements);
     }
 
+    @Test
+    void cancellationEligibilityUsesPersistedReversalStateOutsideTheVisiblePage() {
+        UUID partyId = UUID.randomUUID(), organizationId = UUID.randomUUID(), accountId = UUID.randomUUID();
+        Customer customer = party(ignored -> Optional.empty(), partyId, organizationId);
+        FinancialAccount account = account(accountId);
+        FinancialMovement activeCollection = movement(FinancialMovementType.CUSTOMER_COLLECTION);
+        FinancialMovement reversedCollection = movement(FinancialMovementType.CUSTOMER_COLLECTION);
+        FinancialMovement reversedPayment = movement(FinancialMovementType.PRODUCER_PAYMENT);
+        FinancialMovement unrelated = movement(FinancialMovementType.CUSTOMER_SALE);
+        List<FinancialMovement> visibleRows = List.of(activeCollection, reversedCollection, reversedPayment, unrelated);
+        UUID reversedCollectionId = reversedCollection.getId(), reversedPaymentId = reversedPayment.getId();
+        when(customers.findById(partyId)).thenReturn(Optional.of(customer));
+        when(accounts.findByOrganizationIdAndPartyTypeAndPartyId(organizationId, FinancialPartyType.CUSTOMER, partyId))
+                .thenReturn(Optional.of(account));
+        when(movements.calculateOpeningBalance(accountId, null)).thenReturn(BigDecimal.ZERO);
+        when(movements.calculateStatementMovementTotal(accountId, null, null, null)).thenReturn(BigDecimal.ZERO);
+        when(movements.findStatementMovements(eq(accountId), isNull(), isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(visibleRows));
+        when(references.find(eq(organizationId), anyCollection())).thenReturn(Map.of());
+        when(movements.findReversedMovementIds(anyCollection()))
+                .thenReturn(List.of(reversedCollectionId, reversedPaymentId));
+
+        var result = service.customerStatement(partyId, null, null, null, 0, 25);
+
+        assertThat(result.movements().content()).extracting(row -> row.cancellable())
+                .containsExactly(true, false, false, false);
+        verify(movements).findReversedMovementIds(argThat(ids -> ids.containsAll(visibleRows.stream()
+                .map(FinancialMovement::getId).toList())));
+    }
+
     private Customer party(java.util.function.Function<UUID, Optional<Customer>> ignored, UUID id, UUID organizationId) {
         Customer customer = mock(Customer.class); Organization organization = mock(Organization.class);
         when(customer.getOrganization()).thenReturn(organization); when(organization.getId()).thenReturn(organizationId);
@@ -88,5 +120,16 @@ class FinancialStatementServiceTests {
 
     private FinancialAccount account(UUID id) {
         FinancialAccount account = mock(FinancialAccount.class); when(account.getId()).thenReturn(id); return account;
+    }
+
+    private FinancialMovement movement(FinancialMovementType type) {
+        FinancialMovement movement = mock(FinancialMovement.class);
+        when(movement.getId()).thenReturn(UUID.randomUUID());
+        when(movement.getMovementType()).thenReturn(type);
+        when(movement.getAmount()).thenReturn(BigDecimal.ONE);
+        when(movement.getMovementDate()).thenReturn(LocalDate.of(2026, 9, 1));
+        when(movement.getReferenceType()).thenReturn(type.name());
+        when(movement.getReferenceId()).thenReturn(UUID.randomUUID());
+        return movement;
     }
 }

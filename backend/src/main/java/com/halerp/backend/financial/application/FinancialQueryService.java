@@ -114,7 +114,8 @@ public class FinancialQueryService {
                 .map(account -> {
                     var rows = movementRepository.findAllByFinancialAccountIdOrderByMovementDateDescCreatedAtDescIdDesc(account.getId());
                     var labels = references.find(organizationId, rows.stream().map(FinancialMovement::getReferenceId).toList());
-                    return rows.stream().map(row -> toResponse(row, labels)).toList();
+                    var reversed = reversedMovementIds(rows);
+                    return rows.stream().map(row -> toResponse(row, labels, reversed)).toList();
                 })
                 .orElse(List.of());
     }
@@ -135,7 +136,8 @@ public class FinancialQueryService {
                             account.getId(), from, to, null).setScale(2);
                     var sourceRows = movementRepository.findStatementMovements(account.getId(), from, to, movementType, pageable);
                     var labels = references.find(organizationId, sourceRows.stream().map(FinancialMovement::getReferenceId).toList());
-                    Page<FinancialMovementResponse> rows = sourceRows.map(row -> toResponse(row, labels));
+                    var reversed = reversedMovementIds(sourceRows.getContent());
+                    Page<FinancialMovementResponse> rows = sourceRows.map(row -> toResponse(row, labels, reversed));
                     return new FinancialStatementResponse(partyId, type, from, to, movementType, opening,
                             period, opening.add(period).setScale(2), "TRY", PageResponse.from(rows));
                 })
@@ -143,12 +145,20 @@ public class FinancialQueryService {
                         BigDecimal.ZERO.setScale(2), BigDecimal.ZERO.setScale(2), BigDecimal.ZERO.setScale(2),
                         "TRY", PageResponse.from(Page.empty(pageable))));
     }
-    private static FinancialMovementResponse toResponse(FinancialMovement movement, Map<Key, String> labels) {
+    private Set<UUID> reversedMovementIds(Collection<FinancialMovement> rows) {
+        List<UUID> ids = rows.stream().map(FinancialMovement::getId).filter(Objects::nonNull).toList();
+        return ids.isEmpty() ? Set.of() : Set.copyOf(movementRepository.findReversedMovementIds(ids));
+    }
+    private static FinancialMovementResponse toResponse(FinancialMovement movement, Map<Key, String> labels,
+                                                         Set<UUID> reversedMovementIds) {
+        boolean cancellable = (movement.getMovementType() == FinancialMovementType.CUSTOMER_COLLECTION
+                || movement.getMovementType() == FinancialMovementType.PRODUCER_PAYMENT)
+                && !reversedMovementIds.contains(movement.getId());
         return new FinancialMovementResponse(movement.getId(), movement.getMovementType(), movement.getAmount(),
                 movement.getMovementDate(), movement.getReferenceType(), movement.getReferenceId(),
                 labels.get(new Key(movement.getReferenceType(), movement.getReferenceId())),
                 movement.getDescription(), movement.getReversalOfMovement() == null ? null
-                : movement.getReversalOfMovement().getId(), movement.getCreatedAt());
+                : movement.getReversalOfMovement().getId(), cancellable, movement.getCreatedAt());
     }
 
     private void requireOrganization(UUID organizationId) {

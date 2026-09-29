@@ -44,7 +44,7 @@ public class AuditService {
             "lotId", "kunyeId", "associationStatus", "correctsAssociationId", "releaseReason",
             "saleItemId", "allocationStatus", "rusumOutcome", "exemptionReason", "classification",
             "settlementNumber", "netPayableAmount", "commissionAmount", "grossProceedsAmount",
-            "invoiceNumber", "documentType", "status", "attemptCount", "statusCode", "reason");
+            "invoiceNumber", "documentType", "status", "attemptCount", "statusCode", "reason", "correctionReason");
     private final AuditEventRepository repository;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;
@@ -107,6 +107,7 @@ public class AuditService {
             }
             case "statusCode" -> safeText(key, value, 10); // Empty means no provider code was supplied.
             case "reason" -> safeText(key, value, 300); // Matches e-Archive cancellation storage and request bounds.
+            case "correctionReason" -> safeText(key, value, 500); // Matches OpeningCorrectionRequest.
             default -> safeValue(value);
         };
     }

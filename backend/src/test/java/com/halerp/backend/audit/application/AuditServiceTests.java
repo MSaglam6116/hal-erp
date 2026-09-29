@@ -141,4 +141,15 @@ class AuditServiceTests {
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }
+
+    @Test void correctionReasonHasItsOwnBoundedSafeTextContract() {
+        assertThat(AuditService.safeMetadata(Map.of("correctionReason", "a".repeat(500))))
+                .containsEntry("correctionReason", "a".repeat(500));
+        assertThatThrownBy(() -> AuditService.safeMetadata(Map.of("correctionReason", "a".repeat(501))))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> AuditService.safeMetadata(Map.of("correctionReason", "unsafe\u0000text")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Invalid audit metadata value for key: correctionReason")
+                .hasMessageNotContaining("unsafe");
+    }
 }

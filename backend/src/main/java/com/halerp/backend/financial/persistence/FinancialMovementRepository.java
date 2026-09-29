@@ -30,6 +30,10 @@ public interface FinancialMovementRepository extends JpaRepository<FinancialMove
             @Param("fromDate") LocalDate fromDate, @Param("toDate") LocalDate toDate,
             @Param("movementType") FinancialMovementType movementType, Pageable pageable);
 
+    @Query("select reversal.reversalOfMovement.id from FinancialMovement reversal " +
+            "where reversal.reversalOfMovement.id in :movementIds")
+    List<UUID> findReversedMovementIds(@Param("movementIds") Collection<UUID> movementIds);
+
     @Query("select coalesce(sum(movement.amount), 0) from FinancialMovement movement " +
             "where movement.financialAccount.id = :accountId " +
             "and movement.movementDate < coalesce(:beforeDate, movement.movementDate)")
@@ -113,5 +117,32 @@ public interface FinancialMovementRepository extends JpaRepository<FinancialMove
             "and movement.movementDate>=:fromDate and movement.movementDate<=:toDate")
     BigDecimal summarizeEffectiveMovements(@Param("organizationId") UUID organizationId,
             @Param("types") Collection<FinancialMovementType> types,
+            @Param("fromDate") LocalDate from, @Param("toDate") LocalDate to);
+
+    @Query(value = """
+            select coalesce(sum(movement.amount), 0.00)
+              from financial_movements movement
+              left join financial_movements source_movement
+                on source_movement.id = coalesce(movement.reversal_of_movement_id,
+                    case when movement.reference_type = 'FINANCIAL_MOVEMENT' then movement.reference_id end)
+               and source_movement.organization_id = movement.organization_id
+             where movement.organization_id = :organizationId
+               and movement.movement_type in (:movementTypes)
+               and (cast(:fromDate as date) is null or movement.movement_date >= cast(:fromDate as date))
+               and (cast(:toDate as date) is null or movement.movement_date <= cast(:toDate as date))
+               and (cast(:branchId as uuid) is null or
+                    (coalesce(source_movement.reference_type, movement.reference_type) = 'CUSTOMER_COLLECTION'
+                     and exists(select 1 from customer_collections source_collection
+                                 where source_collection.id = coalesce(source_movement.reference_id, movement.reference_id)
+                                   and source_collection.organization_id = :organizationId
+                                   and source_collection.branch_id = cast(:branchId as uuid))) or
+                    (coalesce(source_movement.reference_type, movement.reference_type) = 'PRODUCER_PAYMENT'
+                     and exists(select 1 from producer_payments source_payment
+                                 where source_payment.id = coalesce(source_movement.reference_id, movement.reference_id)
+                                   and source_payment.organization_id = :organizationId
+                                   and source_payment.branch_id = cast(:branchId as uuid))))
+            """, nativeQuery = true)
+    BigDecimal summarizeEffectiveCash(@Param("organizationId") UUID organizationId,
+            @Param("branchId") UUID branchId, @Param("movementTypes") Collection<String> movementTypes,
             @Param("fromDate") LocalDate from, @Param("toDate") LocalDate to);
 }

@@ -8,10 +8,14 @@ export const paymentMethodLabels: Record<PaymentMethod, string> = {
 }
 export const movementLabels: Record<FinancialMovementType, string> = {
   CUSTOMER_SALE: 'Satış', CUSTOMER_COLLECTION: 'Tahsilat', CUSTOMER_SALE_REVERSAL: 'Satış İptal Ters Kaydı',
-  CUSTOMER_COLLECTION_REVERSAL: 'Tahsilat İptal Ters Kaydı', PRODUCER_PURCHASE: 'Mal Kabul',
+  CUSTOMER_COLLECTION_REVERSAL: 'Tahsilat İptal Ters Kaydı', CUSTOMER_OPENING_BALANCE: 'Müşteri Açılış Bakiyesi',
+  CUSTOMER_OPENING_BALANCE_REVERSAL: 'Müşteri Açılış Düzeltmesi', PRODUCER_PURCHASE: 'Mal Kabul',
   PRODUCER_PAYMENT: 'Müstahsil Ödemesi', PRODUCER_PURCHASE_REVERSAL: 'Mal Kabul Ters Kaydı',
-  PRODUCER_PAYMENT_REVERSAL: 'Ödeme İptal Ters Kaydı'
+  PRODUCER_PAYMENT_REVERSAL: 'Ödeme İptal Ters Kaydı', PRODUCER_OPENING_BALANCE: 'Müstahsil Açılış Bakiyesi',
+  PRODUCER_OPENING_BALANCE_REVERSAL: 'Müstahsil Açılış Düzeltmesi', PRODUCER_SETTLEMENT: 'Müstahsil İcmali',
+  PRODUCER_SETTLEMENT_REVERSAL: 'Müstahsil İcmali Ters Kaydı'
 }
+export function movementLabel(value: string): string { return movementLabels[value as FinancialMovementType] ?? value.replaceAll('_', ' ') }
 export function formatSignedMoney(value: string | number): string {
   const sign = decimalSign(value)
   return `${sign > 0 ? '+' : ''}${formatMoney(value)}`

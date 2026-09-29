@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -28,8 +29,12 @@ public class OperationalReportService {
         UUID org=branch.getCompany().getOrganization().getId(); if(!org.equals(current.organizationId()))throw new org.springframework.security.access.AccessDeniedException("Access denied");
         TransactionReportProjection sale=sales.summarizeCompleted(org,branchId,from,to), receipt=receipts.summarizeCompleted(org,branchId,from,to);
         DashboardFinancialProjection customer=movements.summarizeCustomerDashboard(org), producer=movements.summarizeProducerDashboard(org);
-        BigDecimal collections=movements.summarizeMovementType(org,FinancialMovementType.CUSTOMER_COLLECTION,from,to).negate();
-        BigDecimal payments=movements.summarizeMovementType(org,FinancialMovementType.PRODUCER_PAYMENT,from,to).negate();
+        BigDecimal collections=movements.summarizeEffectiveCash(org,branchId,List.of(
+                FinancialMovementType.CUSTOMER_COLLECTION.name(),
+                FinancialMovementType.CUSTOMER_COLLECTION_REVERSAL.name()),from,to).negate();
+        BigDecimal payments=movements.summarizeEffectiveCash(org,branchId,List.of(
+                FinancialMovementType.PRODUCER_PAYMENT.name(),
+                FinancialMovementType.PRODUCER_PAYMENT_REVERSAL.name()),from,to).negate();
         return new OperationalReportSummary(branchId,from,to,sale.getTransactionCount(),money(sale.getSubtotal()),money(sale.getChargeTotal()),money(sale.getTotalAmount()),receipt.getTransactionCount(),money(receipt.getSubtotal()),money(receipt.getChargeTotal()),money(receipt.getTotalAmount()),money(customer.getPositiveBalanceTotal()),customer.getPositiveBalanceCount(),money(producer.getPositiveBalanceTotal()),producer.getPositiveBalanceCount(),money(collections),money(payments),"TRY");
     }
     private static BigDecimal money(BigDecimal value){return (value==null?BigDecimal.ZERO:value).setScale(2);}

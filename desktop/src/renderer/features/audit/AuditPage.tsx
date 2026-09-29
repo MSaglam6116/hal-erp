@@ -13,24 +13,22 @@ import { ExportMenu } from '../../shared/ExportMenu'
 import { PrintLetterhead } from '../../shared/PrintLetterhead'
 import { localDateString } from '../../shared/dateRanges'
 import { auditApi } from './api'
-import { auditActionPresentation, auditEntityLabel } from './presentation'
+import { auditActionPresentation, auditActionVerb, auditEntityLabel, auditEntityTypeLabel } from './presentation'
 import type { AuditAction, AuditEntityType, AuditEvent, AuditPageResponse } from './types'
 
 const actions: AuditAction[] = ['CREATE', 'UPDATE', 'COMPLETE', 'CANCEL', 'REVERSE', 'ACTIVATE',
-  'DEACTIVATE', 'ACCESS_UPDATE', 'PASSWORD_RESET', 'PASSWORD_CHANGE','RISK_UPDATE']
-const entities: AuditEntityType[] = ['GOODS_RECEIPT', 'SALE', 'CUSTOMER_COLLECTION', 'PRODUCER_PAYMENT',
-  'STOCK_ADJUSTMENT', 'STOCK_TRANSFER', 'CUSTOMER', 'PRODUCER', 'PRODUCT', 'COMMERCIAL_RULE',
-  'USER', 'COMPANY', 'BRANCH', 'TREASURY_ACCOUNT', 'TREASURY_TRANSFER', 'ORGANIZATION', 'ORGANIZATION_SUBSCRIPTION', 'SUBSCRIPTION_ORDER', 'OPERATIONAL_NOTE', 'OPERATIONAL_REMINDER']
-
-const entityLabels: Record<AuditEntityType, string> = {
-  OPERATIONAL_NOTE: 'Not', OPERATIONAL_REMINDER: 'Hatırlatma',
-  GOODS_RECEIPT: 'Mal Kabul', SALE: 'Satış', CUSTOMER_COLLECTION: 'Müşteri Tahsilatı',
-  PRODUCER_PAYMENT: 'Müstahsil Ödemesi', STOCK_ADJUSTMENT: 'Stok Düzeltmesi',
-  STOCK_TRANSFER: 'Şube Transferi', CUSTOMER: 'Müşteri', PRODUCER: 'Müstahsil', PRODUCT: 'Ürün',
-  COMMERCIAL_RULE: 'Ticari Kural', USER: 'Kullanıcı', COMPANY: 'Şirket', BRANCH: 'Şube',
-  TREASURY_ACCOUNT: 'Kasa / Hesap', TREASURY_TRANSFER: 'Hesap Transferi',
-  ORGANIZATION: 'Organizasyon', ORGANIZATION_SUBSCRIPTION: 'Organizasyon Aboneliği', SUBSCRIPTION_ORDER: 'Abonelik Siparişi'
-}
+  'DEACTIVATE', 'ACCESS_UPDATE', 'PASSWORD_RESET', 'PASSWORD_CHANGE', 'RISK_UPDATE', 'VALIDATE',
+  'CONFIRM', 'IMPORT', 'PROVISION', 'CREDENTIAL_ROTATE', 'SYNC', 'VERIFY', 'QUERY']
+const entities: AuditEntityType[] = ['GOODS_RECEIPT', 'CONSIGNMENT_RECEIPT', 'SALE', 'CUSTOMER_COLLECTION',
+  'PRODUCER_PAYMENT', 'STOCK_ADJUSTMENT', 'STOCK_TRANSFER', 'CUSTOMER', 'PRODUCER', 'PRODUCT',
+  'COMMERCIAL_RULE', 'USER', 'COMPANY', 'BRANCH', 'TREASURY_ACCOUNT', 'TREASURY_TRANSFER',
+  'OPERATIONAL_NOTE', 'OPERATIONAL_REMINDER', 'ORGANIZATION', 'IMPORT_BATCH', 'FINANCIAL_MOVEMENT',
+  'OPENING_INVENTORY', 'PRODUCT_CATALOG_OPTION', 'ORGANIZATION_SUBSCRIPTION', 'PLATFORM_PRODUCT',
+  'PLATFORM_PRODUCT_PRICE', 'PLATFORM_PAYMENT_SETTINGS', 'SUBSCRIPTION_ORDER', 'HKS_ACCOUNT',
+  'HKS_WORKPLACE_MAPPING', 'HKS_REFERENCE_SYNC', 'HKS_PRODUCT_MAPPING', 'HKS_INCOMING_OBSERVATION',
+  'HKS_INBOUND_SHIPMENT', 'HKS_NOTIFICATION', 'HKS_KUNYE', 'HKS_LOT_ASSOCIATION',
+  'HKS_KUNYE_ALLOCATION', 'HKS_RUSUM_ASSESSMENT', 'PRODUCER_CONSIGNMENT_SETTLEMENT',
+  'EINVOICE_ACCOUNT', 'EINVOICE_SUBMISSION']
 
 function sourcePath(event: AuditEvent, canViewUsers: boolean): string | null {
   const paths: Partial<Record<AuditEntityType, string>> = {
@@ -72,12 +70,6 @@ function metadataSummary(event: AuditEvent): React.JSX.Element | null {
 
 const CSV_MAX_PAGES = 20
 const RANGES = [{ label: 'Bugün', back: 0 }, { label: 'Son 7 gün', back: 6 }, { label: 'Son 30 gün', back: 29 }] as const
-
-const verbs: Record<AuditAction, string> = {
-  CREATE: 'oluşturuldu', UPDATE: 'güncellendi', COMPLETE: 'tamamlandı', CANCEL: 'iptal edildi', REVERSE: 'ters kayıtla geri alındı',
-  ACTIVATE: 'aktifleştirildi', DEACTIVATE: 'pasifleştirildi', ACCESS_UPDATE: 'erişimi güncellendi', PASSWORD_RESET: 'parolası sıfırlandı',
-  PASSWORD_CHANGE: 'parolası değiştirildi', RISK_UPDATE: 'risk durumu güncellendi'
-}
 
 /** "Bugün 23:11", "Dün 22:31", otherwise the full date: the log is read newest-first, so recency matters most. */
 function whenLabel(iso: string): string {
@@ -169,7 +161,7 @@ export function AuditPage(): React.JSX.Element {
       <div className="toolbar-actions"><ExportMenu fileName="denetim-kaydi" landscape csvHint="Filtreye uyan en yeni 2000 kayıt" csvRows={async () => {
         const rows = await recordsForCsv()
         return [['Denetim kaydı', periodLabel], [], ['Zaman', 'Kullanıcı', 'Eylem', 'Varlık', 'Kayıt', 'Şube', 'Kayıt kimliği', 'Ayrıntı'],
-          ...rows.map(event => [formatDateTime(event.occurredAt), event.actorUsername ?? 'Sistem', auditActionPresentation(event.action).label, entityLabels[event.entityType] ?? event.entityType, auditEntityLabel(event), event.branchCode ? `${event.branchCode} · ${event.branchName}` : 'Organizasyon geneli', event.entityId, JSON.stringify(event.metadata)])]
+          ...rows.map(event => [formatDateTime(event.occurredAt), event.actorUsername ?? 'Sistem', auditActionPresentation(event.action).label, auditEntityTypeLabel(event.entityType), auditEntityLabel(event), event.branchCode ? `${event.branchCode} · ${event.branchName}` : 'Organizasyon geneli', event.entityId, JSON.stringify(event.metadata)])]
       }} /></div></header>
 
     {data && <KeyFigures items={[
@@ -200,7 +192,7 @@ export function AuditPage(): React.JSX.Element {
           <p className="menu-caption">Şube</p>
           <select value={branchId} aria-label="Şube" onChange={event => { setBranchId(event.target.value); setPage(0) }}><option value="">Tüm şubeler</option>{currentUser?.accessibleBranches.map(branch => <option key={branch.id} value={branch.id}>{branch.code} · {branch.name}</option>)}</select>
           <p className="menu-caption">Neyi (varlık türü)</p>
-          <select value={entityType} aria-label="Varlık türü" onChange={event => { setEntityType(event.target.value as AuditEntityType | ''); setPage(0) }}><option value="">Tümü</option>{entities.map(value => <option key={value} value={value}>{entityLabels[value]}</option>)}</select>
+          <select value={entityType} aria-label="Varlık türü" onChange={event => { setEntityType(event.target.value as AuditEntityType | ''); setPage(0) }}><option value="">Tümü</option>{entities.map(value => <option key={value} value={value}>{auditEntityTypeLabel(value)}</option>)}</select>
           <p className="menu-caption">Ne yapıldı (eylem)</p>
           <select value={action} aria-label="Eylem" onChange={event => { setAction(event.target.value as AuditAction | ''); setPage(0) }}><option value="">Tümü</option>{actions.map(value => <option key={value} value={value}>{auditActionPresentation(value).label}</option>)}</select>
           <div className="filter-panel-footer">
@@ -215,7 +207,7 @@ export function AuditPage(): React.JSX.Element {
       <span className="active-chip period-chip">Dönem: {activeRange ?? (from || to ? `${from || '…'} – ${to || '…'}` : 'Tüm dönem')}</span>
       {customRange && <span className="active-chip">{from || '…'} – {to || '…'}<button type="button" aria-label="Tarih filtresini kaldır" onClick={() => { setFrom(''); setTo(''); setPage(0) }}>×</button></span>}
       {branchId && <span className="active-chip">{branchName(branchId)}<button type="button" aria-label="Şube filtresini kaldır" onClick={() => { setBranchId(''); setPage(0) }}>×</button></span>}
-      {entityType && <span className="active-chip">{entityLabels[entityType]}<button type="button" aria-label="Varlık filtresini kaldır" onClick={() => { setEntityType(''); setPage(0) }}>×</button></span>}
+      {entityType && <span className="active-chip">{auditEntityTypeLabel(entityType)}<button type="button" aria-label="Varlık filtresini kaldır" onClick={() => { setEntityType(''); setPage(0) }}>×</button></span>}
       {action && <span className="active-chip">{auditActionPresentation(action).label}<button type="button" aria-label="Eylem filtresini kaldır" onClick={() => { setAction(''); setPage(0) }}>×</button></span>}
     </div>
 
@@ -224,7 +216,7 @@ export function AuditPage(): React.JSX.Element {
       const path = sourcePath(event, currentUser?.roles.includes('ORG_ADMIN') ?? false)
       const view = auditActionPresentation(event.action)
       const label = auditEntityLabel(event)
-      const subject = `${entityLabels[event.entityType] ?? 'Kayıt'}${label ? ` ${label}` : ''}`
+      const subject = `${auditEntityTypeLabel(event.entityType)}${label ? ` ${label}` : ''}`
       const line = metadataSummary(event)
       const open = expanded === event.id
       const details = Object.entries(event.metadata).filter(([, value]) => value !== null && value !== '')
@@ -233,7 +225,7 @@ export function AuditPage(): React.JSX.Element {
           <td className="audit-time" title={formatDateTime(event.occurredAt)}>{whenLabel(event.occurredAt)}</td>
           <td className="audit-actor">{event.actorUsername ?? 'Sistem'}</td>
           <td className="audit-what">
-            <div className="audit-sentence">{path ? <Link className="table-link" to={path}>{subject}</Link> : <strong>{subject}</strong>} {verbs[event.action]}<StatusBadge tone={view.tone}>{view.label}</StatusBadge></div>
+            <div className="audit-sentence">{path ? <Link className="table-link" to={path}>{subject}</Link> : <strong>{subject}</strong>} {auditActionVerb(event.action)}<StatusBadge tone={view.tone}>{view.label}</StatusBadge></div>
             {(line || event.branchCode) && <div className="audit-detail-line">{line}{event.branchCode && <span className="audit-branch-tag">{event.branchCode} · {event.branchName}</span>}</div>}
           </td>
           <td className="audit-toggle"><button type="button" className="row-icon" aria-expanded={open} aria-label={open ? 'Teknik ayrıntıyı gizle' : 'Teknik ayrıntıyı göster'} onClick={() => setExpanded(open ? null : event.id)}>{open ? '⌄' : '›'}</button></td>

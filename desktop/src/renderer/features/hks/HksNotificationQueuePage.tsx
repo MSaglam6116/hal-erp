@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { ConfirmDialog } from '../../shared/ConfirmDialog'
@@ -9,6 +9,7 @@ import { PasswordInput } from '../../shared/PasswordInput'
 import { StatusBadge, type StatusTone } from '../../shared/StatusBadge'
 import { useNotify } from '../../shared/notifications'
 import { formatDateTime } from '../../shared/format'
+import { RouteIdentityGuard } from '../definitions/routeIdentity'
 import { hksApi } from './api'
 import type { HksAccount, HksNotification, HksNotificationStatus, HksSubmissionAttempt, HksWriteRuntimeStatus } from './types'
 
@@ -32,15 +33,19 @@ export function HksNotificationQueuePage(): React.JSX.Element {
   const [statusFilter, setStatusFilter] = useState('')
   const [selectedId, setSelectedId] = useState('')
   const [attempts, setAttempts] = useState<HksSubmissionAttempt[]>([])
+  const [attemptsOwnerId, setAttemptsOwnerId] = useState('')
+  const [attemptsLoading, setAttemptsLoading] = useState(false)
   const [reason, setReason] = useState('')
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [modeTarget, setModeTarget] = useState<HksAccount | null>(null)
   const [modePassword, setModePassword] = useState('')
+  const attemptIdentity = useRef(new RouteIdentityGuard())
+  attemptIdentity.current.routeTo(selectedId)
   const selected = useMemo(() => commands.find(command => command.id === selectedId) ?? null, [commands, selectedId])
   const selectedAccount = useMemo(() => accounts.find(account => account.id === selected?.accountId) ?? null, [accounts, selected])
-  const lastAttempt = attempts.at(-1)
+  const lastAttempt = attemptsOwnerId === selectedId ? attempts.at(-1) : undefined
   const visible = useMemo(() => commands.filter(command =>
     (!accountFilter || command.accountId === accountFilter) && (!statusFilter || command.status === statusFilter)), [commands, accountFilter, statusFilter])
 
@@ -55,15 +60,26 @@ export function HksNotificationQueuePage(): React.JSX.Element {
   }
   useEffect(() => { void load() }, [])
   useEffect(() => {
-    if (!selectedId) { setAttempts([]); return }
-    void hksApi.notificationAttempts(selectedId).then(setAttempts).catch(caught => setError(message(caught)))
+    setAttempts([]); setAttemptsOwnerId(''); setReason('')
+    if (!selectedId) { setAttemptsLoading(false); return }
+    const request = attemptIdentity.current.request(selectedId)
+    setAttemptsLoading(true)
+    void hksApi.notificationAttempts(selectedId).then(rows => {
+      if (request.isCurrent()) { setAttempts(rows); setAttemptsOwnerId(selectedId) }
+    }).catch(caught => { if (request.isCurrent()) setError(message(caught)) })
+      .finally(() => { if (request.isCurrent()) setAttemptsLoading(false) })
+    return () => request.cancel()
   }, [selectedId])
 
   async function action(work: () => Promise<unknown>, success: string): Promise<void> {
+    const targetId = selectedId
     setBusy(true); setError('')
     try {
       await work(); await load()
-      if (selectedId) setAttempts(await hksApi.notificationAttempts(selectedId))
+      if (targetId && attemptIdentity.current.matches(targetId, targetId)) {
+        const rows = await hksApi.notificationAttempts(targetId)
+        if (attemptIdentity.current.matches(targetId, targetId)) { setAttempts(rows); setAttemptsOwnerId(targetId) }
+      }
       setReason(''); notify.success(success)
     } catch (caught) { setError(message(caught)) }
     finally { setBusy(false) }
@@ -128,11 +144,11 @@ export function HksNotificationQueuePage(): React.JSX.Element {
         {selected.status === 'DRAFT' && <button className="primary-button compact" disabled={busy || selectedAccount?.accountMode !== 'READ_WRITE' || !selectedAccount.enabled} onClick={() => void action(() => hksApi.approveNotification(selected.id), 'Komut gönderime hazır duruma alındı.')}>Onayla</button>}
         {['DRAFT', 'READY'].includes(selected.status) && selected.attemptCount === 0 && <button className="danger-button" disabled={busy || !reason.trim()} onClick={() => void action(() => hksApi.cancelNotification(selected.id, reason), 'Gönderilmemiş komut iptal edildi.')}>Gönderim Öncesi İptal</button>}
         {selected.status === 'UNKNOWN_OUTCOME' && <button className="secondary-button" disabled={busy} onClick={() => void action(() => hksApi.reconcileNotification(selected.id), 'Salt-okuma mutabakatı tamamlandı.')}>Salt-okuma Mutabakatı</button>}
-        {['FAILED_FINAL', 'REQUIRES_REVIEW'].includes(selected.status) && lastAttempt?.deliveryCertainty === 'NOT_SENT' && <button className="secondary-button" disabled={busy || !reason.trim()} onClick={() => void action(() => hksApi.approveSafeRetry(selected.id, reason), 'Kanıtlı gönderilmemiş komut yeniden onaylandı.')}>Güvenli Yeniden Onayla</button>}
+        {['FAILED_FINAL', 'REQUIRES_REVIEW'].includes(selected.status) && attemptsOwnerId === selected.id && lastAttempt?.deliveryCertainty === 'NOT_SENT' && <button className="secondary-button" disabled={busy || attemptsLoading || !reason.trim()} onClick={() => void action(() => hksApi.approveSafeRetry(selected.id, reason), 'Kanıtlı gönderilmemiş komut yeniden onaylandı.')}>Güvenli Yeniden Onayla</button>}
       </div>
       <label className="field">İptal / inceleme gerekçesi<input value={reason} onChange={event => setReason(event.target.value)} autoComplete="off" /></label>
       <h3>Deneme geçmişi</h3>
-      {attempts.length === 0 ? <p className="muted">Henüz gönderim denemesi yok.</p> :
+      {attemptsLoading ? <p className="muted">Deneme geçmişi yükleniyor…</p> : attemptsOwnerId !== selected.id || attempts.length === 0 ? <p className="muted">Henüz gönderim denemesi yok.</p> :
         <div className="table-scroll"><table className="data-table"><thead><tr><th className="numeric-cell">#</th><th>Talep</th><th>Dağıtım</th><th>Kesinlik</th><th>Sonuç</th><th>Karar</th></tr></thead>
           <tbody>{attempts.map(attempt => <tr key={attempt.id}><td className="numeric-cell">{attempt.attemptNumber}</td><td>{formatDateTime(attempt.claimedAt)}</td>
             <td>{attempt.dispatchStartedAt ? formatDateTime(attempt.dispatchStartedAt) : '—'}</td><td>{attempt.deliveryCertainty}</td><td>{attempt.outcome ?? '—'}</td><td>{attempt.retryDecision ?? '—'}</td></tr>)}</tbody>

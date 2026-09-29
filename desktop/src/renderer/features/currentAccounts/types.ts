@@ -4,14 +4,16 @@ export type CustomerRiskStatus='NORMAL'|'WARNING'|'BLOCKED'
 export interface CustomerRiskResponse{configuredStatus:CustomerRiskStatus;effectiveStatus:CustomerRiskStatus;reason:string|null;validFrom:string|null;validTo:string|null;expired:boolean;updatedByUserId:string|null;updatedByUsername:string|null;updatedAt:string|null}
 export type { TreasuryAccount as TreasuryAccountResponse, TreasuryAccountType } from '../treasury/types'
 export type FinancialMovementType = 'CUSTOMER_SALE' | 'CUSTOMER_COLLECTION' | 'CUSTOMER_SALE_REVERSAL' |
-  'CUSTOMER_COLLECTION_REVERSAL' | 'PRODUCER_PURCHASE' | 'PRODUCER_PAYMENT' |
-  'PRODUCER_PURCHASE_REVERSAL' | 'PRODUCER_PAYMENT_REVERSAL'
+  'CUSTOMER_COLLECTION_REVERSAL' | 'CUSTOMER_OPENING_BALANCE' | 'CUSTOMER_OPENING_BALANCE_REVERSAL' |
+  'PRODUCER_PURCHASE' | 'PRODUCER_PAYMENT' | 'PRODUCER_PURCHASE_REVERSAL' |
+  'PRODUCER_PAYMENT_REVERSAL' | 'PRODUCER_OPENING_BALANCE' | 'PRODUCER_OPENING_BALANCE_REVERSAL' |
+  'PRODUCER_SETTLEMENT' | 'PRODUCER_SETTLEMENT_REVERSAL'
 
 export interface PartyBalanceResponse { partyId: string; partyType: PartyType; balance: string | number; currency: 'TRY' }
 export interface FinancialMovementResponse {
   id: string; movementType: FinancialMovementType; amount: string | number; movementDate: string
   referenceType: string; referenceId: string; businessReference: string | null; description: string | null
-  reversalOfMovementId: string | null; createdAt: string
+  reversalOfMovementId: string | null; cancellable: boolean; createdAt: string
 }
 export interface PageResponse<T> {
   content: T[]; number: number; size: number; totalElements: number; totalPages: number
