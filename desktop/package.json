@@ -29,6 +29,8 @@
     "test:hks-incoming": "node --test --experimental-test-isolation=none tests/hksIncoming.test.mjs",
     "test:hks-write": "node --test --experimental-test-isolation=none tests/hksWrite.test.mjs",
     "test:organization-route-identity": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/organizationRouteIdentity.test.ts",
+    "test:mega3-session": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/mega3SessionIntegrity.test.ts",
+    "test:mega3-ui-integrity": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/mega3SessionIntegrity.test.ts tests/mega3CommercialIntegrity.test.ts tests/mega3OperationalIntegrity.test.ts",
     "test:onboarding-resume": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/onboardingResume.test.ts",
     "package:win": "npm run build && electron-builder --win nsis"
   },

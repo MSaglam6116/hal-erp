@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
@@ -13,6 +13,7 @@ import { settlementApi } from './api'
 import type {
   EligibleConsignmentSalePortionResponse, ProducerSettlementResponse, SettlementDeductionCategory
 } from './types'
+import { identityKey, RouteIdentityGuard } from '../definitions/routeIdentity'
 
 const statusLabels: Record<string, string> = {
   DRAFT: 'Taslak', CONFIRMED: 'Onaylandı', REVERSED: 'Tersine Alındı', NEEDS_REVIEW: 'İnceleme Gerekiyor'
@@ -35,42 +36,47 @@ export function ProducerSettlementListPage(): React.JSX.Element {
   const [commissionRatePercent, setCommissionRatePercent] = useState('')
   const [commissionFixedAmount, setCommissionFixedAmount] = useState('')
   const [preview, setPreview] = useState<EligibleConsignmentSalePortionResponse[] | null>(null)
+  const [previewContext,setPreviewContext]=useState<string|null>(null)
   const [previewLoading, setPreviewLoading] = useState(false)
   const [busy, setBusy] = useSubmissionLock()
   const [formError, setFormError] = useState<string | null>(null)
+  const listIdentity=useRef(new RouteIdentityGuard());listIdentity.current.routeTo(producerId)
+  const previewIdentity=useRef(new RouteIdentityGuard()),previewKey=identityKey(producerId,selectedBranch?.id,cutoffDate);previewIdentity.current.routeTo(previewKey)
 
   const load = useCallback(async () => {
     if (!producerId) return
-    setLoading(true); setError(null)
-    try { setRows(await settlementApi.listByProducer(producerId)) }
-    catch (caught) { setError(errorMessage(caught, 'Icmal geçmişi yüklenemedi.')) }
-    finally { setLoading(false) }
+    const request=listIdentity.current.request(producerId);setRows([]);setLoading(true); setError(null)
+    try { const values=await settlementApi.listByProducer(producerId);if(request.isCurrent())setRows(values) }
+    catch (caught) { if(request.isCurrent())setError(errorMessage(caught, 'Icmal geçmişi yüklenemedi.')) }
+    finally { if(request.isCurrent())setLoading(false) }
   }, [producerId])
   useEffect(() => { void load() }, [load])
+  useEffect(()=>{setPreview(null);setPreviewContext(null);setPreviewLoading(false);setFormError(null)},[previewKey])
 
   async function loadPreview(): Promise<void> {
     if (!producerId || !selectedBranch || !cutoffDate) return
-    setPreviewLoading(true); setFormError(null)
-    try { setPreview(await settlementApi.eligibleSales(selectedBranch.id, producerId, cutoffDate)) }
-    catch (caught) { setFormError(errorMessage(caught, 'Hesaplaşmamış satışlar yüklenemedi.')) }
-    finally { setPreviewLoading(false) }
+    const request=previewIdentity.current.request(previewKey),branch=selectedBranch.id,targetProducer=producerId,targetCutoff=cutoffDate;setPreview(null);setPreviewContext(null);setPreviewLoading(true); setFormError(null)
+    try { const values=await settlementApi.eligibleSales(branch,targetProducer,targetCutoff);if(request.isCurrent()){setPreview(values);setPreviewContext(previewKey)} }
+    catch (caught) { if(request.isCurrent())setFormError(errorMessage(caught, 'Hesaplaşmamış satışlar yüklenemedi.')) }
+    finally { if(request.isCurrent())setPreviewLoading(false) }
   }
 
   async function createDraft(): Promise<void> {
-    if (!producerId || !selectedBranch) return
+    if (!producerId || !selectedBranch||previewContext!==previewKey||!preview) {setFormError('Önizleme mevcut üretici, şube ve kesim tarihiyle eşleşmelidir.');return}
     if (!commissionRatePercent && !commissionFixedAmount) { setFormError('Komisyon oranı veya sabit tutarından biri girilmelidir.'); return }
     if (commissionRatePercent && commissionFixedAmount) { setFormError('Komisyon oranı ve sabit tutar birlikte girilemez.'); return }
     if (!setBusy(true)) return
+    const request=previewIdentity.current.request(previewKey),branch=selectedBranch.id,targetProducer=producerId,targetCutoff=cutoffDate
     setFormError(null)
     try {
-      const saved = await settlementApi.createDraft(selectedBranch.id, {
-        producerId, cutoffDate, commissionRatePercent: commissionRatePercent || null,
+      const saved = await settlementApi.createDraft(branch, {
+        producerId:targetProducer, cutoffDate:targetCutoff, commissionRatePercent: commissionRatePercent || null,
         commissionFixedAmount: commissionFixedAmount || null, notes: null
       })
-      notify.success(`${saved.settlementNumber} numaralı icmal taslağı oluşturuldu.`)
-      navigate(`/app/current-accounts/producers/${producerId}/settlements/${saved.id}`)
-    } catch (caught) { setFormError(errorMessage(caught, 'İcmal taslağı oluşturulamadı.')) }
-    finally { setBusy(false) }
+      if(!request.isCurrent())return;notify.success(`${saved.settlementNumber} numaralı icmal taslağı oluşturuldu.`)
+      navigate(`/app/current-accounts/producers/${targetProducer}/settlements/${saved.id}`)
+    } catch (caught) { if(request.isCurrent())setFormError(errorMessage(caught, 'İcmal taslağı oluşturulamadı.')) }
+    finally { if(request.isCurrent())setBusy(false) }
   }
 
   if (!producerId) return <Navigate to="/app/current-accounts/producers" replace />
@@ -114,57 +120,62 @@ export function ProducerSettlementDetailPage(): React.JSX.Element {
   const [deductionDescription, setDeductionDescription] = useState('')
   const [deductionAmount, setDeductionAmount] = useState('')
   const canConfirmOrReverse = currentUser?.roles.includes('ORG_ADMIN') ?? false
+  const identity=useRef(new RouteIdentityGuard()),detailKey=identityKey(producerId,settlementId);identity.current.routeTo(detailKey)
 
   const load = useCallback(async () => {
     if (!settlementId) return
-    setError(null)
-    try { setRow(await settlementApi.get(settlementId)) }
-    catch (caught) { setError(errorMessage(caught, 'İcmal yüklenemedi.')) }
-    finally { setLoading(false) }
-  }, [settlementId])
+    const request=identity.current.request(detailKey);setRow(null);setAction(null);setReason('');setBusy(false);setLoading(true);setError(null)
+    try { const value=await settlementApi.get(settlementId);if(request.isCurrent()&&value.id===settlementId&&(!producerId||value.producerId===producerId))setRow(value) }
+    catch (caught) { if(request.isCurrent())setError(errorMessage(caught, 'İcmal yüklenemedi.')) }
+    finally { if(request.isCurrent())setLoading(false) }
+  }, [settlementId,producerId,detailKey])
   useEffect(() => { void load() }, [load])
 
   async function addDeduction(): Promise<void> {
-    if (!row || !deductionDescription.trim() || !deductionAmount) return
+    if (!row ||row.id!==settlementId|| !deductionDescription.trim() || !deductionAmount) return
+    const target=row.id,request=identity.current.request(detailKey)
     setBusy(true); setError(null)
     try {
-      const saved = await settlementApi.addDeduction(row.id, { category: deductionCategory, description: deductionDescription.trim(), amount: deductionAmount })
+      const saved = await settlementApi.addDeduction(target, { category: deductionCategory, description: deductionDescription.trim(), amount: deductionAmount });if(!request.isCurrent()||saved.id!==target)return
       setRow(saved); setDeductionDescription(''); setDeductionAmount('')
       notify.success('Kesinti eklendi.')
-    } catch (caught) { setError(errorMessage(caught, 'Kesinti eklenemedi.')) }
-    finally { setBusy(false) }
+    } catch (caught) { if(request.isCurrent())setError(errorMessage(caught, 'Kesinti eklenemedi.')) }
+    finally { if(request.isCurrent())setBusy(false) }
   }
 
   async function removeDeduction(deductionId: string): Promise<void> {
-    if (!row) return
+    if (!row||row.id!==settlementId) return
+    const target=row.id,request=identity.current.request(detailKey)
     setBusy(true); setError(null)
-    try { setRow(await settlementApi.removeDeduction(row.id, deductionId)); notify.success('Kesinti kaldırıldı.') }
-    catch (caught) { setError(errorMessage(caught, 'Kesinti kaldırılamadı.')) }
-    finally { setBusy(false) }
+    try { const saved=await settlementApi.removeDeduction(target,deductionId);if(!request.isCurrent()||saved.id!==target)return;setRow(saved);notify.success('Kesinti kaldırıldı.') }
+    catch (caught) { if(request.isCurrent())setError(errorMessage(caught, 'Kesinti kaldırılamadı.')) }
+    finally { if(request.isCurrent())setBusy(false) }
   }
 
   async function recalculate(): Promise<void> {
-    if (!row) return
+    if (!row||row.id!==settlementId) return
+    const target=row.id,request=identity.current.request(detailKey)
     setBusy(true); setError(null)
-    try { setRow(await settlementApi.recalculate(row.id)); notify.success('İcmal yeniden hesaplandı.') }
-    catch (caught) { setError(errorMessage(caught, 'İcmal yeniden hesaplanamadı.')) }
-    finally { setBusy(false) }
+    try { const saved=await settlementApi.recalculate(target);if(!request.isCurrent()||saved.id!==target)return;setRow(saved);notify.success('İcmal yeniden hesaplandı.') }
+    catch (caught) { if(request.isCurrent())setError(errorMessage(caught, 'İcmal yeniden hesaplanamadı.')) }
+    finally { if(request.isCurrent())setBusy(false) }
   }
 
   async function execute(): Promise<void> {
-    if (!row || !action || (action === 'reverse' && reason.trim().length < 3)) { setError('Tersine alma nedeni en az 3 karakter olmalıdır.'); return }
+    if (!row ||row.id!==settlementId|| !action || (action === 'reverse' && reason.trim().length < 3)) { setError('Tersine alma nedeni en az 3 karakter olmalıdır.'); return }
+    const target=row.id,pending=action,request=identity.current.request(detailKey)
     setBusy(true); setError(null)
     try {
-      const saved = action === 'confirm' ? await settlementApi.confirm(row.id) : await settlementApi.reverse(row.id, { reason: reason.trim() })
+      const saved = pending === 'confirm' ? await settlementApi.confirm(target) : await settlementApi.reverse(target, { reason: reason.trim() });if(!request.isCurrent()||saved.id!==target)return
       setRow(saved); setAction(null); setReason('')
-      notify.success(action === 'confirm' ? 'İcmal onaylandı; müstahsil alacağı kaydedildi.' : 'İcmal tersine alındı.')
-    } catch (caught) { setError(errorMessage(caught, action === 'confirm' ? 'İcmal onaylanamadı.' : 'İcmal tersine alınamadı.')) }
-    finally { setBusy(false) }
+      notify.success(pending === 'confirm' ? 'İcmal onaylandı; müstahsil alacağı kaydedildi.' : 'İcmal tersine alındı.')
+    } catch (caught) { if(request.isCurrent())setError(errorMessage(caught, pending === 'confirm' ? 'İcmal onaylanamadı.' : 'İcmal tersine alınamadı.')) }
+    finally { if(request.isCurrent())setBusy(false) }
   }
 
   if (!settlementId) return <Navigate to="/app/current-accounts/producers" replace />
-  if (loading) return <div className="feature-page"><div className="loading-state page-loading">İcmal yükleniyor…</div></div>
-  if (!row) return <div className="feature-page">{error && <div className="page-error">{error}</div>}<Link className="secondary-link" to={`/app/current-accounts/producers/${producerId ?? ''}`}>Cariye Dön</Link></div>
+  if (loading||Boolean(row&&row.id!==settlementId)) return <div className="feature-page"><div className="loading-state page-loading">İcmal yükleniyor…</div></div>
+  if (!row||row.id!==settlementId) return <div className="feature-page">{error && <div className="page-error">{error}</div>}<Link className="secondary-link" to={`/app/current-accounts/producers/${producerId ?? ''}`}>Cariye Dön</Link></div>
   return <div className="feature-page">
     <header className="page-header"><div><p className="eyebrow">Komisyon / İcmal</p><div className="title-with-status"><h1>{row.settlementNumber}</h1><span className={`status-badge status-${row.status.toLowerCase()}`}>{statusLabels[row.status]}</span></div><p>Kesim tarihi: {formatDate(row.cutoffDate)}</p></div>
       <div className="toolbar-actions"><Link className="secondary-link" to={`/app/current-accounts/producers/${row.producerId}/settlements`}>Listeye Dön</Link>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
@@ -9,6 +9,7 @@ import { StatusBadge, type StatusTone } from '../../shared/StatusBadge'
 import { useNotify } from '../../shared/notifications'
 import { receivingApi } from '../receiving/api'
 import type { ProducerResponse } from '../receiving/types'
+import { identityKey, RouteIdentityGuard, type RouteRequest } from '../definitions/routeIdentity'
 import { hksApi } from './api'
 import type { HksAccount, HksIncomingObservation, InboundDiscrepancyReason, InboundReceiptType, InboundShipmentDraft, InboundShipmentLine } from './types'
 
@@ -33,8 +34,11 @@ export function HksIncomingPage(): React.JSX.Element {
   const organizationId = currentUser?.organizationId
   const branchId = selectedBranch?.id
   const [accounts, setAccounts] = useState<HksAccount[]>([]), [accountId, setAccountId] = useState('')
+  const [loadedBaseKey, setLoadedBaseKey] = useState('')
   const [observations, setObservations] = useState<HksIncomingObservation[]>([]), [selected, setSelected] = useState<Set<string>>(new Set())
   const [drafts, setDrafts] = useState<InboundShipmentDraft[]>([]), [draft, setDraft] = useState<InboundShipmentDraft | null>(null)
+  const [selectedDraftId, setSelectedDraftId] = useState('')
+  const [loadedDraftKey, setLoadedDraftKey] = useState('')
   const [producers, setProducers] = useState<ProducerResponse[]>([]), [producerId, setProducerId] = useState('')
   const [from, setFrom] = useState(weekAgo()), [to, setTo] = useState(today())
   const [receiptType, setReceiptType] = useState<InboundReceiptType>('PURCHASE'), [receiptDate, setReceiptDate] = useState(today())
@@ -42,45 +46,106 @@ export function HksIncomingPage(): React.JSX.Element {
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   const [cancelling, setCancelling] = useState(false), [cancelReason, setCancelReason] = useState('')
   const account = accounts.find(row => row.id === accountId)
-  const loadObservations = useCallback(async () => { if (!accountId) return; setObservations(await hksApi.incomingObservations(accountId)) }, [accountId])
+  const baseKey = identityKey(organizationId, branchId)
+  const observationKey = identityKey(baseKey, accountId)
+  const draftKey = identityKey(baseKey, accountId, selectedDraftId)
+  const baseIdentity = useRef(new RouteIdentityGuard()), observationIdentity = useRef(new RouteIdentityGuard()), draftIdentity = useRef(new RouteIdentityGuard())
+  baseIdentity.current.routeTo(baseKey); observationIdentity.current.routeTo(observationKey); draftIdentity.current.routeTo(draftKey)
+  const resetDraftContext = (): void => {
+    setSelectedDraftId(''); setDraft(null); setLoadedDraftKey(''); setProducerId(''); setVerification({}); setCancelling(false); setCancelReason('')
+    setReceiptType('PURCHASE'); setReceiptDate(today())
+  }
+  const loadObservations = useCallback(async () => {
+    if (!accountId || loadedBaseKey !== baseKey || !accounts.some(row => row.id === accountId)) { setObservations([]); return }
+    const request = observationIdentity.current.request(observationKey)
+    try {
+      const rows = await hksApi.incomingObservations(accountId)
+      if (request.isCurrent()) setObservations(rows)
+    } catch (caught) {
+      if (request.isCurrent()) setError(message(caught))
+    }
+  }, [accountId, observationKey, loadedBaseKey, baseKey, accounts])
 
   useEffect(() => {
+    setAccounts([]); setAccountId(''); setLoadedBaseKey(''); setObservations([]); setSelected(new Set()); setDrafts([]); resetDraftContext(); setProducers([]); setError(''); setBusy(false)
     if (!organizationId || !branchId) return
+    const request = baseIdentity.current.request(baseKey)
     void Promise.all([hksApi.incomingAccounts(), receivingApi.listProducers(organizationId), hksApi.inboundDrafts(branchId)])
       .then(([accountRows, producerRows, draftRows]) => {
-        setAccounts(accountRows)
-        setAccountId(value => value || accountRows.find(row => row.enabled && row.accountMode === 'READ_ONLY')?.id || accountRows[0]?.id || '')
+        if (!request.isCurrent()) return
+        setAccounts(accountRows); setLoadedBaseKey(baseKey)
+        setAccountId(accountRows.find(row => row.enabled && row.accountMode === 'READ_ONLY')?.id || accountRows[0]?.id || '')
         setProducers(producerRows.filter(row => row.active)); setDrafts(draftRows)
-      }).catch(caught => setError(message(caught)))
-  }, [organizationId, branchId])
-  useEffect(() => { void loadObservations().catch(caught => setError(message(caught))) }, [loadObservations])
+      }).catch(caught => { if (request.isCurrent()) { setLoadedBaseKey(baseKey); setError(message(caught)) } })
+    return () => request.cancel()
+  }, [organizationId, branchId, baseKey])
+  useEffect(() => { setObservations([]); setSelected(new Set()); resetDraftContext(); void loadObservations() }, [loadObservations])
 
   const available = useMemo(() => observations.filter(row => !drafts.some(item => item.sourceObservationIds.includes(row.id))), [observations, drafts])
-  const act = async (work: () => Promise<void>): Promise<void> => { setBusy(true); setError(''); try { await work() } catch (caught) { setError(message(caught)) } finally { setBusy(false) } }
-  const update = (value: InboundShipmentDraft): void => { setDraft(value); setDrafts(rows => rows.some(row => row.id === value.id) ? rows.map(row => row.id === value.id ? value : row) : [value, ...rows]) }
+  const act = async (request: RouteRequest, work: () => Promise<void>): Promise<void> => {
+    if (!request.isCurrent()) return
+    setBusy(true); setError('')
+    try { await work() } catch (caught) { if (request.isCurrent()) setError(message(caught)) } finally { if (request.isCurrent()) setBusy(false) }
+  }
+  const update = (value: InboundShipmentDraft, request: RouteRequest): void => {
+    if (!request.isCurrent() || loadedDraftKey !== draftKey || value.id !== selectedDraftId) return
+    setDraft(value); setDrafts(rows => rows.some(row => row.id === value.id) ? rows.map(row => row.id === value.id ? value : row) : [value, ...rows])
+  }
+  function selectAccount(nextAccountId: string): void {
+    setAccountId(nextAccountId); setObservations([]); setSelected(new Set()); resetDraftContext(); setError('')
+  }
   async function importRows(): Promise<void> {
-    await act(async () => {
+    if (loadedBaseKey !== baseKey || !accounts.some(row => row.id === accountId)) return
+    const request = observationIdentity.current.request(observationKey)
+    await act(request, async () => {
       const result = await hksApi.importIncoming(accountId, `${from}T00:00:00`, `${to}T23:59:59`)
       await loadObservations()
-      notify.success(`${result.newObservationCount} yeni, ${result.replayCount} tekrar, ${result.changedObservationCount} değişmiş gözlem işlendi.`)
+      if (request.isCurrent()) notify.success(`${result.newObservationCount} yeni, ${result.replayCount} tekrar, ${result.changedObservationCount} değişmiş gözlem işlendi.`)
     })
   }
   async function createDraft(): Promise<void> {
-    await act(async () => {
+    if (loadedBaseKey !== baseKey || !accounts.some(row => row.id === accountId)) return
+    const request = observationIdentity.current.request(observationKey)
+    await act(request, async () => {
       const value = await hksApi.createInboundDraft(accountId, branchId!, [...selected])
-      update(value); setSelected(new Set())
+      if (!request.isCurrent()) return
+      const nextDraftKey = identityKey(baseKey, accountId, value.id)
+      draftIdentity.current.routeTo(nextDraftKey)
+      setSelectedDraftId(value.id); setDraft(value); setLoadedDraftKey(nextDraftKey); setProducerId(''); setVerification({}); setCancelling(false); setCancelReason('')
+      setDrafts(rows => rows.some(row => row.id === value.id) ? rows.map(row => row.id === value.id ? value : row) : [value, ...rows]); setSelected(new Set())
       notify.success('Yerel gelen mal taslağı oluşturuldu; stok veya finans oluşmadı.')
     })
   }
-  async function refreshDraft(id: string): Promise<void> { await act(async () => update(await hksApi.inboundDraft(id))) }
-  async function mutate(work: () => Promise<InboundShipmentDraft>, noticeText: string): Promise<void> { await act(async () => { update(await work()); notify.success(noticeText) }) }
+  async function refreshDraft(id: string): Promise<void> {
+    if (loadedBaseKey !== baseKey) return
+    const nextDraftKey = identityKey(baseKey, accountId, id)
+    draftIdentity.current.routeTo(nextDraftKey)
+    setSelectedDraftId(id); setDraft(null); setLoadedDraftKey(''); setProducerId(''); setVerification({}); setCancelling(false); setCancelReason(''); setError('')
+    const request = draftIdentity.current.request(nextDraftKey)
+    await act(request, async () => {
+      const value = await hksApi.inboundDraft(id)
+      if (request.isCurrent() && value.id === id) {
+        setDraft(value); setLoadedDraftKey(nextDraftKey); setDrafts(rows => rows.some(row => row.id === value.id) ? rows.map(row => row.id === value.id ? value : row) : [value, ...rows])
+      }
+    })
+  }
+  async function mutate(work: () => Promise<InboundShipmentDraft>, noticeText: string): Promise<void> {
+    if (!draft || !selectedDraftId || draft.id !== selectedDraftId || loadedDraftKey !== draftKey) return
+    const request = draftIdentity.current.request(draftKey)
+    await act(request, async () => { const value = await work(); update(value, request); if (request.isCurrent() && value.id === selectedDraftId) notify.success(noticeText) })
+  }
   async function confirmCancel(): Promise<void> {
-    if (!draft || cancelReason.trim().length < 3) return
-    await act(async () => { update(await hksApi.cancelInbound(draft.id, cancelReason.trim())); notify.success('Gelen mal taslağı iptal edildi.') })
-    setCancelling(false); setCancelReason('')
+    if (!draft || draft.id !== selectedDraftId || loadedDraftKey !== draftKey || cancelReason.trim().length < 3) return
+    const request = draftIdentity.current.request(draftKey), targetId = draft.id
+    await act(request, async () => {
+      const value = await hksApi.cancelInbound(targetId, cancelReason.trim())
+      update(value, request)
+      if (request.isCurrent() && value.id === targetId) { notify.success('Gelen mal taslağı iptal edildi.'); setCancelling(false); setCancelReason('') }
+    })
   }
 
   if (!selectedBranch) return <EmptyState title="Şube erişimi bulunmuyor" description="HKS'den gelen mal kabulü için erişilebilir bir şube gereklidir." />
+  if (loadedBaseKey !== baseKey) return <div className="feature-page"><div className="loading-state page-loading">HKS gelen mal bağlamı yükleniyor…</div></div>
   return <div className="feature-page hks-page">
     <header className="page-header">
       <div><p className="eyebrow">Mal Kabul · HKS Salt-Okuma</p><div className="title-row"><h1>HKS'den Gelenler</h1><span className="hks-mode-flag" title="Bu ekran HKS'ye yazmaz">SALT-OKUMA</span><InfoTip align="start" text="Canlı HKS doğrulaması henüz yapılmadı. Uzak kayıtlar önce yerel gözlem ve fiziksel doğrulama sürecine alınır. Bu ekran HKS'ye yazmaz, stok veya finans kaydı oluşturmaz; dönüşüm yalnız yerel taslak fiş oluşturur." /></div></div>
@@ -91,7 +156,7 @@ export function HksIncomingPage(): React.JSX.Element {
     <section className="form-card">
       <div className="section-heading"><div><h2><span className="step-chip">1</span>Gelen bildirimleri içe aktar</h2></div></div>
       <div className="form-grid">
-        <label className="field">HKS hesabı<select value={accountId} onChange={event => setAccountId(event.target.value)}><option value="">Hesap seçin</option>{accounts.map(row => <option key={row.id} value={row.id}>{row.label} · {row.accountMode}</option>)}</select></label>
+        <label className="field">HKS hesabı<select value={accountId} onChange={event => selectAccount(event.target.value)}><option value="">Hesap seçin</option>{accounts.map(row => <option key={row.id} value={row.id}>{row.label} · {row.accountMode}</option>)}</select></label>
         <label className="field">Başlangıç<input type="date" value={from} max={to} onChange={event => setFrom(event.target.value)} /></label>
         <label className="field">Bitiş<input type="date" value={to} min={from} onChange={event => setTo(event.target.value)} /></label>
       </div>
@@ -122,12 +187,12 @@ export function HksIncomingPage(): React.JSX.Element {
         </tr>)}</tbody></table>}
     </section>
 
-    {draft && <DraftDetail draft={draft} producers={producers} producerId={producerId} setProducerId={setProducerId}
+    {draft && draft.id === selectedDraftId && loadedDraftKey === draftKey && <DraftDetail draft={draft} producers={producers} producerId={producerId} setProducerId={setProducerId}
       receiptType={receiptType} setReceiptType={setReceiptType} receiptDate={receiptDate} setReceiptDate={setReceiptDate}
       verification={verification} setVerification={setVerification} busy={busy} mutate={mutate}
       onCancel={() => { setCancelling(true); setCancelReason('') }} />}
 
-    {cancelling && draft && <ConfirmDialog title="Taslak iptal edilsin mi?" confirmLabel="Taslağı İptal Et" danger busy={busy} onClose={() => setCancelling(false)} onConfirm={() => void confirmCancel()}>
+    {cancelling && draft && draft.id === selectedDraftId && loadedDraftKey === draftKey && <ConfirmDialog title="Taslak iptal edilsin mi?" confirmLabel="Taslağı İptal Et" danger busy={busy} onClose={() => setCancelling(false)} onConfirm={() => void confirmCancel()}>
       <p>Bu gelen mal taslağı iptal edilecek; kaynak gözlemler ve HKS kaydı etkilenmez.</p>
       <label className="field">Neden *<textarea rows={3} minLength={3} maxLength={500} value={cancelReason} onChange={event => setCancelReason(event.target.value)} /></label>
     </ConfirmDialog>}

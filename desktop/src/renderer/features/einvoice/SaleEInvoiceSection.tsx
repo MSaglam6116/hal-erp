@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiClientError } from '../../api/client'
 import { ConfirmDialog } from '../../shared/ConfirmDialog'
 import { InfoTip } from '../../shared/InfoTip'
@@ -7,6 +7,8 @@ import { useNotify } from '../../shared/notifications'
 import { formatDateTime } from '../../shared/format'
 import { einvoiceApi } from './api'
 import type { EInvoiceRoutingDecision, EInvoiceSubmission } from './types'
+import { useAuth } from '../../auth/AuthContext'
+import { RouteIdentityGuard } from '../definitions/routeIdentity'
 
 const statusLabel: Record<string, string> = {
   PENDING: 'Beklemede', PROCESSING: 'GİB onayı bekleniyor', SUCCESS: 'Kesildi',
@@ -25,6 +27,8 @@ function toBase64(text: string): string {
 /** Embedded in SaleDetailPage for a COMPLETED sale: detects e-Fatura vs e-Arşiv and issues it. */
 export function SaleEInvoiceSection({ saleId }: { saleId: string }): React.JSX.Element {
   const notify = useNotify()
+  const {currentUser}=useAuth(),canManage=currentUser?.roles.includes('ORG_ADMIN')??false
+  const identity=useRef(new RouteIdentityGuard());identity.current.routeTo(saleId)
   const [submission, setSubmission] = useState<EInvoiceSubmission | null | undefined>(undefined)
   const [decision, setDecision] = useState<EInvoiceRoutingDecision | null>(null)
   const [busy, setBusy] = useState(false)
@@ -34,55 +38,58 @@ export function SaleEInvoiceSection({ saleId }: { saleId: string }): React.JSX.E
   const [contentXml, setContentXml] = useState('')
   const [cancelReason, setCancelReason] = useState('')
 
-  useEffect(() => {
-    void (async () => {
+  const load=useCallback(async()=>{
+      const request=identity.current.request(saleId);setSubmission(undefined);setDecision(null);setShowIssue(false);setShowCancel(false);setContentXml('');setCancelReason('');setError('')
+      if(!canManage){setSubmission(null);return}
       try {
         const rows = await einvoiceApi.submissions()
-        setSubmission(rows.find(row => row.saleId === saleId) ?? null)
-      } catch (caught) { setError(message(caught)) }
-    })()
-  }, [saleId])
+        if(request.isCurrent())setSubmission(rows.find(row => row.saleId === saleId) ?? null)
+      } catch (caught) { if(request.isCurrent()){setSubmission(null);setError(message(caught))} }
+  },[saleId,canManage])
+  useEffect(() => {void load()}, [load])
 
   async function checkRouting(): Promise<void> {
-    setBusy(true); setError('')
-    try { setDecision(await einvoiceApi.routingDecision(saleId)) }
-    catch (caught) { setError(message(caught)) }
-    finally { setBusy(false) }
+    if(!canManage)return;const request=identity.current.request(saleId);setBusy(true); setError('')
+    try { const value=await einvoiceApi.routingDecision(saleId);if(request.isCurrent())setDecision(value) }
+    catch (caught) { if(request.isCurrent())setError(message(caught)) }
+    finally { if(request.isCurrent())setBusy(false) }
   }
   async function issue(): Promise<void> {
-    setBusy(true); setError('')
+    if(!canManage)return;const request=identity.current.request(saleId);setBusy(true); setError('')
     try {
       const saved = await einvoiceApi.issueForSale(saleId, toBase64(contentXml))
+      if(!request.isCurrent()||saved.saleId!==saleId)return
       setSubmission(saved); setShowIssue(false); setContentXml('')
       notify[saved.status === 'FAILED' || saved.status === 'RETRY_WAIT' ? 'error' : 'success'](
         saved.status === 'RETRY_WAIT' ? `Gönderim başarısız: ${saved.lastErrorMessage ?? ''}`
           : `${documentTypeLabel[saved.documentType]} olarak kesildi (${saved.invoiceNumber}).`)
-    } catch (caught) { setError(message(caught)) }
-    finally { setBusy(false) }
+    } catch (caught) { if(request.isCurrent())setError(message(caught)) }
+    finally { if(request.isCurrent())setBusy(false) }
   }
   async function refreshStatus(): Promise<void> {
-    if (!submission) return
-    setBusy(true); setError('')
-    try { setSubmission(await einvoiceApi.refreshStatus(submission.id)); notify.success('Durum güncellendi.') }
-    catch (caught) { setError(message(caught)) }
-    finally { setBusy(false) }
+    if (!submission||submission.saleId!==saleId||!canManage) return
+    const target=submission.id,request=identity.current.request(saleId);setBusy(true); setError('')
+    try { const value=await einvoiceApi.refreshStatus(target);if(request.isCurrent()&&value.saleId===saleId){setSubmission(value);notify.success('Durum güncellendi.')} }
+    catch (caught) { if(request.isCurrent())setError(message(caught)) }
+    finally { if(request.isCurrent())setBusy(false) }
   }
   async function cancelArchive(): Promise<void> {
-    if (!submission) return
-    setBusy(true); setError('')
+    if (!submission||submission.saleId!==saleId||!canManage) return
+    const target=submission.id,request=identity.current.request(saleId);setBusy(true); setError('')
     try {
-      setSubmission(await einvoiceApi.cancelArchive(submission.id, cancelReason))
+      const value=await einvoiceApi.cancelArchive(target, cancelReason);if(!request.isCurrent()||value.saleId!==saleId)return;setSubmission(value)
       setShowCancel(false); setCancelReason('')
       notify.success('e-Arşiv fatura iptal edildi.')
-    } catch (caught) { setError(message(caught)) }
-    finally { setBusy(false) }
+    } catch (caught) { if(request.isCurrent())setError(message(caught)) }
+    finally { if(request.isCurrent())setBusy(false) }
   }
 
+  if(!canManage)return <div className="readonly-note">E-Belge işlemleri yalnız organizasyon yöneticileri tarafından yürütülür.</div>
   if (submission === undefined) return <></>
   return (
     <section className="form-card detail-section">
       <div className="section-heading"><div><h2>E-Belge<InfoTip text="Müşterinin VKN'si GİB e-Fatura mükellef kaydına göre sorgulanır; kayıtlıysa e-Fatura, değilse e-Arşiv olarak kesilir." /></h2></div></div>
-      {error && <p className="field-error">{error}</p>}
+      {error && <div className="page-error"><span>{error}</span><button type="button" onClick={()=>void load()}>Tekrar Dene</button></div>}
       {!submission && <>
         {decision && <p>Bu satış müşterisi ({decision.customerVkn}) → <strong>{documentTypeLabel[decision.documentType]}</strong> olarak kesilecek
           {decision.documentType === 'EFATURA' && decision.gibAlias && <> · GİB etiketi: {decision.gibAlias}</>}.</p>}

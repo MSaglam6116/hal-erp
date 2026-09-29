@@ -1,10 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { PropsWithChildren } from 'react'
 import { ApiClientError, authApi, setAccessToken, setForbiddenHandler, setUnauthorizedHandler } from '../api/client'
 import { subscriptionApi } from '../features/subscription/api'
 import type { SubscriptionResponse } from '../features/subscription/types'
 import type { AccessibleBranch, CurrentUser, LoginRequest, PlatformCurrentUser, SessionUser } from './types'
 import { clearRememberedState } from '../shared/rememberedState'
+import { SessionGeneration } from './sessionGeneration'
 
 interface AuthState {
   accessToken: string | null
@@ -31,8 +32,10 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
   const [subscription, setSubscription] = useState<SubscriptionResponse | null>(null)
   const [selectedBranch, setSelectedBranch] = useState<AccessibleBranch | null>(null)
   const [loading, setLoading] = useState(false)
+  const sessionGeneration = useRef(new SessionGeneration())
 
   const logout = useCallback(() => {
+    sessionGeneration.current.advance()
     setAccessToken(null)
     clearRememberedState()
     setToken(null)
@@ -48,9 +51,11 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
     return () => setUnauthorizedHandler(null)
   }, [logout])
 
-  const establishSession = useCallback(async (accessToken: string, accountType: SessionUser['accountType']) => {
+  const establishSession = useCallback(async (accessToken: string, accountType: SessionUser['accountType'], generation: number) => {
+    if (!sessionGeneration.current.isCurrent(generation)) return
     setAccessToken(accessToken)
     const user = await authApi.me()
+    if (!sessionGeneration.current.isCurrent(generation)) return
     if (user.accountType !== accountType) throw new Error('Oturum türü doğrulanamadı.')
     if (user.accountType === 'PLATFORM') {
       setPlatformUser(user)
@@ -59,6 +64,7 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
       setSelectedBranch(null)
     } else {
       const status = await subscriptionStatusOrNull()
+      if (!sessionGeneration.current.isCurrent(generation)) return
       setCurrentUser(user)
       setPlatformUser(null)
       setSubscription(status)
@@ -68,11 +74,14 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
   }, [])
 
   const login = useCallback(async (request: LoginRequest) => {
+    const generation = sessionGeneration.current.advance()
     setLoading(true)
     try {
       const response = await authApi.login(request)
-      await establishSession(response.accessToken, response.accountType)
+      if (!sessionGeneration.current.isCurrent(generation)) return
+      await establishSession(response.accessToken, response.accountType, generation)
     } catch (error) {
+      if (!sessionGeneration.current.isCurrent(generation)) throw error
       setAccessToken(null)
       setToken(null)
       setCurrentUser(null)
@@ -81,7 +90,7 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
       setSelectedBranch(null)
       throw error
     } finally {
-      setLoading(false)
+      if (sessionGeneration.current.isCurrent(generation)) setLoading(false)
     }
   }, [establishSession])
 
@@ -91,7 +100,9 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
 
   const refreshSubscription = useCallback(async () => {
     if (!currentUser) return
-    setSubscription(await subscriptionStatusOrNull())
+    const generation = sessionGeneration.current.capture()
+    const status = await subscriptionStatusOrNull()
+    if (sessionGeneration.current.isCurrent(generation)) setSubscription(status)
   }, [currentUser])
 
   useEffect(() => {
@@ -109,15 +120,22 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
   }, [currentUser, subscription, refreshSubscription])
 
   const refreshCurrentUser = useCallback(async () => {
+    const generation = sessionGeneration.current.capture()
     const user = await authApi.me()
+    if (!sessionGeneration.current.isCurrent(generation)) return
     if (user.accountType === 'PLATFORM') {
       setPlatformUser(user)
+      setCurrentUser(null)
+      setSubscription(null)
+      setSelectedBranch(null)
       return
     }
+    setPlatformUser(null)
     setCurrentUser(user)
     setSelectedBranch(previous => user.accessibleBranches.find(branch => branch.id === previous?.id)
       ?? user.accessibleBranches[0] ?? null)
-    setSubscription(await subscriptionStatusOrNull())
+    const status = await subscriptionStatusOrNull()
+    if (sessionGeneration.current.isCurrent(generation)) setSubscription(status)
   }, [])
 
   const sessionUser = currentUser ?? platformUser

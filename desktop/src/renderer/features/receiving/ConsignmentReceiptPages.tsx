@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
@@ -18,8 +18,8 @@ import { receivingApi } from './api'
 import type {
   ConsignmentReceiptRequest, ConsignmentReceiptResponse, ProducerResponse, ProductResponse, UnitOfMeasure
 } from './types'
+import { identityKey, RouteIdentityGuard } from '../definitions/routeIdentity'
 
-const UNITS: UnitOfMeasure[] = ['KG', 'PIECE', 'CRATE', 'BOX', 'BAG', 'BUNCH']
 const statusLabels = { DRAFT: 'Taslak', COMPLETED: 'Tamamlandı', REVERSED: 'Tersine Alındı' } as const
 
 interface EditableItem {
@@ -86,6 +86,8 @@ export function ConsignmentReceiptFormPage(): React.JSX.Element {
   const [producers, setProducers] = useState<ProducerResponse[]>([])
   const [products, setProducts] = useState<ProductResponse[]>([])
   const [receipt, setReceipt] = useState<ConsignmentReceiptResponse | null>(null)
+  const [loadedReceiptId,setLoadedReceiptId]=useState<string|null>(null)
+  const [loadedContext,setLoadedContext]=useState('')
   const [form, setForm] = useState<FormState>(() => ({ producerId: '', receiptDate: today(), notes: '', items: [emptyItem()] }))
   const [baseline, setBaseline] = useState('')
   const [loading, setLoading] = useState(editing)
@@ -93,6 +95,7 @@ export function ConsignmentReceiptFormPage(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const dirty = baseline !== '' && JSON.stringify(form) !== baseline
   const { setDirty } = useUnsavedChanges(dirty)
+  const identity=useRef(new RouteIdentityGuard()),routeKey=identityKey(receiptId??'new',selectedBranch?.id);identity.current.routeTo(routeKey)
 
   useEffect(() => {
     if (!currentUser) return
@@ -102,18 +105,21 @@ export function ConsignmentReceiptFormPage(): React.JSX.Element {
   }, [currentUser])
 
   useEffect(() => {
-    if (!receiptId) { const initial = { producerId: '', receiptDate: today(), notes: '', items: [emptyItem()] }; setForm(initial); setBaseline(JSON.stringify(initial)); return }
+    const request=identity.current.request(routeKey);setReceipt(null);setLoadedReceiptId(null);setLoadedContext('');setError(null);setBusy(false)
+    if (!receiptId) { const initial = { producerId: '', receiptDate: today(), notes: '', items: [emptyItem()] }; setForm(initial); setBaseline(JSON.stringify(initial));setLoadedContext(routeKey);setLoading(false);return()=>request.cancel() }
     setLoading(true)
     void receivingApi.getConsignmentReceipt(receiptId).then(row => {
+      if(!request.isCurrent()||row.id!==receiptId)return
       if (selectedBranch && row.branchId !== selectedBranch.id) { navigate('/app/receiving/consignments', { replace: true }); return }
-      setReceipt(row)
+      setReceipt(row);setLoadedReceiptId(row.id);setLoadedContext(routeKey)
       const initial: FormState = { producerId: row.producerId, receiptDate: row.receiptDate, notes: row.notes ?? '',
         items: row.items.map(item => ({ key: item.id, productId: item.productId, quantity: String(item.quantity), unit: item.unit,
           unitWeightKg: value(item.unitWeightKg), grossWeightKg: value(item.grossWeightKg), tareWeightKg: value(item.tareWeightKg),
           netWeightKg: value(item.netWeightKg), notes: item.notes ?? '' })) }
       setForm(initial); setBaseline(JSON.stringify(initial))
-    }).catch(caught => setError(errorMessage(caught, 'Emanet mal kabul taslağı yüklenemedi.'))).finally(() => setLoading(false))
-  }, [receiptId, selectedBranch, navigate])
+    }).catch(caught => {if(request.isCurrent())setError(errorMessage(caught, 'Emanet mal kabul taslağı yüklenemedi.'))}).finally(() => {if(request.isCurrent())setLoading(false)})
+    return()=>request.cancel()
+  }, [receiptId, selectedBranch, navigate,routeKey])
 
   const productMap = useMemo(() => new Map(products.map(row => [row.id, row])), [products])
   if (!selectedBranch) return <Navigate to="/app/receiving/consignments" replace />
@@ -129,31 +135,33 @@ export function ConsignmentReceiptFormPage(): React.JSX.Element {
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault(); setError(null)
     if (!selectedBranch) return
+    if(loadedContext!==routeKey||(editing&&(!receiptId||loadedReceiptId!==receiptId))){setError('Yüklü emanet kabul geçerli rota ile eşleşmiyor.');return}
     const branchId = selectedBranch.id
     const validation = validate(form)
     if (validation) { setError(validation); return }
     const payload = toRequest(form)
-    setBusy(true)
+    setBusy(true);const request=identity.current.request(routeKey)
     try {
-      const saved = receiptId
-        ? await receivingApi.updateConsignmentReceipt(receiptId, payload)
+      const saved = loadedReceiptId
+        ? await receivingApi.updateConsignmentReceipt(loadedReceiptId, payload)
         : await submission.execute({ branchId, payload }, key => receivingApi.createConsignmentReceipt(branchId, payload, key))
+      if(!request.isCurrent())return
       setDirty(false); notify.success(editing ? 'Emanet mal kabul taslağı güncellendi.' : 'Emanet mal kabul taslağı kaydedildi.')
       navigate(`/app/receiving/consignments/${saved.id}`, { replace: true })
-    } catch (caught) { setError(errorMessage(caught, 'Emanet mal kabul taslağı kaydedilemedi.')) }
-    finally { setBusy(false) }
+    } catch (caught) { if(request.isCurrent())setError(errorMessage(caught, 'Emanet mal kabul taslağı kaydedilemedi.')) }
+    finally { if(request.isCurrent())setBusy(false) }
   }
 
-  if (loading) return <div className="loading-state page-loading">Emanet mal kabul yükleniyor…</div>
+  if (loading||loadedContext!==routeKey) return <div className="loading-state page-loading">Emanet mal kabul yükleniyor…</div>
   return <form className="feature-page transaction-document-form receipt-v2" onSubmit={event => void submit(event)}>
     <header className="page-header"><div><p className="eyebrow">Komisyon / Emanet</p><h1>{editing ? 'Emanet Mal Kabul Taslağını Düzenle' : 'Yeni Emanet Mal Kabul'}</h1><p>Satın alma maliyeti veya müstahsil alacağı bu aşamada oluşmaz.</p></div></header>
     {error && <div className="page-error" role="alert">{error}</div>}
-    <section className="form-card"><div className="form-grid"><label className="field">Müstahsil *<select value={form.producerId} onChange={event => setForm(current => ({ ...current, producerId: event.target.value }))}><option value="">Seçin</option>{producers.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label><label className="field">Fiş tarihi *<input type="date" value={form.receiptDate} onChange={event => setForm(current => ({ ...current, receiptDate: event.target.value }))} /></label><label className="field detail-wide">Not<textarea maxLength={1000} rows={2} value={form.notes} onChange={event => setForm(current => ({ ...current, notes: event.target.value }))} /></label></div></section>
+    <section className="form-card"><div className="form-grid"><label className="field">Müstahsil *<select disabled={busy} value={form.producerId} onChange={event => setForm(current => ({ ...current, producerId: event.target.value }))}><option value="">Seçin</option>{producers.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label><label className="field">Fiş tarihi *<input disabled={busy} type="date" value={form.receiptDate} onChange={event => setForm(current => ({ ...current, receiptDate: event.target.value }))} /></label><label className="field detail-wide">Not<textarea disabled={busy} maxLength={1000} rows={2} value={form.notes} onChange={event => setForm(current => ({ ...current, notes: event.target.value }))} /></label></div></section>
     <section className="form-card"><div className="section-heading"><div><h2>Ürünler</h2><p>Miktarlar fiziksel doğrulamaya göre kaydedilir.</p></div></div>
-      <div className="table-scroll"><table className="data-table"><thead><tr><th>Ürün</th><th>Miktar</th><th>Birim</th><th>Brüt KG</th><th>Dara KG</th><th>Net KG</th><th>Not</th><th /></tr></thead><tbody>{form.items.map(item => <tr key={item.key}><td><select aria-label="Ürün" value={item.productId} onChange={event => selectProduct(item, event.target.value)}><option value="">Seçin</option>{products.map(product => <option key={product.id} value={product.id}>{product.code} · {product.name}</option>)}</select></td><td><input aria-label="Miktar" inputMode="decimal" value={item.quantity} onChange={event => updateItem(item.key, { quantity: decimal(event.target.value) })} /></td><td><select aria-label="Birim" value={item.unit} onChange={event => updateItem(item.key, { unit: event.target.value as UnitOfMeasure })}>{UNITS.map(unit => <option key={unit} value={unit}>{unitLabel(unit)}</option>)}</select></td><td><input aria-label="Brüt KG" inputMode="decimal" value={item.grossWeightKg} onChange={event => updateWeights(item, 'grossWeightKg', decimal(event.target.value), updateItem)} /></td><td><input aria-label="Dara KG" inputMode="decimal" value={item.tareWeightKg} onChange={event => updateWeights(item, 'tareWeightKg', decimal(event.target.value), updateItem)} /></td><td><input aria-label="Net KG" value={item.netWeightKg} readOnly /></td><td><input aria-label="Satır notu" maxLength={500} value={item.notes} onChange={event => updateItem(item.key, { notes: event.target.value })} /></td><td><button type="button" className="row-icon danger" aria-label="Satırı kaldır" disabled={form.items.length === 1} onClick={() => setForm(current => ({ ...current, items: current.items.filter(row => row.key !== item.key) }))}>×</button></td></tr>)}</tbody></table></div>
-      <button type="button" className="add-line-button" onClick={() => setForm(current => ({ ...current, items: [...current.items, emptyItem()] }))}>+ Satır Ekle</button>
+      <div className="table-scroll"><table className="data-table"><thead><tr><th>Ürün</th><th>Miktar</th><th>Birim</th><th>Brüt KG</th><th>Dara KG</th><th>Net KG</th><th>Not</th><th /></tr></thead><tbody>{form.items.map(item => <tr key={item.key}><td><select disabled={busy} aria-label="Ürün" value={item.productId} onChange={event => selectProduct(item, event.target.value)}><option value="">Seçin</option>{products.map(product => <option key={product.id} value={product.id}>{product.code} · {product.name}</option>)}</select></td><td><input disabled={busy} aria-label="Miktar" inputMode="decimal" value={item.quantity} onChange={event => updateItem(item.key, { quantity: decimal(event.target.value) })} /></td><td><input aria-label="Birim" readOnly value={item.unit?unitLabel(item.unit):''}/></td><td><input disabled={busy} aria-label="Brüt KG" inputMode="decimal" value={item.grossWeightKg} onChange={event => updateWeights(item, 'grossWeightKg', decimal(event.target.value), updateItem)} /></td><td><input disabled={busy} aria-label="Dara KG" inputMode="decimal" value={item.tareWeightKg} onChange={event => updateWeights(item, 'tareWeightKg', decimal(event.target.value), updateItem)} /></td><td><input aria-label="Net KG" value={item.netWeightKg} readOnly /></td><td><input disabled={busy} aria-label="Satır notu" maxLength={500} value={item.notes} onChange={event => updateItem(item.key, { notes: event.target.value })} /></td><td><button type="button" className="row-icon danger" aria-label="Satırı kaldır" disabled={busy||form.items.length === 1} onClick={() => setForm(current => ({ ...current, items: current.items.filter(row => row.key !== item.key) }))}>×</button></td></tr>)}</tbody></table></div>
+      <button type="button" className="add-line-button" disabled={busy} onClick={() => setForm(current => ({ ...current, items: [...current.items, emptyItem()] }))}>+ Satır Ekle</button>
     </section>
-    <div className="document-actionbar"><span className="document-actionbar-state">{dirty ? 'Kaydedilmemiş değişiklikler var' : ''}</span><div className="document-actionbar-buttons"><Link className="secondary-link" to={editing && receiptId ? `/app/receiving/consignments/${receiptId}` : '/app/receiving/consignments'}>Vazgeç</Link><button className="primary-button compact" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Taslağı Kaydet'}</button></div></div>
+    <div className="document-actionbar"><span className="document-actionbar-state">{dirty ? 'Kaydedilmemiş değişiklikler var' : ''}</span><div className="document-actionbar-buttons"><Link className="secondary-link" to={editing && receiptId ? `/app/receiving/consignments/${receiptId}` : '/app/receiving/consignments'}>Vazgeç</Link><button className="primary-button compact" disabled={busy||loadedContext!==routeKey}>{busy ? 'Kaydediliyor…' : 'Taslağı Kaydet'}</button></div></div>
   </form>
 }
 

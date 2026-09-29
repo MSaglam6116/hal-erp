@@ -2,7 +2,7 @@ import { useSubmissionLock } from '../../shared/useSubmissionLock'
 import { PrintSignatures } from '../../shared/PrintSignatures'
 import { ExportMenu } from '../../shared/ExportMenu'
 import { PrintLetterhead } from '../../shared/PrintLetterhead'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { stockErrorMessage } from '../../shared/stockError'
@@ -18,6 +18,7 @@ import { InfoTip } from '../../shared/InfoTip'
 import { KeyFigures } from '../../shared/KeyFigures'
 import { MoreMenu } from '../../shared/MoreMenu'
 import { SaleEInvoiceSection } from '../einvoice/SaleEInvoiceSection'
+import { identityKey, RouteIdentityGuard } from '../definitions/routeIdentity'
 
 type PendingAction = 'complete' | 'cancel' | null
 
@@ -26,25 +27,28 @@ export function SaleDetailPage(): React.JSX.Element {
   const { currentUser, selectedBranch } = useAuth()
   const navigate = useNavigate()
   const [sale, setSale] = useState<SaleResponse | null>(null)
+  const [loadedContext, setLoadedContext] = useState('')
   const [customers, setCustomers] = useState<CustomerResponse[]>([])
   const [products, setProducts] = useState<ProductResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useSubmissionLock()
   const [error, setError] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<PendingAction>(null)
+  const identity=useRef(new RouteIdentityGuard()),routeKey=identityKey(saleId,selectedBranch?.id);identity.current.routeTo(routeKey)
 
   const load = useCallback(async () => {
     if (!saleId || !currentUser || !selectedBranch) return
-    setLoading(true); setError(null)
+    const request=identity.current.request(routeKey);setSale(null);setLoadedContext('');setCustomers([]);setProducts([]);setPendingAction(null);setBusy(false);setLoading(true); setError(null)
     try {
       const [saleResponse, customerRows, productRows] = await Promise.all([
         salesApi.getSale(saleId), salesApi.listCustomers(currentUser.organizationId), salesApi.listProducts(currentUser.organizationId)
       ])
+      if(!request.isCurrent()||saleResponse.id!==saleId)return
       if (saleResponse.branchId !== selectedBranch.id) { navigate('/app/sales', { replace: true }); return }
-      setSale(saleResponse); setCustomers(customerRows); setProducts(productRows)
-    } catch (caught) { setError(errorMessage(caught, 'Satış yüklenemedi.')) }
-    finally { setLoading(false) }
-  }, [saleId, currentUser, selectedBranch, navigate])
+      setSale(saleResponse); setLoadedContext(routeKey); setCustomers(customerRows); setProducts(productRows)
+    } catch (caught) { if(request.isCurrent())setError(errorMessage(caught, 'Satış yüklenemedi.')) }
+    finally { if(request.isCurrent())setLoading(false) }
+  }, [saleId, currentUser, selectedBranch, navigate,routeKey,setBusy])
 
   useEffect(() => { void load() }, [load])
   const customerNames = useMemo(() => new Map(customers.map(row => [row.id, row.name])), [customers])
@@ -53,23 +57,25 @@ export function SaleDetailPage(): React.JSX.Element {
 
   const notify = useNotify()
   async function runAction(): Promise<void> {
-    if (!saleId || !pendingAction) return
+    if (!saleId || !pendingAction||sale?.id!==saleId||loadedContext!==routeKey) return
+    const target=sale.id,action=pendingAction,request=identity.current.request(routeKey)
     if (!setBusy(true)) return; setError(null)
     try {
-      if (pendingAction === 'complete') await salesApi.completeSale(saleId)
-      else await salesApi.cancelSale(saleId)
-      notify.success(pendingAction === 'complete' ? 'Satış tamamlandı. Stok ve cari hareketleri işlendi.' : 'Satış iptal edildi. Stok ve cari etkileri ters kayıtlarla geri alındı.')
+      if (action === 'complete') await salesApi.completeSale(target)
+      else await salesApi.cancelSale(target)
+      if(!request.isCurrent())return
+      notify.success(action === 'complete' ? 'Satış tamamlandı. Stok ve cari hareketleri işlendi.' : 'Satış iptal edildi. Stok ve cari etkileri ters kayıtlarla geri alındı.')
       setPendingAction(null)
       await load()
-    } catch (caught) { setPendingAction(null); setError(errorMessage(caught, pendingAction === 'complete'
+    } catch (caught) { if(!request.isCurrent())return;setPendingAction(null); setError(errorMessage(caught, action === 'complete'
       ? 'Satış tamamlanamadı. Bilgileri kontrol edip tekrar deneyin.'
       : 'Satış iptal edilemedi. Lütfen tekrar deneyin.')) }
-    finally { setBusy(false) }
+    finally { if(request.isCurrent())setBusy(false) }
   }
 
   if (!selectedBranch) return <div className="feature-page"><div className="empty-state table-card"><strong>Satış için erişilebilir şube bulunmuyor.</strong></div></div>
-  if (loading && !sale) return <div className="feature-page"><div className="loading-state page-loading">Satış yükleniyor…</div></div>
-  if (!sale) return <div className="feature-page"><header className="page-header"><div><h1>Satış</h1></div></header>{error && <div className="page-error">{error}</div>}</div>
+  if (loading && (sale?.id!==saleId||loadedContext!==routeKey)) return <div className="feature-page"><div className="loading-state page-loading">Satış yükleniyor…</div></div>
+  if (!sale||sale.id!==saleId||loadedContext!==routeKey) return <div className="feature-page"><header className="page-header"><div><h1>Satış</h1></div></header>{error && <div className="page-error">{error}</div>}</div>
 
   return (
     <div className="feature-page">
@@ -108,7 +114,7 @@ export function SaleDetailPage(): React.JSX.Element {
       </section>
       {sale.status === 'DRAFT' ? <div className="info-panel"><h2>Taslak satış</h2><p>FIFO tahsisi ve ticari kurallar satış tamamlandığında uygulanır. Taslak kalemler stok ayırmaz.</p></div>
         : <CommercialSummary sale={sale} />}
-      {sale.status === 'COMPLETED' && <SaleEInvoiceSection saleId={sale.id} />}
+      {sale.status === 'COMPLETED' && <SaleEInvoiceSection key={sale.id} saleId={sale.id} />}
       <NotesSection entityType="SALE" entityId={sale.id}/>
       <PrintSignatures preparedByCurrentUser parties={[{ title: 'Teslim eden', note: 'Satıcı / HAL ERP kullanıcısı' }, { title: 'Teslim alan', note: customerNames.get(sale.customerId) ?? 'Müşteri' }]} />
       {sale.status === 'COMPLETED' && <div className="receivable-note">Bu satış müşteri carisine <strong>{formatMoney(sale.totalAmount)}</strong> borç olarak işlendi.</div>}

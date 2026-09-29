@@ -1,6 +1,6 @@
 import { RefreshButton } from '../../shared/RefreshButton'
 import { useSubmissionLock } from '../../shared/useSubmissionLock'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
@@ -11,15 +11,18 @@ import { inventoryApi } from './api'
 import type { StockTransferResponse } from './types'
 import { quantitySummary } from '../../shared/documentMath'
 import { InfoTip } from '../../shared/InfoTip'
+import { RouteIdentityGuard } from '../definitions/routeIdentity'
 
 type Action = 'complete' | 'cancel' | 'reverse'
 const status = { DRAFT: 'Taslak', COMPLETED: 'Tamamlandı', REVERSED: 'Tersine Alındı', CANCELLED: 'İptal Edildi' }
 export function StockTransferDetailPage(): React.JSX.Element {
   const notify = useNotify()
   const { transferId } = useParams(), { currentUser } = useAuth(); const [data, setData] = useState<StockTransferResponse | null>(null), [error, setError] = useState<string | null>(null), [loading, setLoading] = useState(true), [action, setAction] = useState<Action | null>(null), [busy, setBusy] = useSubmissionLock()
+  const identity=useRef(new RouteIdentityGuard());identity.current.routeTo(transferId)
   const mutate = currentUser?.roles.some(r => r === 'ORG_ADMIN' || r === 'MANAGER')
-  const load = useCallback(async () => { if (!transferId) return; setLoading(true); try { setData(await inventoryApi.getTransfer(transferId)); setError(null) } catch (e) { setError(msg(e)) } finally { setLoading(false) } }, [transferId]); useEffect(() => { void load() }, [load])
-  const run = async (): Promise<void> => { if (!transferId || !action) return; if (!setBusy(true)) return; setError(null); try { const next = action === 'complete' ? await inventoryApi.completeTransfer(transferId) : action === 'cancel' ? await inventoryApi.cancelTransfer(transferId) : await inventoryApi.reverseTransfer(transferId); setData(next); notify.success(action === 'complete' ? 'Transfer tamamlandı.' : action === 'cancel' ? 'Transfer iptal edildi.' : 'Transfer geri alındı.'); setAction(null) } catch (e) { setError(msg(e)); setAction(null) } finally { setBusy(false) } }
+  const load = useCallback(async () => { if (!transferId) return;const request=identity.current.request(transferId);setData(null);setAction(null);setBusy(false);setLoading(true); try { const value=await inventoryApi.getTransfer(transferId);if(request.accepts(value.id)){setData(value);setError(null)} } catch (e) { if(request.isCurrent())setError(msg(e)) } finally { if(request.isCurrent())setLoading(false) } }, [transferId,setBusy]); useEffect(() => { void load() }, [load])
+  const run = async (): Promise<void> => { if (!transferId || !action||data?.id!==transferId) return;const target=data.id,pending=action,request=identity.current.request(transferId); if (!setBusy(true)) return; setError(null); try { const next = pending === 'complete' ? await inventoryApi.completeTransfer(target) : pending === 'cancel' ? await inventoryApi.cancelTransfer(target) : await inventoryApi.reverseTransfer(target);if(!request.accepts(next.id))return; setData(next); notify.success(pending === 'complete' ? 'Transfer tamamlandı.' : pending === 'cancel' ? 'Transfer iptal edildi.' : 'Transfer geri alındı.'); setAction(null) } catch (e) { if(request.isCurrent()){setError(msg(e));setAction(null)} } finally { if(request.isCurrent())setBusy(false) } }
+  if(data&&data.id!==transferId)return <div className="loading-state page-loading">Transfer yükleniyor…</div>
   const transferQuantitySummary = data ? quantitySummary(data.items.map(item => ({ ...item, quantity: String(item.quantity) }))) : '—'
   return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Şubeler Arası Stok Transferi</p><div className="title-row"><h1>{data?.transferNumber ?? 'Transfer'}</h1><RefreshButton onClick={() => void load()} /></div><p>{data ? `${data.sourceBranchCode} → ${data.destinationBranchCode}` : ''}</p></div><div className="toolbar-actions"><Link className="secondary-link" to="/app/inventory/transfers">Transferler</Link></div></header>{error && <div className="page-error">{error}</div>}{loading ? <div className="loading-state">Yükleniyor…</div> : data && <><section className="form-card detail-grid"><div className="detail-item"><span>Durum</span><strong>{status[data.status]}</strong></div><div className="detail-item"><span>Tarih</span><strong>{formatDate(data.transferDate)}</strong></div><div className="detail-item"><span>Kaynak</span><strong>{data.sourceBranchCode} · {data.sourceBranchName}</strong></div><div className="detail-item"><span>Hedef</span><strong>{data.destinationBranchCode} · {data.destinationBranchName}</strong></div><div className="detail-item"><span>Oluşturan</span><strong>{data.createdByUsername}</strong></div><div className="detail-item"><span>Oluşturma</span><strong>{formatDateTime(data.createdAt)}</strong></div>{data.notes && <div className="detail-item detail-wide"><span>Not</span><strong>{data.notes}</strong></div>}</section>
     <section className="table-card detail-section"><div className="section-heading"><div><h2>Kalemler</h2><p>{data.items.length} kalem · {transferQuantitySummary}</p></div></div><table className="data-table"><thead><tr><th>Ürün</th><th>Miktar</th><th>Not</th></tr></thead><tbody>{data.items.map(i => <tr key={i.id}><td>{i.productCode} · {i.productName}</td><td>{formatQuantity(i.quantity, i.unit)}</td><td>{i.notes ?? '—'}</td></tr>)}</tbody></table></section>

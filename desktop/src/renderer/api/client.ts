@@ -6,18 +6,22 @@ export function apiHost(): string { try { return new URL(apiBaseUrl).host } catc
 export function apiTarget(): string { return apiBaseUrl || 'Yapılandırılmadı' }
 
 let accessToken: string | null = null
+let accessTokenGeneration = 0
 let unauthorizedHandler: (() => void) | null = null
 let forbiddenHandler: (() => void) | null = null
 
 export class ApiClientError extends Error {
-  constructor(public readonly details: ApiError) {
+  readonly details: ApiError
+  constructor(details: ApiError) {
     super(details.message)
+    this.details = details
     this.name = 'ApiClientError'
   }
 }
 
 export function setAccessToken(token: string | null): void {
   accessToken = token
+  accessTokenGeneration += 1
 }
 
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
@@ -33,7 +37,9 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json')
-  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
+  const requestToken = accessToken
+  const requestGeneration = accessTokenGeneration
+  if (requestToken) headers.set('Authorization', `Bearer ${requestToken}`)
 
   let response: Response
   try {
@@ -58,8 +64,9 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     } catch {
       // Keep the safe status-based fallback when the response is not JSON.
     }
-    if (response.status === 401 && accessToken) unauthorizedHandler?.()
-    if (response.status === 403 && accessToken && path !== '/api/subscription/status') forbiddenHandler?.()
+    const currentSession = requestGeneration === accessTokenGeneration && requestToken === accessToken
+    if (response.status === 401 && requestToken && currentSession) unauthorizedHandler?.()
+    if (response.status === 403 && requestToken && currentSession && path !== '/api/subscription/status') forbiddenHandler?.()
     throw new ApiClientError(details)
   }
 
@@ -69,9 +76,9 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 
 export async function apiBlob(path:string):Promise<Blob>{
   if(!apiBaseUrl)throw new ApiClientError({status:0,error:'Configuration Error',message:'Backend adresi yapılandırılmamış.'})
-  const headers=new Headers();if(accessToken)headers.set('Authorization',`Bearer ${accessToken}`)
+  const requestToken=accessToken,requestGeneration=accessTokenGeneration;const headers=new Headers();if(requestToken)headers.set('Authorization',`Bearer ${requestToken}`)
   let response:Response;try{response=await fetch(`${apiBaseUrl}${path}`,{headers})}catch{throw new ApiClientError({status:0,error:'Network Error',message:'Sunucuya ulaşılamıyor.'})}
-  if(!response.ok){const fallback:ApiError={status:response.status,error:response.statusText,message:messageForStatus(response.status)};let details=fallback;try{details={...fallback,...(await response.json() as Partial<ApiError>)}}catch{/* Keep the status fallback for non-JSON responses. */}if(response.status===401&&accessToken)unauthorizedHandler?.();if(response.status===403&&accessToken)forbiddenHandler?.();throw new ApiClientError(details)}
+  if(!response.ok){const fallback:ApiError={status:response.status,error:response.statusText,message:messageForStatus(response.status)};let details=fallback;try{details={...fallback,...(await response.json() as Partial<ApiError>)}}catch{/* Keep the status fallback for non-JSON responses. */}const currentSession=requestGeneration===accessTokenGeneration&&requestToken===accessToken;if(response.status===401&&requestToken&&currentSession)unauthorizedHandler?.();if(response.status===403&&requestToken&&currentSession)forbiddenHandler?.();throw new ApiClientError(details)}
   return response.blob()
 }
 

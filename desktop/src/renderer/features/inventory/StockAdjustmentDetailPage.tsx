@@ -1,5 +1,5 @@
 import { RefreshButton } from '../../shared/RefreshButton'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
@@ -9,6 +9,7 @@ import { inventoryApi } from './api'
 import type { StockAdjustmentResponse, StockAdjustmentType } from './types'
 import { useNotify } from '../../shared/notifications'
 import { InfoTip } from '../../shared/InfoTip'
+import { RouteIdentityGuard } from '../definitions/routeIdentity'
 
 const labels: Record<StockAdjustmentType, string> = {
   ADJUSTMENT_IN: 'Stok Düzeltme Girişi', ADJUSTMENT_OUT: 'Stok Düzeltme Çıkışı', WASTE: 'Fire / Zayi'
@@ -23,26 +24,29 @@ export function StockAdjustmentDetailPage(): React.JSX.Element {
   const notify = useNotify(); const setSuccess = (message: string | null): void => { if (message) notify.success(message) }
   const [confirming, setConfirming] = useState(false)
   const [reversing, setReversing] = useState(false)
+  const identity=useRef(new RouteIdentityGuard());identity.current.routeTo(adjustmentId)
   const canReverse = currentUser?.roles.some(role => role === 'ORG_ADMIN' || role === 'MANAGER') ?? false
   const load = useCallback(async () => {
     if (!adjustmentId) return
-    setLoading(true); setError(null)
-    try { setData(await inventoryApi.getAdjustment(adjustmentId)) }
-    catch (caught) { setError(caught instanceof ApiClientError ? caught.details.message : 'Stok düzeltmesi yüklenemedi.') }
-    finally { setLoading(false) }
+    const request=identity.current.request(adjustmentId);setData(null);setConfirming(false);setReversing(false);setLoading(true); setError(null)
+    try { const value=await inventoryApi.getAdjustment(adjustmentId);if(request.accepts(value.id))setData(value) }
+    catch (caught) { if(request.isCurrent())setError(caught instanceof ApiClientError ? caught.details.message : 'Stok düzeltmesi yüklenemedi.') }
+    finally { if(request.isCurrent())setLoading(false) }
   }, [adjustmentId])
   useEffect(() => { void load() }, [load])
   const reverse = async (): Promise<void> => {
-    if (!adjustmentId || reversing) return
+    if (!adjustmentId || reversing||data?.id!==adjustmentId) return
+    const target=data.id,request=identity.current.request(adjustmentId)
     setReversing(true); setError(null); setSuccess(null)
     try {
-      setData(await inventoryApi.reverseAdjustment(adjustmentId))
+      const value=await inventoryApi.reverseAdjustment(target);if(!request.accepts(value.id))return;setData(value)
       setSuccess('Stok düzeltmesi tersine alındı. Orijinal kayıt ve hareketler korunmuştur.')
       setConfirming(false)
     } catch (caught) {
-      setError(reverseError(caught)); setConfirming(false)
-    } finally { setReversing(false) }
+      if(request.isCurrent()){setError(reverseError(caught));setConfirming(false)}
+    } finally { if(request.isCurrent())setReversing(false) }
   }
+  if(data&&data.id!==adjustmentId)return <div className="loading-state page-loading">Stok düzeltmesi yükleniyor…</div>
   return <div className="feature-page"><header className="page-header"><div><p className="eyebrow">Manuel Stok Düzeltme</p><div className="title-row"><h1>{data ? `${data.businessNumber} · ${labels[data.type]}` : 'Stok düzeltmesi'}</h1><RefreshButton onClick={() => void load()} loading={loading} /></div><p>{data ? `${data.branchCode} · ${data.branchName}` : ''}</p></div><div className="toolbar-actions"><Link className="secondary-link" to="/app/inventory/movements">Stok Hareketleri</Link></div></header>
     {error && <div className="page-error" role="alert">{error}</div>}{loading ? <div className="loading-state page-loading">Stok düzeltmesi yükleniyor…</div> : data && <>
       <section className="form-card detail-grid"><div className="detail-item"><span>Durum</span><strong><span className={`status-badge ${data.status === 'ACTIVE' ? 'status-active' : 'status-reversed'}`}>{data.status === 'ACTIVE' ? 'Aktif' : 'Tersine Alındı'}</span></strong></div><div className="detail-item"><span>İşlem</span><strong>{labels[data.type]}</strong></div><div className="detail-item"><span>Ürün</span><strong>{data.productCode} · {data.productName}</strong></div><div className="detail-item"><span>Miktar</span><strong>{data.type === 'ADJUSTMENT_IN' ? '+' : '-'}{formatQuantity(data.quantity, data.unit)}</strong></div><div className="detail-item"><span>Birim</span><strong>{unitLabel(data.unit)}</strong></div><div className="detail-item"><span>Kullanıcı</span><strong>{data.createdByUsername}</strong></div><div className="detail-item"><span>Zaman</span><strong>{formatDateTime(data.createdAt)}</strong></div><div className="detail-item detail-wide"><span>Sebep</span><strong>{data.reason}</strong></div>{data.notes && <div className="detail-item detail-wide"><span>Not</span><strong>{data.notes}</strong></div>}</section>

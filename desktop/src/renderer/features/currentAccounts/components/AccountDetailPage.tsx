@@ -8,7 +8,7 @@ import { movementLabels } from '../format'
 import { localDateString } from '../../../shared/dateRanges'
 import { useCreateSubmission } from '../../../shared/useCreateSubmission'
 import { useSubmissionLock } from '../../../shared/useSubmissionLock'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
@@ -21,6 +21,7 @@ import { FinancialMovementTable } from './FinancialMovementTable'
 import { TransactionDialog } from './TransactionDialog'
 import { useNotify } from '../../../shared/notifications'
 import { InfoTip } from '../../../shared/InfoTip'
+import { identityKey, RouteIdentityGuard } from '../../definitions/routeIdentity'
 
 type Party = CustomerResponse | ProducerResponse
 export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Element {
@@ -28,6 +29,7 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
   const params = useParams(); const partyId = type === 'CUSTOMER' ? params.customerId : params.producerId
   const { currentUser, selectedBranch } = useAuth()
   const [party, setParty] = useState<Party | null>(null)
+  const [loadedContext, setLoadedContext] = useState('')
   const [balance, setBalance] = useState<PartyBalanceResponse | null>(null)
   const [statement, setStatement] = useState<FinancialStatementResponse | null>(null)
   const [filters, setFilters] = useState<{ from: string; to: string; movementType: FinancialMovementType | '' }>({ from: '', to: '', movementType: '' })
@@ -46,47 +48,53 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
   const [printRows, setPrintRows] = useState<FinancialMovementResponse[] | null>(null)
   const canMutate = currentUser?.roles.some(role => ['ORG_ADMIN','MANAGER','CASHIER'].includes(role)) ?? false
   const customer = type === 'CUSTOMER'
+  const identity=useRef(new RouteIdentityGuard()),contextKey=identityKey(type,partyId,selectedBranch?.id);identity.current.routeTo(contextKey)
 
   const load = useCallback(async () => {
     if (!partyId) return
-    setLoading(true); setError(null)
+    const request=identity.current.request(contextKey);setParty(null);setLoadedContext('');setBalance(null);setStatement(null);setDialogOpen(false);setDialogError(null);setCancelMovement(null);setPrintRows(null);setBusy(false);setLoading(true); setError(null)
     try {
       const statementFilters = { ...appliedFilters, page, size: 25 }
       const result = customer ? await Promise.all([currentAccountsApi.customer(partyId), currentAccountsApi.customerBalance(partyId), currentAccountsApi.customerStatement(partyId, statementFilters)])
         : await Promise.all([currentAccountsApi.producer(partyId), currentAccountsApi.producerBalance(partyId), currentAccountsApi.producerStatement(partyId, statementFilters)])
-      setParty(result[0]); setBalance(result[1]); setStatement(result[2])
-    } catch (caught) { setError(errorMessage(caught)); setParty(null) }
-    finally { setLoading(false) }
-  }, [partyId, customer, appliedFilters, page])
+      if(request.isCurrent()&&result[0].id===partyId){setParty(result[0]);setLoadedContext(contextKey);setBalance(result[1]);setStatement(result[2])}
+    } catch (caught) { if(request.isCurrent()){setError(errorMessage(caught));setParty(null)} }
+    finally { if(request.isCurrent())setLoading(false) }
+  }, [partyId, customer, appliedFilters, page,contextKey,setBusy])
   useEffect(() => { void load() }, [load])
   useEffect(() => { setDialogOpen(false); setDialogError(null) }, [selectedBranch?.id])
 
   async function openTransactionDialog(): Promise<void> {
-    if (!selectedBranch) return
+    if (!selectedBranch||party?.id!==partyId||loadedContext!==contextKey) return
+    const request=identity.current.request(contextKey)
     setDialogError(null); setTreasuryAccounts([]); setAccountsLoading(true); setDialogOpen(true)
-    try { setTreasuryAccounts(await currentAccountsApi.treasuryAccounts(selectedBranch.id)) }
-    catch (caught) { setDialogError(errorMessage(caught)) }
-    finally { setAccountsLoading(false) }
+    try { const rows=await currentAccountsApi.treasuryAccounts(selectedBranch.id);if(request.isCurrent())setTreasuryAccounts(rows) }
+    catch (caught) { if(request.isCurrent())setDialogError(errorMessage(caught)) }
+    finally { if(request.isCurrent())setAccountsLoading(false) }
   }
 
   async function submit(values: { amount: string; date: string; paymentMethod: import('../types').PaymentMethod; treasuryAccountId: string; referenceNumber: string; notes: string }): Promise<void> {
-    if (!partyId || !selectedBranch) return
+    if (!partyId || !selectedBranch||party?.id!==partyId||loadedContext!==contextKey) return
+    const target=party.id,branch=selectedBranch.id,request=identity.current.request(contextKey)
     if (!setBusy(true)) return; setDialogError(null); setSuccess(null)
     try {
-      const saved = await submission.execute({partyId, branchId: selectedBranch.id, type, values}, key => customer ? currentAccountsApi.createCollection(partyId, { branchId: selectedBranch.id, treasuryAccountId: values.treasuryAccountId, amount: values.amount, collectionDate: values.date, paymentMethod: values.paymentMethod, referenceNumber: values.referenceNumber.trim() || null, notes: values.notes.trim() || null }, key)
-      : currentAccountsApi.createPayment(partyId, { branchId: selectedBranch.id, treasuryAccountId: values.treasuryAccountId, amount: values.amount, paymentDate: values.date, paymentMethod: values.paymentMethod, referenceNumber: values.referenceNumber.trim() || null, notes: values.notes.trim() || null }, key))
+      const saved = await submission.execute({partyId:target, branchId:branch, type, values}, key => customer ? currentAccountsApi.createCollection(target, { branchId:branch, treasuryAccountId: values.treasuryAccountId, amount: values.amount, collectionDate: values.date, paymentMethod: values.paymentMethod, referenceNumber: values.referenceNumber.trim() || null, notes: values.notes.trim() || null }, key)
+      : currentAccountsApi.createPayment(target, { branchId:branch, treasuryAccountId: values.treasuryAccountId, amount: values.amount, paymentDate: values.date, paymentMethod: values.paymentMethod, referenceNumber: values.referenceNumber.trim() || null, notes: values.notes.trim() || null }, key))
+      if(!request.isCurrent())return
       setDialogOpen(false); setSuccess(`${saved.businessNumber} · ${customer ? 'Tahsilat başarıyla kaydedildi.' : 'Müstahsil ödemesi başarıyla kaydedildi.'}`); await load()
-    } catch (caught) { setDialogError(errorMessage(caught)) }
-    finally { setBusy(false) }
+    } catch (caught) { if(request.isCurrent())setDialogError(errorMessage(caught)) }
+    finally { if(request.isCurrent())setBusy(false) }
   }
 
   /** Every movement of the filtered period, page by page (the server caps a page at 100). */
   async function fetchAllMovements(): Promise<FinancialMovementResponse[]> {
-    if (!partyId) return []
+    if (!partyId||party?.id!==partyId||loadedContext!==contextKey) return []
+    const target=party.id,request=identity.current.request(contextKey)
     const rows: FinancialMovementResponse[] = []
     for (let pageIndex = 0; pageIndex < 100; pageIndex++) {
       const filtersForPage = { ...appliedFilters, page: pageIndex, size: 100 }
-      const result = customer ? await currentAccountsApi.customerStatement(partyId, filtersForPage) : await currentAccountsApi.producerStatement(partyId, filtersForPage)
+      const result = customer ? await currentAccountsApi.customerStatement(target, filtersForPage) : await currentAccountsApi.producerStatement(target, filtersForPage)
+      if(!request.isCurrent())return []
       rows.push(...result.movements.content)
       if (result.movements.last) break
     }
@@ -98,18 +106,20 @@ export function AccountDetailPage({ type }: { type: PartyType }): React.JSX.Elem
   const periodLabel = appliedFilters.from || appliedFilters.to ? `${appliedFilters.from || '…'} – ${appliedFilters.to || '…'}` : 'Tüm dönem'
 
   async function cancel(): Promise<void> {
-    if (!cancelMovement) return
+    if (!cancelMovement||party?.id!==partyId||loadedContext!==contextKey) return
+    const movement=cancelMovement,request=identity.current.request(contextKey)
     if (!setBusy(true)) return; setError(null); setSuccess(null)
     try {
-      if (customer) await currentAccountsApi.cancelCollection(cancelMovement.referenceId)
-      else await currentAccountsApi.cancelPayment(cancelMovement.referenceId)
+      if (customer) await currentAccountsApi.cancelCollection(movement.referenceId)
+      else await currentAccountsApi.cancelPayment(movement.referenceId)
+      if(!request.isCurrent())return
       setCancelMovement(null); setSuccess(customer ? 'Tahsilat ters kayıtla iptal edildi.' : 'Ödeme ters kayıtla iptal edildi.'); await load()
-    } catch (caught) { setError(errorMessage(caught)); setCancelMovement(null) }
-    finally { setBusy(false) }
+    } catch (caught) { if(request.isCurrent()){setError(errorMessage(caught));setCancelMovement(null)} }
+    finally { if(request.isCurrent())setBusy(false) }
   }
 
-  if (loading && !party) return <div className="feature-page"><div className="loading-state page-loading">Cari hesap yükleniyor…</div></div>
-  if (!party || !balance) return <div className="feature-page"><header className="page-header"><h1>Cari Hesap</h1></header>{error && <div className="page-error">{error}</div>}</div>
+  if (loading && (party?.id!==partyId||loadedContext!==contextKey)) return <div className="feature-page"><div className="loading-state page-loading">Cari hesap yükleniyor…</div></div>
+  if (!party || party.id!==partyId || loadedContext!==contextKey || !balance) return <div className="feature-page"><header className="page-header"><h1>Cari Hesap</h1></header>{error && <div className="page-error">{error}</div>}</div>
   return <div className="feature-page account-detail-page"><PrintLetterhead title={`${customer ? 'Müşteri' : 'Müstahsil'} Cari Ekstresi`} subtitle={`${party.businessNumber} · ${party.name} · ${periodLabel}`} /><header className="page-header"><div><p className="eyebrow">{customer ? 'Müşteri Carisi' : 'Müstahsil Carisi'}</p><div className="title-row"><h1>{party.businessNumber} · {party.name}</h1><RefreshButton onClick={() => void load()} loading={loading} /></div><p>{partyType(party)} · {[party.city,party.district].filter(Boolean).join(' / ') || 'Konum belirtilmemiş'}</p></div>
     <div className="toolbar-actions">{!customer && partyId && <Link className="secondary-link" to={`/app/current-accounts/producers/${partyId}/settlements`}>İcmaller</Link>}{canMutate && <button className="primary-button compact" disabled={!selectedBranch || !party.active} title={!party.active ? 'Pasif cari taraf için yeni işlem oluşturulamaz.' : !selectedBranch ? 'İşlem için şube gereklidir.' : undefined} onClick={() => void openTransactionDialog()}>{customer ? 'Tahsilat Al' : 'Müstahsile Ödeme Yap'}</button>}</div></header>
     {error && <div className="page-error" role="alert">{error}</div>}
