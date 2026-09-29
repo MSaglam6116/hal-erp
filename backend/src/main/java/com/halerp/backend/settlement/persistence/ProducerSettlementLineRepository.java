@@ -16,6 +16,26 @@ public interface ProducerSettlementLineRepository extends JpaRepository<Producer
     /** Currently active lines whose underlying allocation is one of the given ids - used by the Sale cancellation hook. */
     List<ProducerSettlementLine> findAllBySaleItemLotAllocation_IdInAndActiveTrue(Collection<UUID> saleItemLotAllocationIds);
 
+    @Query("""
+            select distinct line.saleItemLotAllocation.saleItem.sale.id
+              from ProducerSettlementLine line
+             where line.settlement.id = :settlementId and line.active = true
+             order by line.saleItemLotAllocation.saleItem.sale.id
+            """)
+    List<UUID> findActiveSaleIdsBySettlementId(@Param("settlementId") UUID settlementId);
+
+    @Query(value = """
+            select count(*) from producer_settlement_lines psl
+              join sale_item_lot_allocations sila on sila.id = psl.sale_item_lot_allocation_id
+              join lots l on l.id = sila.lot_id
+             where psl.settlement_id = :settlementId and psl.active
+               and (l.organization_id <> :organizationId or l.branch_id <> :branchId
+                    or l.acquisition_type <> 'CONSIGNMENT' or l.producer_id is distinct from :producerId)
+            """, nativeQuery = true)
+    long countInvalidActiveClaims(@Param("settlementId") UUID settlementId,
+            @Param("organizationId") UUID organizationId, @Param("branchId") UUID branchId,
+            @Param("producerId") UUID producerId);
+
     /** Hard delete: only ever called against a DRAFT settlement's own lines, which post nothing and are freely disposable. */
     void deleteAllBySettlement_Id(UUID settlementId);
 

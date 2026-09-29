@@ -30,4 +30,9 @@ public interface SaleRepository extends JpaRepository<Sale, UUID>, JpaSpecificat
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select sale from Sale sale where sale.id = :id")
     Optional<Sale> findByIdForUpdate(@Param("id") UUID id);
+
+    /** Canonical settlement/cancellation lock order: Sale rows (UUID order), then settlement headers. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select sale from Sale sale where sale.id in :ids order by sale.id")
+    List<Sale> findAllByIdForUpdateOrderById(@Param("ids") Collection<UUID> ids);
 }

@@ -17,4 +17,15 @@ class ImportBatchLifecycleTests {
         assertThatThrownBy(batch::cancel).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(batch::beginImport).isInstanceOf(IllegalStateException.class);
     }
+    @Test void failedBatchRetainsPersistedProgressAndResumesWithoutReset(){
+        ImportBatch batch=new ImportBatch(null,ImportType.CUSTOMER,"customers.csv",null,null);
+        batch.validated(3,3,0);batch.beginImport();batch.progress(1,1);batch.fail("interrupted",1,1);
+        assertThat(batch.getStatus()).isEqualTo(ImportBatchStatus.FAILED);
+        assertThat(batch.getImportedRowCount()).isEqualTo(1);
+        assertThat(batch.getSkippedRowCount()).isEqualTo(1);
+        batch.beginImport();
+        assertThat(batch.getStatus()).isEqualTo(ImportBatchStatus.IMPORTING);
+        assertThat(batch.getImportedRowCount()).isEqualTo(1);
+        assertThat(batch.getSkippedRowCount()).isEqualTo(1);
+    }
 }

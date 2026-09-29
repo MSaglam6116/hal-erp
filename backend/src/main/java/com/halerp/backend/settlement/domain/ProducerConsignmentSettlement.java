@@ -112,14 +112,26 @@ public class ProducerConsignmentSettlement {
 
     public void updateDraftInputs(LocalDate cutoffDate, BigDecimal commissionRatePercent, BigDecimal commissionFixedAmount, String notes) {
         requireDraft();
-        if (cutoffDate == null) throw new IllegalArgumentException("Cutoff date is required");
-        if (commissionRatePercent != null && commissionFixedAmount != null) {
-            throw new IllegalArgumentException("Provide either a commission rate or a fixed amount, not both");
-        }
+        validateInputs(cutoffDate, commissionRatePercent, commissionFixedAmount);
         this.cutoffDate = cutoffDate;
         this.commissionRatePercent = commissionRatePercent;
         this.commissionFixedAmount = commissionFixedAmount;
         this.notes = notes == null || notes.isBlank() ? null : notes.trim();
+    }
+
+    private static void validateInputs(LocalDate cutoffDate, BigDecimal commissionRatePercent,
+            BigDecimal commissionFixedAmount) {
+        if (cutoffDate == null) throw new IllegalArgumentException("Cutoff date is required");
+        if (commissionRatePercent != null && commissionFixedAmount != null) {
+            throw new IllegalArgumentException("Provide either a commission rate or a fixed amount, not both");
+        }
+        if (commissionRatePercent != null && (commissionRatePercent.signum() < 0
+                || commissionRatePercent.compareTo(BigDecimal.valueOf(100)) > 0)) {
+            throw new IllegalArgumentException("Commission rate must be between 0 and 100");
+        }
+        if (commissionFixedAmount != null && commissionFixedAmount.signum() < 0) {
+            throw new IllegalArgumentException("Commission fixed amount cannot be negative");
+        }
     }
 
     /** Only ever called on a DRAFT, replacing the computed totals with a fresh calculation. */

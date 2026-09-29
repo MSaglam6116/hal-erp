@@ -9,6 +9,8 @@ import com.halerp.backend.organization.persistence.BranchRepository;
 import com.halerp.backend.product.domain.Product;
 import com.halerp.backend.product.persistence.ProductRepository;
 import com.halerp.backend.receiving.domain.*;
+import com.halerp.backend.consignment.domain.ConsignmentReceipt;
+import com.halerp.backend.consignment.domain.ConsignmentReceiptStatus;
 import com.halerp.backend.shared.domain.UnitOfMeasure;
 import com.halerp.backend.shared.security.*;
 import com.halerp.backend.user.domain.AppUser;
@@ -162,6 +164,37 @@ class StockAdjustmentReversalServiceTests {
     }
 
     @Test
+    void outgoingAdjustmentRestoresCompletedConsignmentReceiptLotAtomically() {
+        StockAdjustment adjustment = adjustment(StockAdjustmentType.ADJUSTMENT_OUT, "2.000");
+        Lot lot = consignmentReceiptLot("CONS-A");
+        StockAdjustmentAllocation allocation = allocation(adjustment, lot, "2.000");
+        arrange(adjustment, List.of(allocation), List.of(lot), List.of(
+                original(allocation, InventoryMovementType.ADJUSTMENT_OUT, "-2.000")));
+
+        service.reverse(adjustment.getId());
+
+        assertThat(capturedMovements().getFirst().getQuantity()).isEqualByComparingTo("2.000");
+        assertThat(adjustment.getStatus()).isEqualTo(StockAdjustmentStatus.REVERSED);
+        verify(auditService).record(eq(organizationId), eq(branchId), eq(AuditEntityType.STOCK_ADJUSTMENT),
+                eq(adjustment.getId()), eq(AuditAction.REVERSE), anyMap());
+    }
+
+    @Test
+    void reversedConsignmentSourceRejectsRestorationBeforeAnyWrite() {
+        StockAdjustment adjustment = adjustment(StockAdjustmentType.ADJUSTMENT_OUT, "2.000");
+        Lot lot = consignmentReceiptLot("CONS-A");
+        when(lot.getConsignmentReceipt().getStatus()).thenReturn(ConsignmentReceiptStatus.REVERSED);
+        StockAdjustmentAllocation allocation = allocation(adjustment, lot, "2.000");
+        arrange(adjustment, List.of(allocation), List.of(lot), List.of(
+                original(allocation, InventoryMovementType.ADJUSTMENT_OUT, "-2.000")));
+
+        assertThatThrownBy(() -> service.reverse(adjustment.getId()))
+                .isInstanceOf(StockAdjustmentConflictException.class);
+        verify(movementRepository, never()).saveAllAndFlush(any());
+        verifyNoInteractions(auditService);
+    }
+
+    @Test
     void secondReversalIsRejectedBeforeLotsLedgerOrAudit() {
         StockAdjustment adjustment = adjustment(StockAdjustmentType.ADJUSTMENT_OUT, "1.000");
         adjustment.reverse(); when(adjustmentRepository.findByIdForUpdate(adjustment.getId())).thenReturn(Optional.of(adjustment));
@@ -197,6 +230,17 @@ class StockAdjustmentReversalServiceTests {
         when(lot.getUnit()).thenReturn(UnitOfMeasure.KG); when(lot.isActive()).thenReturn(true);
         when(lot.getOriginType()).thenReturn(LotOriginType.GOODS_RECEIPT); when(lot.getGoodsReceipt()).thenReturn(receipt);
         when(receipt.getStatus()).thenReturn(GoodsReceiptStatus.COMPLETED); return lot;
+    }
+    private Lot consignmentReceiptLot(String number) {
+        Lot lot = mock(Lot.class); ConsignmentReceipt receipt = mock(ConsignmentReceipt.class);
+        when(lot.getId()).thenReturn(UUID.randomUUID()); when(lot.getLotNumber()).thenReturn(number);
+        when(lot.getOrganization()).thenReturn(organization); when(lot.getCompany()).thenReturn(company);
+        when(lot.getBranch()).thenReturn(branch); when(lot.getProduct()).thenReturn(product);
+        when(lot.getUnit()).thenReturn(UnitOfMeasure.KG); when(lot.isActive()).thenReturn(true);
+        when(lot.getOriginType()).thenReturn(LotOriginType.CONSIGNMENT_RECEIPT);
+        when(lot.getConsignmentReceipt()).thenReturn(receipt);
+        when(receipt.getStatus()).thenReturn(ConsignmentReceiptStatus.COMPLETED);
+        return lot;
     }
     private void arrange(StockAdjustment adjustment, List<StockAdjustmentAllocation> allocations,
                          List<Lot> lots, List<InventoryMovement> originals) {

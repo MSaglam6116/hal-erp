@@ -9,6 +9,7 @@ import { useNotify } from '../../shared/notifications'
 import { StatusBadge, type StatusTone } from '../../shared/StatusBadge'
 import { onboardingApi } from './api'
 import type { ImportBatch, ImportDecision, ImportRow, ImportType, Page, Reconciliation } from './types'
+import { canResumeImport, isClosedImport } from './importResume'
 
 const labels: Record<ImportType, string> = { CUSTOMER: 'Müşteriler', PRODUCER: 'Üreticiler', PRODUCT: 'Ürünler', CUSTOMER_OPENING_BALANCE: 'Müşteri açılış bakiyeleri', PRODUCER_OPENING_BALANCE: 'Üretici açılış bakiyeleri', OPENING_INVENTORY: 'Açılış stoku' }
 /** Suggested order: balances and stock refer to parties and products, so those come first. */
@@ -47,12 +48,15 @@ export function OnboardingPage(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
+  const [recent, setRecent] = useState<ImportBatch[]>([])
 
-  useEffect(() => { if (currentUser?.roles.includes('ORG_ADMIN')) void loadReconciliation() }, [currentUser?.id])
+  useEffect(() => { if (currentUser?.roles.includes('ORG_ADMIN')) { void loadReconciliation(); void loadRecent() } }, [currentUser?.id])
   useEffect(() => { if (batch) void loadRows(batch.id, page) }, [batch?.id, page])
 
   async function loadRows(id: string, pageIndex: number): Promise<void> { try { setRows(await onboardingApi.rows(id, pageIndex)) } catch (caught) { failure(caught) } }
   async function loadReconciliation(): Promise<void> { try { setReconciliation(await onboardingApi.reconciliation()) } catch { /* Login/authorization lifecycle may not be ready on first paint. */ } }
+  async function loadRecent(): Promise<void> { try { setRecent((await onboardingApi.list()).content) } catch { /* Primary workflow remains available. */ } }
+  async function reopen(id: string): Promise<void> { setBusy(true); setError(''); try { const value = await onboardingApi.batch(id); setBatch(value); setPage(0) } catch (caught) { failure(caught) } finally { setBusy(false) } }
   function failure(caught: unknown): void {
     setError(caught instanceof ApiClientError && caught.details.message !== 'İşlem tamamlanamadı.' ? caught.details.message : 'Veri aktarımı işlemi tamamlanamadı. Bağlantınızı kontrol edip tekrar deneyin.')
   }
@@ -69,7 +73,7 @@ export function OnboardingPage(): React.JSX.Element {
   async function upload(): Promise<void> {
     if (!file) return
     setBusy(true); setError('')
-    try { const value = await onboardingApi.upload(type, date, file); setBatch(value); setPage(0); notify.success('Dosya yüklendi ve doğrulandı. Sonuçları kontrol edin.') }
+    try { const value = await onboardingApi.upload(type, date, file); setBatch(value); setPage(0); await loadRecent(); notify.success('Dosya yüklendi ve doğrulandı. Sonuçları kontrol edin.') }
     catch (caught) { failure(caught) } finally { setBusy(false) }
   }
   async function decide(row: ImportRow, decision: ImportDecision): Promise<void> {
@@ -83,10 +87,10 @@ export function OnboardingPage(): React.JSX.Element {
     try {
       const value = await onboardingApi.confirm(batch.id)
       setBatch(value); setConfirming(false); await loadRows(batch.id, page); await loadReconciliation()
-      notify.success('Aktarım tamamlandı.')
+      await loadRecent(); notify.success('Aktarım tamamlandı.')
     } catch (caught) {
       failure(caught); setConfirming(false)
-      try { setBatch(await onboardingApi.batch(batch.id)) } catch { /* Birincil hata kullanıcıya gösteriliyor. */ }
+      try { setBatch(await onboardingApi.batch(batch.id)); await loadRows(batch.id, page); await loadRecent() } catch { /* Birincil hata kullanıcıya gösteriliyor. */ }
     } finally { setBusy(false) }
   }
   async function cancel(): Promise<void> {
@@ -107,10 +111,12 @@ export function OnboardingPage(): React.JSX.Element {
   const finished = batch?.status === 'COMPLETED'
   // Derived from what the server already tracks: type → file → check → confirm → result.
   const step = finished ? 6 : !batch ? (file ? 2 : 1) : batch.status === 'READY' || batch.status === 'IMPORTING' ? 4 : 3
-  const closed = finished || batch?.status === 'CANCELLED' || batch?.status === 'FAILED'
+  const closed = batch ? isClosedImport(batch.status) : false
+  const resumable = batch ? canResumeImport(batch.status) : false
   const pending = batch ? batch.invalidRowCount : 0
+  const unprocessed = batch ? Math.max(0, batch.totalRowCount - batch.importedRowCount - batch.skippedRowCount) : 0
   const nextSuggestion = finished ? typeOrder.find(item => item.type !== batch!.importType && !(reconciliation?.imports?.[item.type]?.imported)) : undefined
-  const confirmBlocker = !batch ? '' : batch.status !== 'READY' ? (pending > 0 ? `${pending} satır hatalı veya karar bekliyor. Hepsi çözülünce onaylanabilir.` : 'Aktarım henüz onaya hazır değil.') : ''
+  const confirmBlocker = !batch ? '' : !resumable ? (pending > 0 ? `${pending} satır hatalı veya karar bekliyor. Hepsi çözülünce onaylanabilir.` : 'Aktarım henüz onaya hazır değil.') : ''
 
   return <div className="feature-page onboarding-page">
     <header className="page-header"><div>
@@ -130,6 +136,12 @@ export function OnboardingPage(): React.JSX.Element {
     {error && <p className="error-banner" role="alert">{error}</p>}
 
     {!batch && <>
+      {recent.some(value => canResumeImport(value.status)) && <section className="onboarding-section">
+        <h2>Yarım kalan aktarımlar</h2>
+        <div className="table-card"><table className="data-table"><thead><tr><th>Dosya</th><th>Durum</th><th>İlerleme</th><th></th></tr></thead><tbody>
+          {recent.filter(value => canResumeImport(value.status)).map(value => <tr key={value.id}><td>{value.originalFilename}</td><td>{statusLabels[value.status] ?? value.status}</td><td>{value.importedRowCount + value.skippedRowCount} / {value.totalRowCount}</td><td><button type="button" className="secondary-button" disabled={busy} onClick={() => void reopen(value.id)}>Aç ve devam et</button></td></tr>)}
+        </tbody></table></div>
+      </section>}
       <section className="onboarding-section">
         <h2>1. Ne aktaracaksınız?<InfoTip align="start" text="Bakiye ve stok aktarımları cari ve ürün kartlarına bağlıdır; bu yüzden önce kartları aktarmanız önerilir." /></h2>
         <div className="import-type-grid" role="radiogroup" aria-label="Aktarım türü">
@@ -173,6 +185,8 @@ export function OnboardingPage(): React.JSX.Element {
         <Metric label="Geçerli / kararı verilmiş" value={batch.validRowCount} tone="ok" />
         <Metric label="Hatalı / karar bekliyor" value={batch.invalidRowCount} tone={batch.invalidRowCount > 0 ? 'bad' : undefined} />
         <Metric label="Aktarıldı" value={batch.importedRowCount} />
+        <Metric label="Atlandı / eşleşti" value={batch.skippedRowCount} />
+        <Metric label="Henüz işlenmedi" value={unprocessed} />
       </div>
       {batch.failureMessage && <p className="error-banner">{batch.failureMessage}</p>}
 
@@ -211,7 +225,7 @@ export function OnboardingPage(): React.JSX.Element {
         {closed && <button className="secondary-button" type="button" onClick={startOver}>Yeni aktarım başlat</button>}
         {!closed && <>
           {confirmBlocker && <span className="confirm-blocker">{confirmBlocker}</span>}
-          <button className="primary-button" disabled={busy || batch.status !== 'READY'} onClick={() => setConfirming(true)}>Aktarımı onayla</button>
+          <button className="primary-button" disabled={busy || !resumable} onClick={() => setConfirming(true)}>{batch.status === 'READY' ? 'Aktarımı onayla' : 'Aktarıma devam et'}</button>
         </>}
       </div>
     </section>}

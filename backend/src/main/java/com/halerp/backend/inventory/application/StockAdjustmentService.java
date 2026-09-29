@@ -7,6 +7,7 @@ import com.halerp.backend.inventory.domain.*;
 import com.halerp.backend.inventory.persistence.*;
 import com.halerp.backend.organization.application.BranchNotFoundException;
 import com.halerp.backend.onboarding.domain.OpeningInventoryStatus;
+import com.halerp.backend.consignment.domain.ConsignmentReceiptStatus;
 import com.halerp.backend.organization.domain.*;
 import com.halerp.backend.organization.persistence.BranchRepository;
 import com.halerp.backend.product.application.ProductNotFoundException;
@@ -196,6 +197,11 @@ public class StockAdjustmentService {
             if (lot.getOriginType() == LotOriginType.GOODS_RECEIPT) {
                 if (lot.getGoodsReceipt() == null || lot.getGoodsReceipt().getStatus() == GoodsReceiptStatus.REVERSED) {
                     throw new StockAdjustmentConflictException("Tersine alınmış mal kabul lotuna stok geri yüklenemez.");
+                }
+            } else if (lot.getOriginType() == LotOriginType.CONSIGNMENT_RECEIPT) {
+                if (lot.getConsignmentReceipt() == null
+                        || lot.getConsignmentReceipt().getStatus() != ConsignmentReceiptStatus.COMPLETED) {
+                    throw new StockAdjustmentConflictException("Tersine alınmış emanet giriş lotuna stok geri yüklenemez.");
                 }
             } else if (lot.getOriginType() == LotOriginType.OPENING_INVENTORY) {
                 if (lot.getOpeningInventory() == null

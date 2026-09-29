@@ -20,16 +20,25 @@ public class ImportLifecycleService {
         this.batches=batches; this.rows=rows; this.current=current; this.audit=audit;
     }
     @Transactional
-    public void begin(UUID id) {
+    public BeginResult begin(UUID id) {
         ImportBatch batch=locked(id);
+        if (batch.getStatus() == ImportBatchStatus.COMPLETED) {
+            return new BeginResult(true, ImportBatchService.response(batch));
+        }
+        boolean transition = batch.getStatus() != ImportBatchStatus.IMPORTING;
         try { batch.beginImport(); }
         catch (IllegalStateException exception) { throw new OnboardingImportException("Paket içe aktarma için hazır değil."); }
-        batches.saveAndFlush(batch);
-        audit.record(current.organizationId(),null,AuditEntityType.IMPORT_BATCH,id,AuditAction.CONFIRM,Map.of("batchId",id,"importType",batch.getImportType()));
+        if (transition) {
+            batches.saveAndFlush(batch);
+            audit.record(current.organizationId(),null,AuditEntityType.IMPORT_BATCH,id,AuditAction.CONFIRM,
+                    Map.of("batchId",id,"importType",batch.getImportType()));
+        }
+        return new BeginResult(false, ImportBatchService.response(batch));
     }
     @Transactional
     public ImportBatchResponse complete(UUID id) {
         ImportBatch batch=locked(id);
+        if (batch.getStatus() == ImportBatchStatus.COMPLETED) return ImportBatchService.response(batch);
         int imported=Math.toIntExact(rows.countByBatchIdAndResult(id,ImportRowResult.IMPORTED));
         int skipped=Math.toIntExact(rows.countByBatchIdAndResultIn(id,java.util.List.of(ImportRowResult.SKIPPED,ImportRowResult.MATCHED_EXISTING)));
         batch.complete(imported,skipped); batches.saveAndFlush(batch);
@@ -39,7 +48,15 @@ public class ImportLifecycleService {
     }
     @Transactional(propagation=Propagation.REQUIRES_NEW)
     public void fail(UUID id,String message) {
-        ImportBatch batch=locked(id); batch.fail(message); batches.saveAndFlush(batch);
+        ImportBatch batch=locked(id);
+        if (batch.getStatus() == ImportBatchStatus.COMPLETED) return;
+        int imported=Math.toIntExact(rows.countByBatchIdAndResult(id,ImportRowResult.IMPORTED));
+        int skipped=Math.toIntExact(rows.countByBatchIdAndResultIn(id,java.util.List.of(ImportRowResult.SKIPPED,ImportRowResult.MATCHED_EXISTING)));
+        if (batch.getStatus() == ImportBatchStatus.IMPORTING) batch.fail(message,imported,skipped);
+        else if (batch.getStatus() == ImportBatchStatus.FAILED) batch.progress(imported,skipped);
+        else throw new OnboardingImportException("Paket içe aktarma durumunda değil.");
+        batches.saveAndFlush(batch);
     }
     private ImportBatch locked(UUID id){return batches.findOwnedForUpdate(id,current.organizationId()).orElseThrow(()->new OnboardingImportException("İçe aktarma paketi bulunamadı."));}
+    public record BeginResult(boolean completed, ImportBatchResponse batch) {}
 }

@@ -162,6 +162,38 @@ class ProducerSettlementRecalculateConcurrencyPostgresTests {
         }
     }
 
+    @Test void saleCancellationAndSettlementConfirmationSerializeWithoutStaleConfirmedPayable() throws Exception {
+        Fixture f = fixture();
+        authenticate(f);
+        completeConsignmentReceipt(f, "8.000");
+        UUID saleId = completeSale(f, "8.000", "35.00");
+        ProducerSettlementResponse draft = inSchema(() -> settlementService.createDraft(f.branchId(),
+                new CreateProducerSettlementRequest(f.producerId(), CUTOFF_DATE, new BigDecimal("15"), null, null)));
+
+        List<Outcome> outcomes = concurrent(f,
+                () -> settlementService.confirm(draft.id()),
+                () -> sales.cancel(saleId));
+
+        assertThat(outcomes.get(1).error()).isNull();
+        String settlementStatus = inSchema(() -> jdbc.queryForObject(
+                "select status from producer_consignment_settlements where id=?", String.class, draft.id()));
+        String saleStatus = inSchema(() -> jdbc.queryForObject(
+                "select status from sales where id=?", String.class, saleId));
+        assertThat(saleStatus).isEqualTo("CANCELLED");
+        assertThat(settlementStatus).isIn("DRAFT", "NEEDS_REVIEW");
+        long posted = inSchema(() -> count(
+                "select count(*) from financial_movements where reference_type='PRODUCER_SETTLEMENT' and reference_id=?",
+                draft.id()));
+        if (settlementStatus.equals("DRAFT")) {
+            assertThat(posted).isZero();
+            assertThat(inSchema(() -> jdbc.queryForObject(
+                    "select gross_proceeds_amount from producer_consignment_settlements where id=?",
+                    BigDecimal.class, draft.id()))).isEqualByComparingTo("0.00");
+        } else {
+            assertThat(posted).isEqualTo(1);
+        }
+    }
+
     private Fixture fixture() {
         String codeSuffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
         return inSchema(() -> {
@@ -191,12 +223,13 @@ class ProducerSettlementRecalculateConcurrencyPostgresTests {
         });
     }
 
-    private void completeSale(Fixture f, String quantity, String unitPrice) {
-        inSchemaVoid(() -> {
+    private UUID completeSale(Fixture f, String quantity, String unitPrice) {
+        return inSchema(() -> {
             var created = sales.create(f.branchId(), new CreateSaleRequest(f.customerId(), SALE_DATE, null,
                     List.of(new CreateSaleItemRequest(f.productId(), new BigDecimal(quantity), UnitOfMeasure.KG,
                             new BigDecimal(unitPrice), null)), Set.of()));
             sales.complete(created.id());
+            return created.id();
         });
     }
 

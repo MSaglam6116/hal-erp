@@ -324,9 +324,8 @@ public class SaleService {
             saleRepository.saveAndFlush(sale);
             // Phase 5F: a settled consignment sale portion must not silently disappear or be
             // silently corrected just because the local sale is cancelled afterward - flag any
-            // CONFIRMED settlement referencing these allocations for manual review instead. A DRAFT
-            // settlement needs no action: its own next recalculation naturally excludes this sale,
-            // since eligibility requires status=COMPLETED.
+            // CONFIRMED settlement referencing these allocations for manual review instead. DRAFT
+            // settlements are recalculated immediately by the hook while this Sale lock is held.
             producerSettlementService.flagForCancelledAllocations(allocationIds,
                     "Underlying sale " + sale.getSaleNumber() + " was cancelled after being included in this settlement.");
             recordCancellation(sale, SaleStatus.COMPLETED);

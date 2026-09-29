@@ -183,6 +183,47 @@ class GoodsReceiptUpdateServiceTests {
         }
     }
 
+    @Test
+    void draftCancellationAuditsTheActualTransition() {
+        Fixture fixture = allowDraft();
+        when(fixture.receipt().getStatus()).thenReturn(GoodsReceiptStatus.DRAFT, GoodsReceiptStatus.CANCELLED);
+        when(itemRepository.findAllByGoodsReceiptIdOrderById(fixture.receiptId())).thenReturn(List.of());
+        when(chargeRepository.findAllByGoodsReceiptIdInOrderByCreatedAtAscIdAsc(List.of(fixture.receiptId())))
+                .thenReturn(List.of());
+
+        GoodsReceiptResponse response = service.cancel(fixture.receiptId());
+
+        assertThat(response.status()).isEqualTo(GoodsReceiptStatus.CANCELLED);
+        verify(fixture.receipt()).cancel();
+        verify(auditService).record(fixture.organizationId(), fixture.branchId(), AuditEntityType.GOODS_RECEIPT,
+                fixture.receiptId(), AuditAction.CANCEL,
+                Map.of("fromStatus", GoodsReceiptStatus.DRAFT, "toStatus", GoodsReceiptStatus.CANCELLED));
+    }
+
+    @Test
+    void reversedReceiptCannotTransitionToCancelledOrCauseSideEffects() {
+        Fixture fixture = allowDraft();
+        when(fixture.receipt().getStatus()).thenReturn(GoodsReceiptStatus.REVERSED);
+
+        assertThatThrownBy(() -> service.cancel(fixture.receiptId()))
+                .isInstanceOf(InvalidGoodsReceiptStateException.class);
+
+        verify(fixture.receipt(), never()).cancel();
+        verify(receiptRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditService, movementRepository, financialLedgerService);
+    }
+
+    @Test
+    void receiptDomainAlsoRejectsReversedToCancelled() {
+        Organization organization = mock(Organization.class); Company company = mock(Company.class);
+        Branch branch = mock(Branch.class); Producer producer = mock(Producer.class);
+        GoodsReceipt receipt = new GoodsReceipt(organization, company, branch, producer, null, LocalDate.now(), null);
+        receipt.complete(new BigDecimal("1.00"), BigDecimal.ZERO, new BigDecimal("1.00"));
+        receipt.reverse();
+        assertThatThrownBy(receipt::cancel).isInstanceOf(IllegalStateException.class);
+        assertThat(receipt.getStatus()).isEqualTo(GoodsReceiptStatus.REVERSED);
+    }
+
     private void assertRejected(Fixture fixture, Class<? extends Throwable> type) {
         assertThatThrownBy(() -> service.update(fixture.receiptId(), request(fixture.producerId(), "MK-2",
                 LocalDate.now(), null, List.of(item(fixture.productId(), "1", "2", null, null, null)))))

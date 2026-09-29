@@ -29,6 +29,7 @@
     "test:hks-incoming": "node --test --experimental-test-isolation=none tests/hksIncoming.test.mjs",
     "test:hks-write": "node --test --experimental-test-isolation=none tests/hksWrite.test.mjs",
     "test:organization-route-identity": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/organizationRouteIdentity.test.ts",
+    "test:onboarding-resume": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/onboardingResume.test.ts",
     "package:win": "npm run build && electron-builder --win nsis"
   },
   "devDependencies": {

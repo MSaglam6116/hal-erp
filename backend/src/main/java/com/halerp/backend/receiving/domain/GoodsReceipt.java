@@ -88,7 +88,12 @@ public class GoodsReceipt {
         }
         inboundShipmentDraftId = draftId;
     }
-    public void cancel() { status = GoodsReceiptStatus.CANCELLED; }
+    public void cancel() {
+        if (status != GoodsReceiptStatus.DRAFT) {
+            throw new IllegalStateException("Only DRAFT receipts can be cancelled");
+        }
+        status = GoodsReceiptStatus.CANCELLED;
+    }
     public void reverse() {
         if (status != GoodsReceiptStatus.COMPLETED) {
             throw new IllegalStateException("Only COMPLETED receipts can be reversed");

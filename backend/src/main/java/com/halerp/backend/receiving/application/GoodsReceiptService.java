@@ -378,18 +378,15 @@ public class GoodsReceiptService {
     @Transactional
     public GoodsReceiptResponse cancel(UUID id) {
         GoodsReceipt receipt = getForUpdate(id);
-        if (receipt.getStatus() == GoodsReceiptStatus.COMPLETED) {
-            throw new InvalidGoodsReceiptStateException(
-                    "A COMPLETED goods receipt requires inventory reversal and cannot be cancelled yet");
-        }
-        if (receipt.getStatus() == GoodsReceiptStatus.CANCELLED) {
-            throw new InvalidGoodsReceiptStateException("Goods receipt is already CANCELLED");
+        GoodsReceiptStatus previousStatus = receipt.getStatus();
+        if (previousStatus != GoodsReceiptStatus.DRAFT) {
+            throw new InvalidGoodsReceiptStateException("Only a DRAFT goods receipt can be cancelled");
         }
         receipt.cancel();
         receiptRepository.saveAndFlush(receipt);
         auditService.record(receipt.getOrganization().getId(), receipt.getBranch().getId(),
                 AuditEntityType.GOODS_RECEIPT, receipt.getId(), AuditAction.CANCEL,
-                Map.of("fromStatus", GoodsReceiptStatus.DRAFT, "toStatus", GoodsReceiptStatus.CANCELLED));
+                Map.of("fromStatus", previousStatus, "toStatus", GoodsReceiptStatus.CANCELLED));
         return toResponse(receipt, itemRepository.findAllByGoodsReceiptIdOrderById(id),
                 loadChargesByReceipt(List.of(id)),manualRuleService.receiptSummaries(List.of(receipt)));
     }

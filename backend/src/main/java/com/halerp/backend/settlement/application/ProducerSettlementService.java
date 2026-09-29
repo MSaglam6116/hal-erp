@@ -17,6 +17,9 @@ import com.halerp.backend.producer.persistence.ProducerRepository;
 import com.halerp.backend.receiving.application.InactiveMasterDataException;
 import com.halerp.backend.receiving.application.TenantBoundaryViolationException;
 import com.halerp.backend.sale.domain.SaleItemLotAllocation;
+import com.halerp.backend.sale.domain.Sale;
+import com.halerp.backend.sale.domain.SaleStatus;
+import com.halerp.backend.sale.persistence.SaleRepository;
 import com.halerp.backend.sale.persistence.SaleItemLotAllocationRepository;
 import com.halerp.backend.settlement.api.dto.*;
 import com.halerp.backend.settlement.domain.*;
@@ -37,7 +40,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * Producer consignment settlement (icmal): turns eligible physical consignment sale portions (an
@@ -56,6 +58,7 @@ public class ProducerSettlementService {
     private final ProducerSettlementLineRepository lines;
     private final SettlementDeductionRepository deductions;
     private final SaleItemLotAllocationRepository allocationRepository;
+    private final SaleRepository saleRepository;
     private final BranchRepository branchRepository;
     private final ProducerRepository producerRepository;
     private final FinancialLedgerService financialLedgerService;
@@ -66,7 +69,8 @@ public class ProducerSettlementService {
 
     public ProducerSettlementService(ProducerConsignmentSettlementRepository settlements,
             ProducerSettlementLineRepository lines, SettlementDeductionRepository deductions,
-            SaleItemLotAllocationRepository allocationRepository, BranchRepository branchRepository,
+            SaleItemLotAllocationRepository allocationRepository, SaleRepository saleRepository,
+            BranchRepository branchRepository,
             ProducerRepository producerRepository, FinancialLedgerService financialLedgerService,
             AuditService auditService, CurrentUser currentUser, AccessControlService accessControl,
             EntityManager entityManager) {
@@ -74,6 +78,7 @@ public class ProducerSettlementService {
         this.lines = lines;
         this.deductions = deductions;
         this.allocationRepository = allocationRepository;
+        this.saleRepository = saleRepository;
         this.branchRepository = branchRepository;
         this.producerRepository = producerRepository;
         this.financialLedgerService = financialLedgerService;
@@ -102,9 +107,14 @@ public class ProducerSettlementService {
         branch.requireAllowed(BusinessMode.COMMISSION_AGENT);
         Producer producer = loadProducer(request.producerId(), branch.getCompany().getOrganization().getId());
         AppUser actor = entityManager.getReference(AppUser.class, currentUser.userId());
-        ProducerConsignmentSettlement settlement = new ProducerConsignmentSettlement(branch.getCompany().getOrganization(),
-                branch.getCompany(), branch, producer, request.cutoffDate(), request.commissionRatePercent(),
-                request.commissionFixedAmount(), request.notes(), actor);
+        ProducerConsignmentSettlement settlement;
+        try {
+            settlement = new ProducerConsignmentSettlement(branch.getCompany().getOrganization(),
+                    branch.getCompany(), branch, producer, request.cutoffDate(), request.commissionRatePercent(),
+                    request.commissionFixedAmount(), request.notes(), actor);
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidProducerSettlementStateException(exception.getMessage());
+        }
         settlements.saveAndFlush(settlement);
         auditService.record(settlement.getOrganization().getId(), branchId, AuditEntityType.PRODUCER_CONSIGNMENT_SETTLEMENT,
                 settlement.getId(), AuditAction.CREATE, Map.of("settlementNumber", settlement.getSettlementNumber()));
@@ -117,10 +127,16 @@ public class ProducerSettlementService {
         ProducerConsignmentSettlement settlement = getForUpdate(id);
         requireSettlementAccess(settlement);
         requireDraft(settlement, "edited");
-        settlement.updateDraftInputs(request.cutoffDate(), request.commissionRatePercent(), request.commissionFixedAmount(),
-                request.notes());
+        List<String> changedFields = changedDraftFields(settlement, request);
+        try {
+            settlement.updateDraftInputs(request.cutoffDate(), request.commissionRatePercent(), request.commissionFixedAmount(),
+                    request.notes());
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidProducerSettlementStateException(exception.getMessage());
+        }
         settlements.saveAndFlush(settlement);
         recalculateLinesAndTotals(settlement);
+        auditDraftChange(settlement, changedFields);
         return toResponse(settlement);
     }
 
@@ -130,6 +146,7 @@ public class ProducerSettlementService {
         requireSettlementAccess(settlement);
         requireDraft(settlement, "recalculated");
         recalculateLinesAndTotals(settlement);
+        auditDraftChange(settlement, List.of("calculation"));
         return toResponse(settlement);
     }
 
@@ -138,13 +155,19 @@ public class ProducerSettlementService {
         ProducerConsignmentSettlement settlement = getForUpdate(id);
         requireSettlementAccess(settlement);
         requireDraft(settlement, "given a new deduction");
-        SettlementDeduction deduction = new SettlementDeduction(settlement, request.category(), request.description(),
-                request.amount());
+        SettlementDeduction deduction;
+        try {
+            deduction = new SettlementDeduction(settlement, request.category(), request.description(), request.amount());
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidProducerSettlementStateException(exception.getMessage());
+        }
         deductions.saveAndFlush(deduction);
+        recalculateTotalsOnly(settlement);
         auditService.record(settlement.getOrganization().getId(), settlement.getBranch().getId(),
                 AuditEntityType.PRODUCER_CONSIGNMENT_SETTLEMENT, settlement.getId(), AuditAction.UPDATE,
-                Map.of("settlementNumber", settlement.getSettlementNumber()));
-        recalculateTotalsOnly(settlement);
+                Map.of("settlementNumber", settlement.getSettlementNumber(), "entityId", deduction.getId(),
+                        "changedFields", List.of("deductions"), "grossProceedsAmount", settlement.getGrossProceedsAmount(),
+                        "commissionAmount", settlement.getCommissionAmount(), "netPayableAmount", settlement.getNetPayableAmount()));
         return toResponse(settlement);
     }
 
@@ -158,15 +181,32 @@ public class ProducerSettlementService {
         deductions.delete(deduction);
         deductions.flush();
         recalculateTotalsOnly(settlement);
+        auditService.record(settlement.getOrganization().getId(), settlement.getBranch().getId(),
+                AuditEntityType.PRODUCER_CONSIGNMENT_SETTLEMENT, settlement.getId(), AuditAction.UPDATE,
+                Map.of("settlementNumber", settlement.getSettlementNumber(), "entityId", deductionId,
+                        "changedFields", List.of("deductions"), "grossProceedsAmount", settlement.getGrossProceedsAmount(),
+                        "commissionAmount", settlement.getCommissionAmount(), "netPayableAmount", settlement.getNetPayableAmount()));
         return toResponse(settlement);
     }
 
     @Transactional
     public ProducerSettlementResponse confirm(UUID id) {
+        List<UUID> candidateSaleIds = lines.findActiveSaleIdsBySettlementId(id);
+        List<Sale> lockedSales = candidateSaleIds.isEmpty() ? List.of()
+                : saleRepository.findAllByIdForUpdateOrderById(candidateSaleIds);
         ProducerConsignmentSettlement settlement = getForUpdate(id);
         requireSettlementAccess(settlement);
         if (settlement.getStatus() == ProducerSettlementStatus.CONFIRMED) return toResponse(settlement);
         requireDraft(settlement, "confirmed");
+        validateLockedSaleClaims(settlement, candidateSaleIds, lockedSales);
+        if (settlement.getGrossProceedsAmount().signum() <= 0) {
+            throw new InvalidProducerSettlementStateException(
+                    "A settlement with no attributable gross proceeds cannot be confirmed");
+        }
+        if (settlement.getNetPayableAmount().signum() <= 0) {
+            throw new InvalidProducerSettlementStateException(
+                    "A settlement with a zero or negative net payable cannot be confirmed");
+        }
         AppUser actor = entityManager.getReference(AppUser.class, currentUser.userId());
         Instant now = Instant.now();
         settlement.confirm(actor, now);
@@ -223,21 +263,27 @@ public class ProducerSettlementService {
      * settlement whose lines reference one of its allocations is flagged NEEDS_REVIEW rather than
      * silently corrected - the already-posted producer payable may or may not still be warranted,
      * and this phase implements no automatic compensating correction. A DRAFT settlement needs no
-     * action here: its own next recalculation naturally excludes a no-longer-COMPLETED sale.
+     * DRAFT settlements are recalculated immediately while the cancelling sale lock is still held,
+     * so a stale claim cannot later be confirmed as payable.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void flagForCancelledAllocations(Set<UUID> saleItemLotAllocationIds, String reason) {
         if (saleItemLotAllocationIds.isEmpty()) return;
-        Set<UUID> settlementIds = lines.findAllBySaleItemLotAllocation_IdInAndActiveTrue(saleItemLotAllocationIds).stream()
-                .map(line -> line.getSettlement().getId()).collect(Collectors.toSet());
+        List<UUID> settlementIds = lines.findAllBySaleItemLotAllocation_IdInAndActiveTrue(saleItemLotAllocationIds).stream()
+                .map(line -> line.getSettlement().getId()).distinct().sorted().toList();
         for (UUID settlementId : settlementIds) {
             settlements.findForUpdate(settlementId, currentUser.organizationId()).ifPresent(settlement -> {
-                if (settlement.getStatus() != ProducerSettlementStatus.CONFIRMED) return;
-                settlement.flagNeedsReview(reason, Instant.now());
-                settlements.saveAndFlush(settlement);
-                auditService.record(settlement.getOrganization().getId(), settlement.getBranch().getId(),
-                        AuditEntityType.PRODUCER_CONSIGNMENT_SETTLEMENT, settlement.getId(), AuditAction.UPDATE,
-                        Map.of("settlementNumber", settlement.getSettlementNumber()));
+                if (settlement.getStatus() == ProducerSettlementStatus.DRAFT) {
+                    recalculateLinesAndTotals(settlement);
+                    auditDraftChange(settlement, List.of("saleEligibility", "calculation"));
+                } else if (settlement.getStatus() == ProducerSettlementStatus.CONFIRMED) {
+                    settlement.flagNeedsReview(reason, Instant.now());
+                    settlements.saveAndFlush(settlement);
+                    auditService.record(settlement.getOrganization().getId(), settlement.getBranch().getId(),
+                            AuditEntityType.PRODUCER_CONSIGNMENT_SETTLEMENT, settlement.getId(), AuditAction.UPDATE,
+                            Map.of("settlementNumber", settlement.getSettlementNumber(), "fromStatus",
+                                    ProducerSettlementStatus.CONFIRMED, "toStatus", ProducerSettlementStatus.NEEDS_REVIEW));
+                }
             });
         }
     }
@@ -304,6 +350,57 @@ public class ProducerSettlementService {
             return settlement.getCommissionFixedAmount().setScale(2, RoundingMode.HALF_UP);
         }
         return BigDecimal.ZERO.setScale(2);
+    }
+
+    private void validateLockedSaleClaims(ProducerConsignmentSettlement settlement, List<UUID> candidateSaleIds,
+            List<Sale> lockedSales) {
+        List<UUID> authoritativeSaleIds = lines.findActiveSaleIdsBySettlementId(settlement.getId());
+        if (!authoritativeSaleIds.equals(candidateSaleIds) || lockedSales.size() != authoritativeSaleIds.size()) {
+            throw new ProducerSettlementConflictException(
+                    "Producer settlement claims changed while confirmation was being prepared");
+        }
+        if (authoritativeSaleIds.isEmpty()) {
+            throw new InvalidProducerSettlementStateException(
+                    "A settlement with no current eligible sale claim cannot be confirmed");
+        }
+        if (lines.countInvalidActiveClaims(settlement.getId(), settlement.getOrganization().getId(),
+                settlement.getBranch().getId(), settlement.getProducer().getId()) != 0) {
+            throw new ProducerSettlementConflictException(
+                    "Producer settlement contains a claim with invalid producer or lot ownership");
+        }
+        for (Sale sale : lockedSales) {
+            if (!sale.getOrganization().getId().equals(settlement.getOrganization().getId())
+                    || !sale.getBranch().getId().equals(settlement.getBranch().getId())) {
+                throw new ProducerSettlementConflictException("Producer settlement contains an invalid sale claim");
+            }
+            if (sale.getStatus() != SaleStatus.COMPLETED) {
+                throw new InvalidProducerSettlementStateException(
+                        "Producer settlement contains a sale that is no longer eligible");
+            }
+        }
+    }
+
+    private void auditDraftChange(ProducerConsignmentSettlement settlement, List<String> changedFields) {
+        auditService.record(settlement.getOrganization().getId(), settlement.getBranch().getId(),
+                AuditEntityType.PRODUCER_CONSIGNMENT_SETTLEMENT, settlement.getId(), AuditAction.UPDATE,
+                Map.of("settlementNumber", settlement.getSettlementNumber(), "changedFields", changedFields,
+                        "lineCount", lines.findAllBySettlement_IdOrderByCreatedAtAsc(settlement.getId()).stream()
+                                .filter(ProducerSettlementLine::isActive).count(),
+                        "grossProceedsAmount", settlement.getGrossProceedsAmount(),
+                        "commissionAmount", settlement.getCommissionAmount(),
+                        "netPayableAmount", settlement.getNetPayableAmount()));
+    }
+
+    private static List<String> changedDraftFields(ProducerConsignmentSettlement settlement,
+            UpdateProducerSettlementDraftRequest request) {
+        List<String> changed = new ArrayList<>();
+        if (!Objects.equals(settlement.getCutoffDate(), request.cutoffDate())) changed.add("cutoffDate");
+        if (!Objects.equals(settlement.getCommissionRatePercent(), request.commissionRatePercent())) changed.add("commissionRatePercent");
+        if (!Objects.equals(settlement.getCommissionFixedAmount(), request.commissionFixedAmount())) changed.add("commissionFixedAmount");
+        String notes = request.notes() == null || request.notes().isBlank() ? null : request.notes().trim();
+        if (!Objects.equals(settlement.getNotes(), notes)) changed.add("notes");
+        if (changed.isEmpty()) changed.add("calculation");
+        return List.copyOf(changed);
     }
 
     private ProducerConsignmentSettlement getForUpdate(UUID id) {

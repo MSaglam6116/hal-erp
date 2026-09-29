@@ -9,7 +9,8 @@ public class ImportCoordinator {
     private final ImportLifecycleService lifecycle; private final ImportChunkService chunks;
     public ImportCoordinator(ImportLifecycleService lifecycle,ImportChunkService chunks){this.lifecycle=lifecycle;this.chunks=chunks;}
     public ImportBatchResponse confirm(UUID id){
-        lifecycle.begin(id);
+        ImportLifecycleService.BeginResult begin=lifecycle.begin(id);
+        if(begin.completed())return begin.batch();
         try { while(chunks.processNext(id)>0) { } return lifecycle.complete(id); }
         catch(RuntimeException exception){ lifecycle.fail(id,safe(exception)); throw exception; }
     }

@@ -1,6 +1,7 @@
 package com.halerp.backend.settlement.application;
 
 import com.halerp.backend.audit.application.AuditService;
+import com.halerp.backend.audit.domain.AuditAction;
 import com.halerp.backend.financial.application.FinancialLedgerService;
 import com.halerp.backend.financial.domain.FinancialMovementType;
 import com.halerp.backend.financial.domain.FinancialPartyType;
@@ -17,6 +18,8 @@ import com.halerp.backend.sale.domain.Sale;
 import com.halerp.backend.sale.domain.SaleItem;
 import com.halerp.backend.sale.domain.SaleItemLotAllocation;
 import com.halerp.backend.sale.persistence.SaleItemLotAllocationRepository;
+import com.halerp.backend.sale.persistence.SaleRepository;
+import com.halerp.backend.sale.domain.SaleStatus;
 import com.halerp.backend.settlement.api.dto.*;
 import com.halerp.backend.settlement.domain.*;
 import com.halerp.backend.settlement.persistence.*;
@@ -25,6 +28,7 @@ import com.halerp.backend.shared.security.CurrentUser;
 import com.halerp.backend.user.domain.AppUser;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -44,6 +48,7 @@ class ProducerSettlementServiceTests {
     private final ProducerSettlementLineRepository lines = mock(ProducerSettlementLineRepository.class);
     private final SettlementDeductionRepository deductions = mock(SettlementDeductionRepository.class);
     private final SaleItemLotAllocationRepository allocationRepository = mock(SaleItemLotAllocationRepository.class);
+    private final SaleRepository saleRepository = mock(SaleRepository.class);
     private final BranchRepository branchRepository = mock(BranchRepository.class);
     private final ProducerRepository producerRepository = mock(ProducerRepository.class);
     private final FinancialLedgerService financialLedgerService = mock(FinancialLedgerService.class);
@@ -52,7 +57,7 @@ class ProducerSettlementServiceTests {
     private final AccessControlService accessControl = mock(AccessControlService.class);
     private final EntityManager entityManager = mock(EntityManager.class);
     private final ProducerSettlementService service = new ProducerSettlementService(settlements, lines, deductions,
-            allocationRepository, branchRepository, producerRepository, financialLedgerService, auditService,
+            allocationRepository, saleRepository, branchRepository, producerRepository, financialLedgerService, auditService,
             currentUser, accessControl, entityManager);
 
     private final UUID organizationId = UUID.randomUUID();
@@ -139,6 +144,7 @@ class ProducerSettlementServiceTests {
                 new BigDecimal("100.00"), BigDecimal.ZERO);
         when(settlements.findForUpdate(settlement.getId(), organizationId)).thenReturn(Optional.of(settlement));
         when(lines.findAllBySettlement_IdOrderByCreatedAtAsc(settlement.getId())).thenReturn(List.of());
+        stubEligibleSaleClaims(settlement.getId(), SaleStatus.COMPLETED);
 
         ProducerSettlementResponse response = service.confirm(settlement.getId());
 
@@ -151,6 +157,37 @@ class ProducerSettlementServiceTests {
         ProducerSettlementResponse second = service.confirm(settlement.getId());
         assertThat(second.status()).isEqualTo(ProducerSettlementStatus.CONFIRMED);
         verify(financialLedgerService, times(1)).recordMovement(any(), any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test void confirmLocksSalesBeforeSettlementAndRejectsCancelledSaleWithoutPosting() {
+        ProducerConsignmentSettlement settlement = draftWithCalculation(new BigDecimal("1000.00"),
+                new BigDecimal("100.00"), BigDecimal.ZERO);
+        UUID saleId = stubEligibleSaleClaims(settlement.getId(), SaleStatus.CANCELLED);
+        when(settlements.findForUpdate(settlement.getId(), organizationId)).thenReturn(Optional.of(settlement));
+
+        assertThatThrownBy(() -> service.confirm(settlement.getId()))
+                .isInstanceOf(InvalidProducerSettlementStateException.class)
+                .hasMessageContaining("no longer eligible");
+
+        InOrder order = inOrder(saleRepository, settlements);
+        order.verify(saleRepository).findAllByIdForUpdateOrderById(List.of(saleId));
+        order.verify(settlements).findForUpdate(settlement.getId(), organizationId);
+        verifyNoInteractions(financialLedgerService);
+    }
+
+    @Test void confirmRejectsClaimsChangedAfterSaleLocksWithoutPosting() {
+        ProducerConsignmentSettlement settlement = draftWithCalculation(new BigDecimal("1000.00"),
+                new BigDecimal("100.00"), BigDecimal.ZERO);
+        UUID saleId = UUID.randomUUID();
+        when(lines.findActiveSaleIdsBySettlementId(settlement.getId()))
+                .thenReturn(List.of(saleId), List.of(UUID.randomUUID()));
+        Sale sale = eligibleSale(saleId, SaleStatus.COMPLETED);
+        when(saleRepository.findAllByIdForUpdateOrderById(List.of(saleId))).thenReturn(List.of(sale));
+        when(settlements.findForUpdate(settlement.getId(), organizationId)).thenReturn(Optional.of(settlement));
+
+        assertThatThrownBy(() -> service.confirm(settlement.getId()))
+                .isInstanceOf(ProducerSettlementConflictException.class);
+        verifyNoInteractions(financialLedgerService);
     }
 
     @Test void reverseDeactivatesLinesAndPostsReversal() {
@@ -171,7 +208,7 @@ class ProducerSettlementServiceTests {
                 eq("PRODUCER_SETTLEMENT"), eq(settlement.getId()), any(), anyString());
     }
 
-    @Test void flagForCancelledAllocationsOnlyAffectsConfirmedSettlements() {
+    @Test void flagForCancelledAllocationsRecalculatesDraftAndFlagsConfirmedSettlements() {
         ProducerConsignmentSettlement draft = draftWithCalculation(new BigDecimal("100.00"), BigDecimal.ZERO, BigDecimal.ZERO);
         ProducerConsignmentSettlement confirmed = draftWithCalculation(new BigDecimal("1000.00"), new BigDecimal("100.00"), BigDecimal.ZERO);
         confirmed.confirm(actor, java.time.Instant.now());
@@ -189,7 +226,55 @@ class ProducerSettlementServiceTests {
         service.flagForCancelledAllocations(Set.of(allocationId), "sale cancelled");
 
         assertThat(draft.getStatus()).isEqualTo(ProducerSettlementStatus.DRAFT);
+        assertThat(draft.getGrossProceedsAmount()).isEqualByComparingTo("0.00");
         assertThat(confirmed.getStatus()).isEqualTo(ProducerSettlementStatus.NEEDS_REVIEW);
+        InOrder order = inOrder(settlements);
+        for (UUID settlementId : java.util.stream.Stream.of(draft.getId(), confirmed.getId()).sorted().toList()) {
+            order.verify(settlements).findForUpdate(settlementId, organizationId);
+        }
+    }
+
+    @Test void reviewedSettlementCanBeCompensatedOnceWithoutLosingReviewEvidence() {
+        ProducerConsignmentSettlement settlement = draftWithCalculation(new BigDecimal("1000.00"),
+                new BigDecimal("100.00"), BigDecimal.ZERO);
+        settlement.confirm(actor, java.time.Instant.now());
+        settlement.flagNeedsReview("sale cancelled", java.time.Instant.now());
+        when(settlements.findForUpdate(settlement.getId(), organizationId)).thenReturn(Optional.of(settlement));
+        when(lines.findAllBySettlement_IdOrderByCreatedAtAsc(settlement.getId())).thenReturn(List.of());
+
+        ProducerSettlementResponse first = service.reverse(settlement.getId(), new ReverseProducerSettlementRequest("compensate"));
+        ProducerSettlementResponse second = service.reverse(settlement.getId(), new ReverseProducerSettlementRequest("again"));
+
+        assertThat(first.status()).isEqualTo(ProducerSettlementStatus.REVERSED);
+        assertThat(second.reviewReason()).isEqualTo("sale cancelled");
+        verify(financialLedgerService, times(1)).reverseMovement(any(), any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test void compensationFailureDoesNotEmitACompletedReversalAudit() {
+        ProducerConsignmentSettlement settlement = draftWithCalculation(new BigDecimal("1000.00"),
+                new BigDecimal("100.00"), BigDecimal.ZERO);
+        settlement.confirm(actor, java.time.Instant.now());
+        settlement.flagNeedsReview("sale cancelled", java.time.Instant.now());
+        when(settlements.findForUpdate(settlement.getId(), organizationId)).thenReturn(Optional.of(settlement));
+        when(lines.findAllBySettlement_IdOrderByCreatedAtAsc(settlement.getId())).thenReturn(List.of());
+        doThrow(new org.springframework.dao.DataIntegrityViolationException("injected compensation failure"))
+                .when(financialLedgerService).reverseMovement(any(), any(), any(), any(), any(), any(), any(), any(), any());
+
+        assertThatThrownBy(() -> service.reverse(settlement.getId(), new ReverseProducerSettlementRequest("compensate")))
+                .isInstanceOf(ProducerSettlementConflictException.class);
+        verify(auditService, never()).record(any(), any(), any(), any(), eq(AuditAction.REVERSE), any());
+    }
+
+    @Test void recalculateAuditFailureIsNotSwallowed() {
+        ProducerConsignmentSettlement settlement = draftWithCalculation(new BigDecimal("100.00"), BigDecimal.ZERO, BigDecimal.ZERO);
+        when(settlements.findForUpdate(settlement.getId(), organizationId)).thenReturn(Optional.of(settlement));
+        when(lines.findEligibleAllocationIds(any(), any(), any(), any())).thenReturn(List.of());
+        when(lines.findAllBySettlement_IdOrderByCreatedAtAsc(settlement.getId())).thenReturn(List.of());
+        doThrow(new IllegalStateException("audit unavailable")).when(auditService)
+                .record(any(), any(), any(), any(), any(), any());
+
+        assertThatThrownBy(() -> service.recalculate(settlement.getId()))
+                .isInstanceOf(IllegalStateException.class).hasMessage("audit unavailable");
     }
 
     @Test void flagForCancelledAllocationsIsANoOpForAnEmptySet() {
@@ -200,6 +285,8 @@ class ProducerSettlementServiceTests {
     private ProducerConsignmentSettlement draftWithCalculation(BigDecimal gross, BigDecimal commission, BigDecimal deductionsTotal) {
         ProducerConsignmentSettlement settlement = new ProducerConsignmentSettlement(organization, company, branch, producer,
                 LocalDate.now(), new BigDecimal("10"), null, null, actor);
+        ReflectionTestUtils.setField(settlement, "id", UUID.randomUUID());
+        ReflectionTestUtils.setField(settlement, "settlementNumber", "ICM-TEST-" + settlementNumberSequence.incrementAndGet());
         settlement.applyCalculation(gross, commission, deductionsTotal);
         return settlement;
     }
@@ -219,5 +306,23 @@ class ProducerSettlementServiceTests {
         when(allocation.getQuantity()).thenReturn(quantity);
         when(allocation.getLot()).thenReturn(lot);
         return allocation;
+    }
+
+    private UUID stubEligibleSaleClaims(UUID settlementId, SaleStatus status) {
+        UUID saleId = UUID.randomUUID();
+        when(lines.findActiveSaleIdsBySettlementId(settlementId)).thenReturn(List.of(saleId));
+        Sale sale = eligibleSale(saleId, status);
+        when(saleRepository.findAllByIdForUpdateOrderById(List.of(saleId)))
+                .thenReturn(List.of(sale));
+        return saleId;
+    }
+
+    private Sale eligibleSale(UUID saleId, SaleStatus status) {
+        Sale sale = mock(Sale.class);
+        when(sale.getId()).thenReturn(saleId);
+        when(sale.getOrganization()).thenReturn(organization);
+        when(sale.getBranch()).thenReturn(branch);
+        when(sale.getStatus()).thenReturn(status);
+        return sale;
     }
 }

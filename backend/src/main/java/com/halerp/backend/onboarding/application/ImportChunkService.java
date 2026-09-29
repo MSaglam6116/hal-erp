@@ -58,10 +58,15 @@ public class ImportChunkService {
     @Transactional(propagation=Propagation.REQUIRES_NEW)
     public int processNext(UUID batchId){
         ImportBatch batch=batches.findOwnedForUpdate(batchId,current.organizationId()).orElseThrow(()->new OnboardingImportException("İçe aktarma paketi bulunamadı."));
+        if(batch.getStatus()==ImportBatchStatus.COMPLETED)return 0;
         if(batch.getStatus()!=ImportBatchStatus.IMPORTING)throw new OnboardingImportException("Paket içe aktarma durumunda değil.");
         List<ImportRow> chunk=rows.findTop100ByBatchIdAndImportedAtIsNullAndResultInOrderByRowNumberAsc(batchId,PENDING);
         for(ImportRow row:chunk)process(batch,row);
-        rows.saveAllAndFlush(chunk);return chunk.size();
+        rows.saveAllAndFlush(chunk);
+        int imported=Math.toIntExact(rows.countByBatchIdAndResult(batchId,ImportRowResult.IMPORTED));
+        int skipped=Math.toIntExact(rows.countByBatchIdAndResultIn(batchId,List.of(ImportRowResult.SKIPPED,ImportRowResult.MATCHED_EXISTING)));
+        batch.progress(imported,skipped);batches.saveAndFlush(batch);
+        return chunk.size();
     }
 
     private void process(ImportBatch batch,ImportRow row){

@@ -49,16 +49,25 @@ public class ImportBatch {
         status = invalid == 0 ? ImportBatchStatus.READY : ImportBatchStatus.VALIDATED;
     }
     public void beginImport() {
+        if (status == ImportBatchStatus.IMPORTING) return;
         if (status != ImportBatchStatus.READY && status != ImportBatchStatus.FAILED)
             throw new IllegalStateException("Batch is not ready for import");
         status = ImportBatchStatus.IMPORTING; failureMessage = null;
     }
+    public void progress(int imported, int skipped) {
+        if (status != ImportBatchStatus.IMPORTING && status != ImportBatchStatus.FAILED)
+            throw new IllegalStateException("Batch progress cannot be changed in its current state");
+        if (imported < 0 || skipped < 0 || imported + skipped > totalRowCount)
+            throw new IllegalArgumentException("Invalid import progress");
+        importedRowCount = imported; skippedRowCount = skipped;
+    }
     public void complete(int imported, int skipped) {
-        require(ImportBatchStatus.IMPORTING); importedRowCount = imported; skippedRowCount = skipped;
+        require(ImportBatchStatus.IMPORTING); progress(imported, skipped);
         status = ImportBatchStatus.COMPLETED; completedAt = Instant.now(); failureMessage = null;
     }
-    public void fail(String message) {
+    public void fail(String message, int imported, int skipped) {
         if (status != ImportBatchStatus.IMPORTING) throw new IllegalStateException("Batch is not importing");
+        progress(imported, skipped);
         status = ImportBatchStatus.FAILED;
         failureMessage = message == null ? "İçe aktarma tamamlanamadı." : message.substring(0, Math.min(500, message.length()));
     }

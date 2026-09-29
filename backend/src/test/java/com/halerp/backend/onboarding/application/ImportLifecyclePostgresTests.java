@@ -23,7 +23,6 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(classes = BackendApplication.class)
 @Transactional
@@ -39,7 +38,7 @@ class ImportLifecyclePostgresTests {
     }
 
     @Test
-    void completedResponseMaterializesInsideTransactionAndRetryIsRejectedAsImportError() {
+    void completedResponseMaterializesInsideTransactionAndRetryIsIdempotent() {
         Organization organization = organizations.save(
                 new Organization("Import lifecycle test", "IMPLIFE-" + UUID.randomUUID()));
         AppUser actor = users.save(new AppUser(organization, "admin-" + UUID.randomUUID(), null,
@@ -56,8 +55,6 @@ class ImportLifecyclePostgresTests {
 
         assertThat(response.status()).isEqualTo(ImportBatchStatus.COMPLETED);
         assertThat(response.createdByUsername()).isEqualTo(actor.getUsername());
-        assertThatThrownBy(() -> lifecycle.begin(batch.getId()))
-                .isInstanceOf(OnboardingImportException.class)
-                .hasMessage("Paket içe aktarma için hazır değil.");
+        assertThat(lifecycle.begin(batch.getId()).completed()).isTrue();
     }
 }

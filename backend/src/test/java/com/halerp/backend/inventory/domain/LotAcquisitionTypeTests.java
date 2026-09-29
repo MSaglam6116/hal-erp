@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -40,11 +41,18 @@ class LotAcquisitionTypeTests {
         StockTransfer transfer = mock(StockTransfer.class); StockTransferItem item = mock(StockTransferItem.class);
         Lot source = mock(Lot.class); Organization organization = mock(Organization.class);
         Branch destination = mock(Branch.class); Company company = mock(Company.class); Product product = mock(Product.class);
+        com.halerp.backend.producer.domain.Producer producer = mock(com.halerp.backend.producer.domain.Producer.class);
+        UUID organizationId = UUID.randomUUID(), productId = UUID.randomUUID();
         when(transfer.getOrganization()).thenReturn(organization); when(transfer.getDestinationBranch()).thenReturn(destination);
         when(destination.getCompany()).thenReturn(company); when(item.getProduct()).thenReturn(product);
         when(item.getUnit()).thenReturn(UnitOfMeasure.KG); when(source.getAcquisitionType()).thenReturn(LotAcquisitionType.CONSIGNMENT);
+        when(organization.getId()).thenReturn(organizationId); when(source.getOrganization()).thenReturn(organization);
+        when(product.getId()).thenReturn(productId); when(source.getProduct()).thenReturn(product);
+        when(source.getOriginType()).thenReturn(LotOriginType.CONSIGNMENT_RECEIPT);
+        when(source.getProducer()).thenReturn(producer); when(producer.getId()).thenReturn(UUID.randomUUID());
         Lot destinationLot = new Lot(transfer, item, source, BigDecimal.ONE, null, Instant.now());
         assertThat(destinationLot.getAcquisitionType()).isEqualTo(LotAcquisitionType.CONSIGNMENT);
+        assertThat(destinationLot.getProducer()).isSameAs(producer);
     }
 
     private static void stubPurchase(GoodsReceipt receipt, GoodsReceiptItem item) {

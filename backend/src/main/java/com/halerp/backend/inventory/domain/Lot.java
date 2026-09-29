@@ -13,6 +13,10 @@ import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -21,6 +25,7 @@ import java.util.UUID;
         @UniqueConstraint(name = "uk_lots_goods_receipt_item", columnNames = "goods_receipt_item_id")
 })
 public class Lot {
+    private static final int MAX_SOURCE_ANCESTRY_DEPTH = 64;
     @Id @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
     @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "organization_id", nullable = false)
@@ -115,7 +120,48 @@ public class Lot {
         this.branch = transfer.getDestinationBranch(); this.product = item.getProduct(); this.stockTransfer = transfer;
         this.sourceLot = sourceLot; this.originType = LotOriginType.STOCK_TRANSFER; this.lotNumber = lotNumber;
         this.acquisitionType = sourceLot.getAcquisitionType();
+        this.producer = resolveTransferProducer(transfer, item, sourceLot);
         this.receivedQuantity = quantity; this.unit = item.getUnit(); this.receivedAt = receivedAt; this.active = true;
+    }
+
+    /**
+     * Validates the complete source chain while preserving the actual immediate source lot. Purchase
+     * ownership remains null; consignment ownership must resolve unambiguously to one receipt producer.
+     */
+    private static Producer resolveTransferProducer(StockTransfer transfer, StockTransferItem item, Lot sourceLot) {
+        if (sourceLot == null) throw new IllegalArgumentException("Stock transfer source lot is required");
+        UUID organizationId = transfer.getOrganization().getId();
+        UUID productId = item.getProduct().getId();
+        LotAcquisitionType acquisition = sourceLot.getAcquisitionType();
+        Producer resolvedProducer = null;
+        Set<UUID> seenIds = new HashSet<>();
+        Set<Lot> seenObjects = Collections.newSetFromMap(new IdentityHashMap<>());
+        Lot current = sourceLot;
+        for (int depth = 0; current != null && depth < MAX_SOURCE_ANCESTRY_DEPTH; depth++) {
+            if (!seenObjects.add(current) || (current.getId() != null && !seenIds.add(current.getId()))) {
+                throw new IllegalArgumentException("Stock transfer source ancestry is cyclic");
+            }
+            if (!organizationId.equals(current.getOrganization().getId())
+                    || !productId.equals(current.getProduct().getId())
+                    || current.getAcquisitionType() != acquisition) {
+                throw new IllegalArgumentException("Stock transfer source ancestry is inconsistent");
+            }
+            if (acquisition == LotAcquisitionType.CONSIGNMENT && current.getProducer() != null) {
+                if (resolvedProducer != null && !resolvedProducer.getId().equals(current.getProducer().getId())) {
+                    throw new IllegalArgumentException("Stock transfer source ancestry has ambiguous producers");
+                }
+                resolvedProducer = current.getProducer();
+            }
+            if (current.getOriginType() != LotOriginType.STOCK_TRANSFER) {
+                if (acquisition == LotAcquisitionType.CONSIGNMENT
+                        && (current.getOriginType() != LotOriginType.CONSIGNMENT_RECEIPT || resolvedProducer == null)) {
+                    throw new IllegalArgumentException("Consignment transfer ancestry has no authoritative producer");
+                }
+                return acquisition == LotAcquisitionType.CONSIGNMENT ? resolvedProducer : null;
+            }
+            current = current.getSourceLot();
+        }
+        throw new IllegalArgumentException("Stock transfer source ancestry is broken or exceeds the supported depth");
     }
     public Lot(OpeningInventoryRecord opening, String lotNumber, Instant receivedAt) {
         this.organization = opening.getOrganization(); this.company = opening.getCompany();
