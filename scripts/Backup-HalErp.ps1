@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [string]$BackupDirectory = $env:BACKUP_DIRECTORY,
-    [int]$RetentionDays = $(if ($env:BACKUP_RETENTION_DAYS) { [int]$env:BACKUP_RETENTION_DAYS } else { 14 })
+    [int]$RetentionDays = $(if ($env:BACKUP_RETENTION_DAYS) { [int]$env:BACKUP_RETENTION_DAYS } else { 14 }),
+    [switch]$SkipRetentionCleanup
 )
 
 $ErrorActionPreference = 'Stop'
@@ -60,15 +61,16 @@ try {
     }
     $metadata | ConvertTo-Json | Set-Content -LiteralPath $metadataPath -Encoding UTF8
 
-    $cutoff = [DateTime]::UtcNow.AddDays(-$RetentionDays)
-    Get-ChildItem -LiteralPath $directory -File | Where-Object {
-        $_.Name -match '^HALERP_[A-Za-z0-9_-]+_\d{8}T\d{6}Z\.(dump|json)$' -and $_.LastWriteTimeUtc -lt $cutoff
-    } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force }
+    if (-not $SkipRetentionCleanup) {
+        $cutoff = [DateTime]::UtcNow.AddDays(-$RetentionDays)
+        Get-ChildItem -LiteralPath $directory -File | Where-Object {
+            $_.Name -match '^HALERP_[A-Za-z0-9_-]+_\d{8}T\d{6}Z\.(dump|json)$' -and $_.LastWriteTimeUtc -lt $cutoff
+        } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force }
+    }
     Write-Output "Backup created and validated: $backupPath"
 } catch {
     if (Test-Path -LiteralPath $temporaryPath) { Remove-Item -LiteralPath $temporaryPath -Force }
-    Write-Error $_
-    exit 1
+    throw
 } finally {
     $env:PGPASSWORD = $previousPassword
 }

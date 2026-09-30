@@ -40,11 +40,12 @@ Treat Robocopy exit codes 0–7 as success and 8 or greater as failure. Record t
 1. Identify and announce the exact environment and target database.
 2. Stop the backend or otherwise block all application writes and verify readiness is down.
 3. Verify the archive and metadata/hash.
-4. Run the restore script. If the target exists, it first creates and validates a fresh safety backup, then forcibly disconnects and replaces only the named database.
-5. Confirm the expected Flyway version (V26 for Product Catalog V2) in script output.
-6. Start the backend against the restored database. Flyway validates and applies only newer approved migrations; Hibernate validates mappings.
-7. Restore the matching media directory to the configured `PRODUCT_MEDIA_DIRECTORY` without placing it in the application install directory.
-8. Verify readiness, login, organization/company/branch, representative counts, a completed receipt/sale, inventory movements, financial movements, and a representative product image.
+4. Choose the Flyway version expected for the selected backup/recovery objective. This is an explicit operator decision; the repository's latest migration is not a safe default, and an intentional older-schema restore must use that backup's actual expected version.
+5. Run the restore script. If the target exists, it first creates and validates a fresh safety backup, then revalidates the selected restore archive and its JSON metadata/SHA-256 immediately before it forcibly disconnects and replaces only the named database. Retention cleanup is skipped only for this nested safety backup, so the selected restore input cannot be aged out during the operation. Ordinary manual and scheduled backups retain normal cleanup behavior.
+6. Confirm the explicitly expected Flyway version in script output.
+7. Start the backend against the restored database. Flyway validates and applies only newer approved migrations; Hibernate validates mappings.
+8. Restore the matching media directory to the configured `PRODUCT_MEDIA_DIRECTORY` without placing it in the application install directory.
+9. Verify readiness, login, organization/company/branch, representative counts, a completed receipt/sale, inventory movements, financial movements, and a representative product image.
 
 Example; confirmation is case-sensitive and deliberately names the target:
 
@@ -52,14 +53,17 @@ Example; confirmation is case-sensitive and deliberately names the target:
 & .\scripts\Restore-HalErp.ps1 `
   -BackupFile 'D:\HAL ERP Backups\HALERP_halerp_20260830T120000Z.dump' `
   -TargetDatabase 'halerp' `
-  -Confirmation 'REPLACE:halerp'
+  -Confirmation 'REPLACE:halerp' `
+  -ExpectedSchemaVersion '<expected-version>'
 ```
 
-`-AllowMissingTarget` is only for an approved new/disposable database. The script accepts an archive only when it is a direct child of `BACKUP_DIRECTORY` and matches the HAL ERP naming pattern. Database identifiers are character-restricted; raw shell fragments are never accepted.
+Replace `<expected-version>` with the Flyway version expected in the selected backup, for example the version recorded for that recovery point. Do not automatically substitute the repository's current latest version. `-AllowMissingTarget` is only for an approved new/disposable database. The script accepts an archive only when it and its matching JSON metadata are direct children of `BACKUP_DIRECTORY`, follow the HAL ERP naming contract, and pass metadata length and SHA-256 validation. Database identifiers are character-restricted; raw shell fragments are never accepted.
+
+The selected restore archive and metadata are never deleted by the nested safety-backup operation and are not removed automatically after success or failure. If either file disappears or changes between preflight and the destructive boundary, the script stops with `PRE-DESTRUCTIVE VALIDATION FAILED` before target replacement. A `RESTORE EXECUTION FAILURE` means replacement may already have started. A `POST-RESTORE VALIDATION FAILURE` means `pg_restore` completed and the target has already been restored/replaced, but a later check such as the Flyway version failed. Preserve the target and safety backup for review; do not blindly retry or assume that nothing was restored.
 
 ## Disposable restore drill
 
-Use a unique database such as `halerp_restore_drill_20260830`. Back up the source, record representative source counts using read-only SQL, restore with `-AllowMissingTarget`, compare `flyway_schema_history` and those counts, then start the backend once against the disposable JDBC URL to prove Flyway/Hibernate compatibility. Stop that backend. Drop only the exact disposable database with `dropdb --force <unique-name>` after resolving and rechecking its name. Never run the drill against a customer database.
+Use a unique database such as `halerp_restore_drill_20260830`. Back up the source, record representative source counts using read-only SQL, restore with `-AllowMissingTarget -ExpectedSchemaVersion '<expected-version>'`, compare `flyway_schema_history` and those counts, then start the backend once against the disposable JDBC URL to prove Flyway/Hibernate compatibility. Stop that backend. Drop only the exact disposable database with `dropdb --force <unique-name>` after resolving and rechecking its name. Never run the drill against a customer database.
 
 Some managed PostgreSQL roles can have an empty effective `search_path` in a newly created database. Verify `current_database()`, `current_schema()`, `current_setting('search_path')`, and the existence of the `public` namespace during a drill. HAL ERP explicitly configures Hikari and Flyway to `DATABASE_SCHEMA` (default `public`), and operator SQL must qualify recovery checks such as `public.flyway_schema_history`; do not alter Flyway history or use an implicit schema to mask a failed restore.
 
