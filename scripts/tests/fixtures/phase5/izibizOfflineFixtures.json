@@ -1,0 +1,108 @@
+{
+  "provenance": "SYNTHETIC_NON_AUTHORITATIVE",
+  "warning": "These fixtures prove HAL ERP behavior for supplied shapes only; they do not prove the Izibiz contract.",
+  "fixtures": [
+    {
+      "id": "authentication_success",
+      "operation": "Login",
+      "expectedLocalOutcome": "ACCEPT_SESSION",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><i:LoginResponse xmlns:i=\"http://schemas.i2i.com/ei/wsdl\"><SESSION_ID>SYNTHETIC_SESSION_NOT_A_CREDENTIAL</SESSION_ID></i:LoginResponse></s:Body></s:Envelope>"
+    },
+    {
+      "id": "authentication_failure",
+      "operation": "Login",
+      "expectedLocalOutcome": "BUSINESS_ERROR",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><i:LoginResponse xmlns:i=\"http://schemas.i2i.com/ei/wsdl\"><ERROR_TYPE><ERROR_CODE>SYN-AUTH</ERROR_CODE><ERROR_SHORT_DES>Synthetic rejection</ERROR_SHORT_DES></ERROR_TYPE></i:LoginResponse></s:Body></s:Envelope>"
+    },
+    {
+      "id": "check_user_empty",
+      "operation": "CheckUser",
+      "expectedLocalOutcome": "NOT_REGISTERED_GIVEN_FIXTURE",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><i:CheckUserResponse xmlns:i=\"http://schemas.i2i.com/ei/wsdl\"/></s:Body></s:Envelope>"
+    },
+    {
+      "id": "check_user_single",
+      "operation": "CheckUser",
+      "expectedLocalOutcome": "REGISTERED_GIVEN_FIXTURE",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><i:CheckUserResponse xmlns:i=\"http://schemas.i2i.com/ei/wsdl\"><USER><IDENTIFIER>0000000000</IDENTIFIER><ALIAS>urn:mail:synthetic@example.invalid</ALIAS><TITLE>Synthetic Taxpayer</TITLE></USER></i:CheckUserResponse></s:Body></s:Envelope>"
+    },
+    {
+      "id": "check_user_multiple",
+      "operation": "CheckUser",
+      "expectedLocalOutcome": "MALFORMED_AMBIGUOUS",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><i:CheckUserResponse xmlns:i=\"http://schemas.i2i.com/ei/wsdl\"><USER><IDENTIFIER>0000000000</IDENTIFIER><ALIAS>urn:mail:first@example.invalid</ALIAS></USER><USER><IDENTIFIER>0000000000</IDENTIFIER><ALIAS>urn:mail:second@example.invalid</ALIAS></USER></i:CheckUserResponse></s:Body></s:Envelope>"
+    },
+    {
+      "id": "send_success",
+      "operation": "SendInvoice",
+      "expectedLocalOutcome": "ACCEPT_MATCHING_ID",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><i:SendInvoiceResponse xmlns:i=\"http://schemas.i2i.com/ei/wsdl\"><INVOICE_ID>SYN2026000000001</INVOICE_ID></i:SendInvoiceResponse></s:Body></s:Envelope>"
+    },
+    {
+      "id": "provider_rejection",
+      "operation": "SendInvoice",
+      "expectedLocalOutcome": "BUSINESS_ERROR",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><i:SendInvoiceResponse xmlns:i=\"http://schemas.i2i.com/ei/wsdl\"><ERROR_TYPE><ERROR_CODE>SYN-REJECT</ERROR_CODE><ERROR_SHORT_DES>Synthetic provider rejection</ERROR_SHORT_DES></ERROR_TYPE></i:SendInvoiceResponse></s:Body></s:Envelope>"
+    },
+    {
+      "id": "malformed_response",
+      "operation": "SendInvoice",
+      "expectedLocalOutcome": "MALFORMED_RESPONSE",
+      "soap": "<not-soap><broken>synthetic</broken></not-soap>"
+    },
+    {
+      "id": "wrong_namespace",
+      "operation": "SendInvoice",
+      "expectedLocalOutcome": "MALFORMED_RESPONSE",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><i:SendInvoiceResponse xmlns:i=\"urn:synthetic:wrong\"><INVOICE_ID>SYN2026000000001</INVOICE_ID></i:SendInvoiceResponse></s:Body></s:Envelope>"
+    },
+    {
+      "id": "wrong_operation_wrapper",
+      "operation": "SendInvoice",
+      "expectedLocalOutcome": "MALFORMED_RESPONSE",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><i:SyntheticUnrelatedResponse xmlns:i=\"http://schemas.i2i.com/ei/wsdl\"/></s:Body></s:Envelope>"
+    },
+    {
+      "id": "missing_correlation_identity",
+      "operation": "GetInvoiceStatus",
+      "expectedLocalOutcome": "MALFORMED_RESPONSE",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><i:GetInvoiceStatusResponse xmlns:i=\"http://schemas.i2i.com/ei/wsdl\"><INVOICE_STATUS><STATUS>SYNTHETIC</STATUS></INVOICE_STATUS></i:GetInvoiceStatusResponse></s:Body></s:Envelope>"
+    },
+    {
+      "id": "status_success",
+      "operation": "GetInvoiceStatus",
+      "expectedLocalOutcome": "PARSE_CORRELATED_STATUS",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><i:GetInvoiceStatusResponse xmlns:i=\"http://schemas.i2i.com/ei/wsdl\"><INVOICE_STATUS ID=\"SYN2026000000001\" UUID=\"00000000-0000-4000-8000-000000000001\"><STATUS>SYNTHETIC_SUCCESS</STATUS><GIB_STATUS_CODE>SYN-1</GIB_STATUS_CODE></INVOICE_STATUS></i:GetInvoiceStatusResponse></s:Body></s:Envelope>"
+    },
+    {
+      "id": "status_rejection",
+      "operation": "GetInvoiceStatus",
+      "expectedLocalOutcome": "BUSINESS_ERROR",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><i:GetInvoiceStatusResponse xmlns:i=\"http://schemas.i2i.com/ei/wsdl\"><ERROR_TYPE><ERROR_CODE>SYN-STATUS</ERROR_CODE><ERROR_SHORT_DES>Synthetic status rejection</ERROR_SHORT_DES></ERROR_TYPE></i:GetInvoiceStatusResponse></s:Body></s:Envelope>"
+    },
+    {
+      "id": "status_unknown",
+      "operation": "GetInvoiceStatus",
+      "expectedLocalOutcome": "PRESERVE_UNKNOWN_STATUS",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><i:GetInvoiceStatusResponse xmlns:i=\"http://schemas.i2i.com/ei/wsdl\"><INVOICE_STATUS ID=\"SYN2026000000001\" UUID=\"00000000-0000-4000-8000-000000000001\"><STATUS>SYNTHETIC_UNKNOWN</STATUS></INVOICE_STATUS></i:GetInvoiceStatusResponse></s:Body></s:Envelope>"
+    },
+    {
+      "id": "archive_cancellation_success",
+      "operation": "CancelEArchiveInvoice",
+      "expectedLocalOutcome": "SUCCESS_GIVEN_FIXTURE",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><a:CancelEArchiveInvoiceResponse xmlns:a=\"http://schemas.i2i.com/ei/wsdl/archive\"/></s:Body></s:Envelope>"
+    },
+    {
+      "id": "archive_cancellation_rejection",
+      "operation": "CancelEArchiveInvoice",
+      "expectedLocalOutcome": "BUSINESS_ERROR",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><a:CancelEArchiveInvoiceResponse xmlns:a=\"http://schemas.i2i.com/ei/wsdl/archive\"><ERROR_TYPE><ERROR_CODE>SYN-CANCEL</ERROR_CODE><ERROR_SHORT_DES>Synthetic cancellation rejection</ERROR_SHORT_DES></ERROR_TYPE></a:CancelEArchiveInvoiceResponse></s:Body></s:Envelope>"
+    },
+    {
+      "id": "archive_cancellation_ambiguous",
+      "operation": "CancelEArchiveInvoice",
+      "expectedLocalOutcome": "MALFORMED_UNCERTAIN",
+      "soap": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><a:CancelEArchiveInvoiceResponse xmlns:a=\"http://schemas.i2i.com/ei/wsdl/archive\"/><a:SyntheticUnexpectedResponse xmlns:a=\"http://schemas.i2i.com/ei/wsdl/archive\"/></s:Body></s:Envelope>"
+    }
+  ]
+}
