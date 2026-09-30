@@ -17,6 +17,8 @@ if (-not $testRoot.StartsWith($tempParent, [System.StringComparison]::OrdinalIgn
 $environmentNames = @(
     'PATH', 'DATABASE_HOST', 'DATABASE_PORT', 'DATABASE_NAME', 'DATABASE_USERNAME',
     'DATABASE_PASSWORD', 'BACKUP_DIRECTORY', 'BACKUP_RETENTION_DAYS', 'PGPASSWORD',
+    'PGHOST', 'PGPORT', 'PGDATABASE', 'PGUSER', 'DATABASE_URL',
+    'SPRING_DATASOURCE_URL', 'SPRING_DATASOURCE_USERNAME', 'SPRING_DATASOURCE_PASSWORD',
     'FAKE_COMMAND_LOG', 'FAKE_TARGET_EXISTS', 'FAKE_SCHEMA_VERSION', 'FAKE_PGDUMP_ACTION',
     'FAKE_SELECTED_ARCHIVE', 'FAKE_RESTORE_FAIL'
 )
@@ -89,13 +91,27 @@ function Reset-FakeState([string]$CaseDirectory) {
 }
 
 function Invoke-IsolatedScript([string]$ScriptPath, [string[]]$Arguments) {
-    $output = & $script:powerShellExecutable -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $ScriptPath @Arguments 2>&1 | Out-String
+    $output = & $script:powerShellExecutable -NoLogo -NoProfile -NonInteractive -File $ScriptPath @Arguments 2>&1 | Out-String
     [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
 }
 
 function Read-CommandLog {
     if (-not (Test-Path -LiteralPath $script:commandLog -PathType Leaf)) { return '' }
     Get-Content -LiteralPath $script:commandLog -Raw
+}
+
+function Get-CommandCount([string]$Prefix) {
+    if (-not (Test-Path -LiteralPath $script:commandLog -PathType Leaf)) { return 0 }
+    @((Get-Content -LiteralPath $script:commandLog) | Where-Object { $_.StartsWith($Prefix, [System.StringComparison]::Ordinal) }).Count
+}
+
+function Get-FirstCommandIndex([string]$Prefix) {
+    if (-not (Test-Path -LiteralPath $script:commandLog -PathType Leaf)) { return -1 }
+    $lines = @(Get-Content -LiteralPath $script:commandLog)
+    for ($index = 0; $index -lt $lines.Count; $index++) {
+        if ($lines[$index].StartsWith($Prefix, [System.StringComparison]::Ordinal)) { return $index }
+    }
+    -1
 }
 
 function New-CaseDirectory([string]$Name) {
@@ -162,6 +178,14 @@ exit 0
     $env:DATABASE_PASSWORD = 'synthetic-password-not-a-secret'
     $env:BACKUP_RETENTION_DAYS = '14'
     $env:PGPASSWORD = $null
+    $env:PGHOST = $null
+    $env:PGPORT = $null
+    $env:PGDATABASE = $null
+    $env:PGUSER = $null
+    $env:DATABASE_URL = $null
+    $env:SPRING_DATASOURCE_URL = $null
+    $env:SPRING_DATASOURCE_USERNAME = $null
+    $env:SPRING_DATASOURCE_PASSWORD = $null
 
     foreach ($commandName in 'pg_dump','pg_restore','psql','createdb','dropdb') {
         $resolved = [System.IO.Path]::GetFullPath((Get-Command $commandName -ErrorAction Stop).Source)
@@ -185,6 +209,14 @@ exit 0
         Assert-True (Test-Path -LiteralPath $selected.Metadata) 'Selected metadata was removed by nested safety backup.'
         Assert-True (Test-Path -LiteralPath $other.Archive) 'Nested safety backup unexpectedly ran ordinary retention.'
         Assert-Contains (Read-CommandLog) 'PG_RESTORE_EXECUTE' 'The synthetic success path did not reach the fake restore boundary.'
+        $safetyBackupIndex = Get-FirstCommandIndex 'PG_DUMP '
+        $dropIndex = Get-FirstCommandIndex 'DROPDB '
+        $createIndex = Get-FirstCommandIndex 'CREATEDB '
+        $restoreIndex = Get-FirstCommandIndex 'PG_RESTORE_EXECUTE '
+        Assert-True ($safetyBackupIndex -ge 0) 'The nested synthetic safety backup did not run.'
+        Assert-True ($dropIndex -gt $safetyBackupIndex) 'dropdb ran before the nested safety backup.'
+        Assert-True ($createIndex -gt $dropIndex) 'createdb did not follow dropdb.'
+        Assert-True ($restoreIndex -gt $createIndex) 'pg_restore did not follow target creation.'
     }
 
     Invoke-Test 'ordinary backup retains normal expiration cleanup' {
@@ -222,6 +254,20 @@ exit 0
         Assert-True ($result.ExitCode -ne 0) 'Malformed schema expectation was accepted.'
         Assert-Contains $result.Output 'PRE-DESTRUCTIVE VALIDATION FAILED' 'Malformed schema expectation was not classified as pre-destructive.'
         Assert-True ([string]::IsNullOrEmpty((Read-CommandLog))) 'A database command ran despite malformed schema expectation.'
+    }
+
+    Invoke-Test 'blank expected schema version stops before command resolution' {
+        $case = New-CaseDirectory 'blank-schema'
+        Reset-FakeState $case
+        $selected = New-SyntheticArchive $case
+        $result = Invoke-IsolatedScript $restoreScript @(
+            '-BackupFile', $selected.Archive, '-TargetDatabase', 'synthetic_target',
+            '-Confirmation', 'REPLACE:synthetic_target', '-BackupDirectory', $case,
+            '-ExpectedSchemaVersion', ' '
+        )
+        Assert-True ($result.ExitCode -ne 0) 'Blank schema expectation was accepted.'
+        Assert-Contains $result.Output 'PRE-DESTRUCTIVE VALIDATION FAILED' 'Blank schema expectation was not classified as pre-destructive.'
+        Assert-True ([string]::IsNullOrEmpty((Read-CommandLog))) 'A database command ran despite a blank schema expectation.'
     }
 
     Invoke-Test 'explicit older schema expectation is supported' {
@@ -305,6 +351,9 @@ exit 0
         Assert-True ($result.ExitCode -ne 0) 'Synthetic pg_restore failure was accepted.'
         Assert-Contains $result.Output 'RESTORE EXECUTION FAILURE' 'Restore execution failure phase was not reported.'
         Assert-Contains $result.Output 'target replacement may have started' 'Restore failure did not warn about target replacement.'
+        Assert-True ((Get-CommandCount 'DROPDB ') -eq 1) 'Restore failure triggered an unexpected replacement sequence.'
+        Assert-True ((Get-CommandCount 'CREATEDB ') -eq 1) 'Restore failure triggered an unexpected database create sequence.'
+        Assert-True ((Get-CommandCount 'PG_RESTORE_EXECUTE ') -eq 1) 'Restore failure retried pg_restore.'
     }
 
     Invoke-Test 'post-restore schema mismatch is explicit and never retries restore' {
@@ -322,6 +371,8 @@ exit 0
         Assert-Contains $result.Output 'POST-RESTORE VALIDATION FAILURE' 'Schema mismatch had the wrong failure phase.'
         Assert-Contains $result.Output 'already restored/replaced' 'Schema mismatch did not state that restore already occurred.'
         Assert-True ($restoreCount -eq 1) "Schema mismatch retried restore $restoreCount times."
+        Assert-True ((Get-CommandCount 'DROPDB ') -eq 1) 'Schema mismatch triggered a second target drop.'
+        Assert-True ((Get-CommandCount 'CREATEDB ') -eq 1) 'Schema mismatch triggered a second target create.'
     }
 
     Invoke-Test 'runbook requires explicit schema expectation and documents protected input' {
