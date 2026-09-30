@@ -62,5 +62,9 @@ class BranchLockOrderPostgresTests {
         assertThat(updated.isActive()).isFalse();
         assertThat(updated.getOperatingModePolicy()).isEqualTo(OperatingModePolicy.MIXED);
         assertThat(updated.getDefaultBusinessMode()).isEqualTo(BusinessMode.COMMISSION_AGENT);
+        assertThat(updated.getCompany().getId()).isEqualTo(company.getId());
+        assertThat(companies.findById(company.getId())).get()
+                .extracting(savedCompany -> savedCompany.getOrganization().getId())
+                .isEqualTo(organization.getId());
     }
 }

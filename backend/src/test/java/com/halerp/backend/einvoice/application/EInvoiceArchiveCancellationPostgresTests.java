@@ -38,6 +38,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -90,31 +91,48 @@ class EInvoiceArchiveCancellationPostgresTests {
         CyclicBarrier start = new CyclicBarrier(2);
         UUID submissionId = submission.getId();
         try (var workers = Executors.newFixedThreadPool(2)) {
-            var first = workers.submit(() -> claimAndCrossProviderBoundary(start, submissionId, authentication));
-            var second = workers.submit(() -> claimAndCrossProviderBoundary(start, submissionId, authentication));
+            var first = workers.submit(() -> claimAfterBarrier(start, submissionId));
+            var second = workers.submit(() -> claimAfterBarrier(start, submissionId));
 
             List<Outcome> outcomes = List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS));
-            assertThat(outcomes).containsExactlyInAnyOrder(Outcome.CLAIMED, Outcome.CONFLICTED);
+            assertThat(outcomes).filteredOn(outcome -> outcome.claim() != null).hasSize(1);
+            assertThat(outcomes).filteredOn(Outcome::conflicted).hasSize(1);
+
+            EInvoiceSubmissionWriter.CancellationClaim winner = outcomes.stream()
+                    .map(Outcome::claim)
+                    .filter(java.util.Objects::nonNull)
+                    .findFirst()
+                    .orElseThrow();
+            EInvoiceSubmission pending = submissions.findById(submissionId).orElseThrow();
+            assertThat(pending.getStatus()).isEqualTo(EInvoiceSubmissionStatus.CANCELLATION_PENDING);
+            assertThat(pending.getCancellationToken()).isEqualTo(winner.token());
+
+            assertThatThrownBy(() -> writer.releaseCancellation(submissionId, UUID.randomUUID()))
+                    .isInstanceOf(EInvoiceConfigurationConflictException.class);
+            EInvoiceSubmission stillOwned = submissions.findById(submissionId).orElseThrow();
+            assertThat(stillOwned.getStatus()).isEqualTo(EInvoiceSubmissionStatus.CANCELLATION_PENDING);
+            assertThat(stillOwned.getCancellationToken()).isEqualTo(winner.token());
+
+            provider.cancelArchiveInvoice(authentication, winner.invoiceUuid(), winner.invoiceNumber(), winner.reason());
+            writer.recordCancellation(submissionId, winner.token());
         }
 
         EInvoiceSubmission current = submissions.findById(submissionId).orElseThrow();
-        assertThat(current.getStatus()).isEqualTo(EInvoiceSubmissionStatus.CANCELLATION_PENDING);
-        assertThat(current.getCancellationToken()).isNotNull();
+        assertThat(current.getStatus()).isEqualTo(EInvoiceSubmissionStatus.CANCELLED);
+        assertThat(current.getCancellationToken()).isNull();
         verify(provider, times(1)).cancelArchiveInvoice(any(),
                 any(String.class), any(String.class), any(String.class));
     }
 
-    private Outcome claimAndCrossProviderBoundary(CyclicBarrier start, UUID submissionId,
-                                                  EInvoiceProviderAuthentication authentication) throws Exception {
+    private Outcome claimAfterBarrier(CyclicBarrier start, UUID submissionId) throws Exception {
         start.await(10, TimeUnit.SECONDS);
         try {
             EInvoiceSubmissionWriter.CancellationClaim claim = writer.reserveCancellation(submissionId, "reason");
-            provider.cancelArchiveInvoice(authentication, claim.invoiceUuid(), claim.invoiceNumber(), claim.reason());
-            return Outcome.CLAIMED;
+            return new Outcome(claim, false);
         } catch (EInvoiceConfigurationConflictException expected) {
-            return Outcome.CONFLICTED;
+            return new Outcome(null, true);
         }
     }
 
-    private enum Outcome { CLAIMED, CONFLICTED }
+    private record Outcome(EInvoiceSubmissionWriter.CancellationClaim claim, boolean conflicted) {}
 }
