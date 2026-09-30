@@ -130,9 +130,11 @@ public class AuthService {
             if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
                 throw new InvalidCredentialsException();
             }
-            UserService.validatePassword(request.newPassword());
+            UserService.validatePassword(request.newPassword(), user.getUsername());
             user.changePassword(passwordEncoder.encode(request.newPassword()));
             platformUserRepository.saveAndFlush(user);
+            auditService.recordPlatform(null, AuditEntityType.PLATFORM_USER, user.getId(),
+                    AuditAction.PASSWORD_CHANGE, Map.of("username", user.getUsername()));
             return;
         }
         AppUser user = userRepository.findById(currentUser.userId())

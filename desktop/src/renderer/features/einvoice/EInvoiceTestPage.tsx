@@ -8,7 +8,7 @@ import { StatusBadge, type StatusTone } from '../../shared/StatusBadge'
 import { useNotify } from '../../shared/notifications'
 import { formatDateTime } from '../../shared/format'
 import { einvoiceApi } from './api'
-import type { EInvoiceAccount, EInvoiceInvoiceRecord, EInvoiceSubmission } from './types'
+import type { EInvoiceAccount, EInvoiceDocumentType, EInvoiceInvoiceRecord, EInvoiceSubmission, EInvoiceSubmissionStatus } from './types'
 
 // Izibiz's published test environment identities (dev.izibiz.com.tr Test Hesaplar). Not customer data.
 const TEST_SENDER_VKN = '4840847211'
@@ -18,12 +18,15 @@ const TEST_RECEIVER_ALIAS = 'urn:mail:defaultpk@izibiz.com.tr'
 
 const healthLabel: Record<string, string> = { NOT_CHECKED: 'Kontrol edilmedi', HEALTHY: 'Sağlıklı', UNHEALTHY: 'Sorunlu' }
 const healthTone: Record<string, StatusTone> = { NOT_CHECKED: 'pending', HEALTHY: 'active', UNHEALTHY: 'danger' }
-const statusLabel: Record<string, string> = {
-  PENDING: 'Beklemede', PROCESSING: 'GİB onayı bekleniyor', SUCCESS: 'GİB onayladı',
-  FAILED: 'Reddedildi', RETRY_WAIT: 'Tekrar denenmeli'
+const documentLabel: Record<EInvoiceDocumentType, string> = { EFATURA: 'e-Fatura', EARSIV: 'e-Arşiv' }
+const statusTone: Record<EInvoiceSubmissionStatus, StatusTone> = {
+  PENDING: 'pending', PROCESSING: 'pending', SUCCESS: 'completed', FAILED: 'danger', RETRY_WAIT: 'warning', CANCELLED: 'cancelled'
 }
-const statusTone: Record<string, StatusTone> = {
-  PENDING: 'pending', PROCESSING: 'pending', SUCCESS: 'completed', FAILED: 'danger', RETRY_WAIT: 'warning'
+
+export function submissionStatusLabel(documentType: EInvoiceDocumentType, status: EInvoiceSubmissionStatus): string {
+  if (status === 'PROCESSING') return documentType === 'EFATURA' ? 'GİB onayı bekleniyor' : 'Sağlayıcı işlemi sürüyor'
+  if (status === 'SUCCESS') return documentType === 'EFATURA' ? 'GİB onayladı' : 'e-Arşiv gönderimi başarılı'
+  return { PENDING: 'Beklemede', FAILED: 'Reddedildi', RETRY_WAIT: 'Tekrar denenmeli', CANCELLED: 'İptal edildi' }[status] ?? status
 }
 
 function randomInvoiceNumber(): string {
@@ -158,8 +161,8 @@ export function EInvoiceTestPage(): React.JSX.Element {
   return (
     <div className="feature-page">
       <header className="page-header">
-        <div><p className="eyebrow">Hal360 · İzibiz Test</p><h1>İzibiz E-Fatura Testi</h1>
-          <p>e-Fatura oluştur, GİB kabulünü doğrula, faturayı sorgula.</p>
+        <div><p className="eyebrow">Hal360 · İzibiz Test</p><h1>İzibiz E-Belge Testi</h1>
+          <p>e-Fatura ve e-Arşiv gönderim geçmişini belge türüne uygun durumlarla izle.</p>
         </div>
       </header>
       {error && <div className="page-error" role="alert">{error}</div>}
@@ -211,23 +214,23 @@ export function EInvoiceTestPage(): React.JSX.Element {
       </section>}
 
       <section className="table-card table-scroll">
-        <div className="section-heading"><div><h2><span className="step-chip">2</span>Gönderim geçmişi ve GİB durumu</h2></div></div>
+        <div className="section-heading"><div><h2><span className="step-chip">2</span>Gönderim geçmişi ve sağlayıcı durumu</h2></div></div>
         {submissions.length === 0
           ? <EmptyState compact title="Henüz gönderim yok" />
           : <table className="data-table">
-              <thead><tr><th>Fatura No</th><th>Alıcı</th><th>Durum</th><th>GİB kodu</th><th>Gönderildi</th><th></th></tr></thead>
+              <thead><tr><th>Fatura No</th><th>Belge Türü</th><th>Alıcı</th><th>Durum</th><th>Sağlayıcı kodu</th><th>Gönderildi</th><th></th></tr></thead>
               <tbody>
                 {submissions.map(row => (
                   <tr key={row.id}>
                     <td>{row.invoiceNumber}</td>
+                    <td>{documentLabel[row.documentType]}</td>
                     <td>{row.receiverVkn}</td>
-                    <td><StatusBadge tone={statusTone[row.status]}>{statusLabel[row.status]}</StatusBadge></td>
+                    <td><StatusBadge tone={statusTone[row.status]}>{submissionStatusLabel(row.documentType, row.status)}</StatusBadge></td>
                     <td>{row.gibStatusCode ?? '—'} {row.gibStatusDescription ? `· ${row.gibStatusDescription}` : ''}</td>
                     <td>{row.sentAt ? formatDateTime(row.sentAt) : '—'}</td>
                     <td>
                       <button type="button" className="link-button" disabled={busy} onClick={() => void refreshStatus(row.id)}>Doğrula</button>
-                      {' · '}
-                      <button type="button" className="link-button" disabled={busy} onClick={() => void inspect(row.id)}>Sorgula</button>
+                      {row.documentType === 'EFATURA' && <>{' · '}<button type="button" className="link-button" disabled={busy} onClick={() => void inspect(row.id)}>Faturayı Sorgula</button></>}
                     </td>
                   </tr>
                 ))}

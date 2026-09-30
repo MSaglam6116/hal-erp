@@ -8,7 +8,7 @@ import { KeyFigures } from '../../shared/KeyFigures'
 import { RefreshButton } from '../../shared/RefreshButton'
 import { useNotify } from '../../shared/notifications'
 import { useSubmissionLock } from '../../shared/useSubmissionLock'
-import { formatDateTime, formatMoney, formatQuantity } from '../../shared/format'
+import { formatDateTime, formatMoney, formatQuantity, formatUnitPrice } from '../../shared/format'
 import { settlementApi } from './api'
 import type {
   EligibleConsignmentSalePortionResponse, ProducerSettlementResponse, SettlementDeductionCategory
@@ -25,7 +25,7 @@ const deductionLabels: Record<SettlementDeductionCategory, string> = {
 /** A producer's icmal (consignment settlement) history, plus a minimal new-draft form. */
 export function ProducerSettlementListPage(): React.JSX.Element {
   const { producerId } = useParams()
-  const { selectedBranch } = useAuth()
+  const { currentUser, selectedBranch } = useAuth()
   const notify = useNotify()
   const navigate = useNavigate()
   const [rows, setRows] = useState<ProducerSettlementResponse[]>([])
@@ -40,16 +40,17 @@ export function ProducerSettlementListPage(): React.JSX.Element {
   const [previewLoading, setPreviewLoading] = useState(false)
   const [busy, setBusy] = useSubmissionLock()
   const [formError, setFormError] = useState<string | null>(null)
+  const admin = currentUser?.roles.includes('ORG_ADMIN') ?? false
   const listIdentity=useRef(new RouteIdentityGuard());listIdentity.current.routeTo(producerId)
   const previewIdentity=useRef(new RouteIdentityGuard()),previewKey=identityKey(producerId,selectedBranch?.id,cutoffDate);previewIdentity.current.routeTo(previewKey)
 
   const load = useCallback(async () => {
-    if (!producerId) return
+    if (!producerId || !admin) return
     const request=listIdentity.current.request(producerId);setRows([]);setLoading(true); setError(null)
     try { const values=await settlementApi.listByProducer(producerId);if(request.isCurrent())setRows(values) }
     catch (caught) { if(request.isCurrent())setError(errorMessage(caught, 'Icmal geçmişi yüklenemedi.')) }
     finally { if(request.isCurrent())setLoading(false) }
-  }, [producerId])
+  }, [producerId, admin])
   useEffect(() => { void load() }, [load])
   useEffect(()=>{setPreview(null);setPreviewContext(null);setPreviewLoading(false);setFormError(null)},[previewKey])
 
@@ -79,6 +80,7 @@ export function ProducerSettlementListPage(): React.JSX.Element {
     finally { if(request.isCurrent())setBusy(false) }
   }
 
+  if (!admin) return <Navigate to="/app/current-accounts/producers" replace />
   if (!producerId) return <Navigate to="/app/current-accounts/producers" replace />
   return <div className="feature-page">
     <header className="page-header"><div><p className="eyebrow">Komisyon / İcmal</p><div className="title-row"><h1>Müstahsil İcmal Geçmişi</h1><RefreshButton onClick={() => void load()} loading={loading} /></div><p>Emanet satışların hesaplaşması: brüt hasılat, komisyon, kesintiler ve net ödenecek tutar.</p></div>
@@ -95,7 +97,7 @@ export function ProducerSettlementListPage(): React.JSX.Element {
       <div className="toolbar-actions"><button type="button" className="secondary-button" disabled={!selectedBranch || previewLoading} onClick={() => void loadPreview()}>{previewLoading ? 'Yükleniyor…' : 'Hesaplaşmamış Satışları Göster'}</button></div>
       {preview && (preview.length === 0
         ? <EmptyState compact title="Hesaplaşmamış emanet satışı bulunmuyor" description="Seçilen kesim tarihine kadar bu müstahsile ait, henüz icmale dahil edilmemiş fiziksel satış bulunmuyor." />
-        : <div className="table-scroll"><table className="data-table"><thead><tr><th>Satış No</th><th>Ürün</th><th>Miktar</th><th>Birim Fiyat</th><th>Brüt Hasılat</th></tr></thead><tbody>{preview.map(row => <tr key={row.saleItemLotAllocationId}><td>{row.saleNumber}</td><td>{row.productName}</td><td>{formatQuantity(row.quantity, row.unit)}</td><td>{formatMoney(row.unitPrice)}</td><td>{formatMoney(row.grossProceedsAmount)}</td></tr>)}</tbody></table></div>)}
+        : <div className="table-scroll"><table className="data-table"><thead><tr><th>Satış No</th><th>Ürün</th><th>Miktar</th><th>Birim Fiyat</th><th>Brüt Hasılat</th></tr></thead><tbody>{preview.map(row => <tr key={row.saleItemLotAllocationId}><td>{row.saleNumber}</td><td>{row.productName}</td><td>{formatQuantity(row.quantity, row.unit)}</td><td>{formatUnitPrice(row.unitPrice)}</td><td>{formatMoney(row.grossProceedsAmount)}</td></tr>)}</tbody></table></div>)}
       <div className="document-actionbar-buttons"><button className="primary-button compact" disabled={busy || !preview || preview.length === 0} onClick={() => void createDraft()}>{busy ? 'Oluşturuluyor…' : 'Taslak İcmali Oluştur'}</button></div>
     </section>}
     <section className="table-card table-scroll">{loading && rows.length === 0 ? <div className="loading-state">İcmaller yükleniyor…</div> : rows.length === 0
@@ -123,12 +125,12 @@ export function ProducerSettlementDetailPage(): React.JSX.Element {
   const identity=useRef(new RouteIdentityGuard()),detailKey=identityKey(producerId,settlementId);identity.current.routeTo(detailKey)
 
   const load = useCallback(async () => {
-    if (!settlementId) return
+    if (!settlementId || !canConfirmOrReverse) return
     const request=identity.current.request(detailKey);setRow(null);setAction(null);setReason('');setBusy(false);setLoading(true);setError(null)
     try { const value=await settlementApi.get(settlementId);if(request.isCurrent()&&value.id===settlementId&&(!producerId||value.producerId===producerId))setRow(value) }
     catch (caught) { if(request.isCurrent())setError(errorMessage(caught, 'İcmal yüklenemedi.')) }
     finally { if(request.isCurrent())setLoading(false) }
-  }, [settlementId,producerId,detailKey])
+  }, [settlementId,producerId,detailKey,canConfirmOrReverse])
   useEffect(() => { void load() }, [load])
 
   async function addDeduction(): Promise<void> {
@@ -173,6 +175,7 @@ export function ProducerSettlementDetailPage(): React.JSX.Element {
     finally { if(request.isCurrent())setBusy(false) }
   }
 
+  if (!canConfirmOrReverse) return <Navigate to="/app/current-accounts/producers" replace />
   if (!settlementId) return <Navigate to="/app/current-accounts/producers" replace />
   if (loading||Boolean(row&&row.id!==settlementId)) return <div className="feature-page"><div className="loading-state page-loading">İcmal yükleniyor…</div></div>
   if (!row||row.id!==settlementId) return <div className="feature-page">{error && <div className="page-error">{error}</div>}<Link className="secondary-link" to={`/app/current-accounts/producers/${producerId ?? ''}`}>Cariye Dön</Link></div>
@@ -194,7 +197,7 @@ export function ProducerSettlementDetailPage(): React.JSX.Element {
     ]} />
     <section className="table-card table-scroll"><div className="section-heading"><h2>Satış Kalemleri</h2></div>
       <table className="data-table"><thead><tr><th>Satış No</th><th>Ürün</th><th>Miktar</th><th>Birim Fiyat</th><th>Brüt Hasılat</th><th>Durum</th></tr></thead><tbody>
-        {row.lines.map(line => <tr key={line.id}><td>{line.saleNumber}</td><td>{line.productName}</td><td>{formatQuantity(line.quantity, line.unit)}</td><td>{formatMoney(line.unitPrice)}</td><td>{formatMoney(line.grossProceedsAmount)}</td><td>{line.active ? 'Etkin' : 'Devre Dışı'}</td></tr>)}
+        {row.lines.map(line => <tr key={line.id}><td>{line.saleNumber}</td><td>{line.productName}</td><td>{formatQuantity(line.quantity, line.unit)}</td><td>{formatUnitPrice(line.unitPrice)}</td><td>{formatMoney(line.grossProceedsAmount)}</td><td>{line.active ? 'Etkin' : 'Devre Dışı'}</td></tr>)}
         {row.lines.length === 0 && <tr><td colSpan={6}><EmptyState compact title="Kalem bulunmuyor" /></td></tr>}
       </tbody></table>
     </section>

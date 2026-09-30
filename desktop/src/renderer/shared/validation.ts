@@ -144,23 +144,42 @@ export function maskIdentifier(value: string | null | undefined): string {
 }
 
 const passwordCommon = new Set([
-  'password', 'password1', 'password12', 'password123', 'password1234', 'passw0rd', 'qwerty123', 'qwerty1234',
-  'admin123', 'admin1234', 'welcome123', 'sifre1234', 'parola1234', 'halerp1234', '1234567890', '12345678', 'abcd1234'
+  'password', 'password1', 'password12', 'password123', 'password1234', 'passw0rd', 'p@ssw0rd', 'p@ssword',
+  'qwerty', 'qwerty123', 'qwertyuiop', 'qwerty1234', 'asdfghjkl', 'zxcvbnm', '1q2w3e4r', '1qaz2wsx',
+  'iloveyou', 'welcome', 'welcome1', 'welcome123', 'admin', 'admin123', 'admin1234', 'administrator',
+  'letmein', 'monkey', 'dragon', 'football', 'baseball', 'abc123', 'abcd1234', 'abcdef123', 'trustno1',
+  'sifre', 'sifre123', 'sifre1234', 'parola', 'parola123', 'parola1234', 'halerp', 'halerp123', 'halerp1234',
+  'istanbul', 'istanbul34', 'ankara06', 'izmir35', 'fenerbahce', 'galatasaray', 'besiktas', 'trabzonspor',
+  'changeme', 'changeme1', 'default', 'test1234', 'testtest', 'test123456', '123456789', '1234567890',
+  '12345678', '0123456789', '987654321', '111111111', '1234qwer', 'qwer1234', 'asdf1234', 'zaq12wsx'
 ])
 
 /** Same rules as the backend PasswordPolicy; returns a Turkish reason or `null`. */
 export function passwordViolation(password: string, username?: string): string | null {
   if (password.length < 10) return 'Şifre en az 10 karakter olmalıdır.'
-  if (password.length > 64) return 'Şifre en fazla 64 karakter olabilir.'
-  if (password !== password.trim()) return 'Şifre başında/sonunda boşluk içeremez.'
+  if (password.length > 64 || new TextEncoder().encode(password).length > 72) return 'Şifre en fazla 64 karakter olabilir.'
+  if (/[\u0000-\u001f\u007f-\u009f]/u.test(password) || password !== password.trim()) {
+    return 'Şifre başında/sonunda boşluk veya geçersiz karakter içeremez.'
+  }
   if (!/\p{L}/u.test(password) || !/[^\p{L}]/u.test(password)) return 'Şifre en az bir harf ile bir rakam veya sembol içermelidir.'
   const folded = password.toLowerCase()
   if (passwordCommon.has(folded) || passwordCommon.has(folded.replace(/[^a-z0-9]/g, ''))) {
     return 'Bu şifre çok yaygın kullanılıyor. Lütfen daha özgün bir şifre seçin.'
   }
-  if (new Set(password).size <= 2) return 'Şifre tekrar eden veya ardışık karakterlerden oluşamaz.'
-  if (username && username.length >= 3 && folded.includes(username.toLowerCase())) return 'Şifre kullanıcı adınızı içeremez.'
+  if (new Set(password).size <= 2 || isPasswordSequence(folded)) return 'Şifre tekrar eden veya ardışık karakterlerden oluşamaz.'
+  const normalizedUsername = username?.trim().toLowerCase()
+  if (normalizedUsername && normalizedUsername.length >= 3 && folded.includes(normalizedUsername)) return 'Şifre kullanıcı adınızı içeremez.'
   return null
+}
+
+function isPasswordSequence(value: string): boolean {
+  if (value.length < 2) return false
+  const step = value.charCodeAt(1) - value.charCodeAt(0)
+  if (Math.abs(step) !== 1) return false
+  for (let index = 1; index < value.length; index += 1) {
+    if (value.charCodeAt(index) - value.charCodeAt(index - 1) !== step) return false
+  }
+  return true
 }
 
 /** One readable sentence for forms that show a single error banner: "Telefon: Lütfen geçerli …". */

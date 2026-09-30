@@ -86,7 +86,7 @@ export function PartySelector({ kind, value, disabled = false, autoFocus = false
       : rows.length === 0 ? <div className="product-selector-state">Eşleşen aktif {entity} yok.</div>
       : rows.map((row, index) => <button id={`${listId}-${row.id}`} type="button" role="option" aria-selected={index === currentIndex}
         className={index === currentIndex ? 'active' : ''} key={row.id} onMouseDown={event => event.preventDefault()} onClick={() => choose(row)}>
-        <span><strong>{row.name}</strong><small>{details(row)}</small></span>{row.risk?.effectiveStatus !== 'NORMAL' && <span className={`risk-badge ${row.risk?.effectiveStatus === 'BLOCKED' ? 'risk-blocked' : 'risk-warning'}`}>{row.risk?.effectiveStatus === 'BLOCKED' ? 'Satış Bloklu' : 'Risk Uyarısı'}</span>}
+        <span><strong>{row.name}</strong><small>{details(row)}</small></span>{kind === 'customer' && row.risk != null && row.risk.effectiveStatus !== 'NORMAL' && <span className={`risk-badge ${row.risk.effectiveStatus === 'BLOCKED' ? 'risk-blocked' : 'risk-warning'}`}>{row.risk.effectiveStatus === 'BLOCKED' ? 'Satış Bloklu' : 'Risk Uyarısı'}</span>}
       </button>)}</div>}
   </div>
 }

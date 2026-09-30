@@ -45,7 +45,8 @@ public class AuditEvent {
     private AuditEvent(Organization organization, Branch branch, AppUser actorUser, PlatformUser actorPlatformUser,
             AuditEntityType entityType, UUID entityId, AuditAction action,
             Instant occurredAt, Map<String, Object> metadata) {
-        boolean catalog = entityType == AuditEntityType.PLATFORM_PRODUCT || entityType == AuditEntityType.PLATFORM_PRODUCT_PRICE
+        boolean catalog = entityType == AuditEntityType.PLATFORM_USER
+                || entityType == AuditEntityType.PLATFORM_PRODUCT || entityType == AuditEntityType.PLATFORM_PRODUCT_PRICE
                 || entityType == AuditEntityType.PLATFORM_PAYMENT_SETTINGS;
         if (catalog && (organization != null || actorPlatformUser == null || branch != null || actorUser != null)) {
             throw new IllegalArgumentException("Catalog audit requires a platform actor and no tenant scope");

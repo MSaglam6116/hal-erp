@@ -147,7 +147,7 @@ function CommercialRulesSection({ automaticRules, manualRules, selectedIds, curr
         : manualRules.map(rule => {
           const selectable = rule.active && rule.effectiveFrom <= currentDate && (!rule.effectiveTo || rule.effectiveTo >= currentDate) && rule.currentlyValid !== false
           const selected = selectedIds.includes(rule.id)
-          return <button type="button" key={rule.id} className={`rule-chip${selected ? ' on' : ''}${selectable ? '' : ' invalid'}`} aria-pressed={selected} disabled={disabled}
+          return <button type="button" key={rule.id} className={`rule-chip${selected ? ' on' : ''}${selectable ? '' : ' invalid'}`} aria-pressed={selected} disabled={disabled || (!selectable && !selected)}
             title={`${rule.code} · ${rule.effect === 'ADD' ? 'Ekleme' : 'Kesinti'} · ${ruleValue(rule)} · ${rule.effectiveFrom} – ${rule.effectiveTo ?? 'Süresiz'}${selectable ? '' : ` · Geçersiz: ${rule.invalidReason ?? 'İşlem tarihi için seçilemez.'}`}`}
             onClick={() => onToggle(rule.id)}>{rule.name} {ruleValue(rule)}{selectable ? '' : ' · geçersiz'}</button>
         })}

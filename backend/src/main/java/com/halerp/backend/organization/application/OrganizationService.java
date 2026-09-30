@@ -4,6 +4,9 @@ import com.halerp.backend.organization.api.dto.CreateOrganizationRequest;
 import com.halerp.backend.organization.api.dto.OrganizationResponse;
 import com.halerp.backend.organization.domain.Organization;
 import com.halerp.backend.organization.persistence.OrganizationRepository;
+import com.halerp.backend.audit.application.AuditService;
+import com.halerp.backend.audit.domain.AuditAction;
+import com.halerp.backend.audit.domain.AuditEntityType;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,9 +19,11 @@ import java.util.UUID;
 public class OrganizationService {
 
     private final OrganizationRepository organizationRepository;
+    private final AuditService auditService;
 
-    public OrganizationService(OrganizationRepository organizationRepository) {
+    public OrganizationService(OrganizationRepository organizationRepository, AuditService auditService) {
         this.organizationRepository = organizationRepository;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -51,8 +56,13 @@ public class OrganizationService {
     @Transactional
     public OrganizationResponse updateActive(UUID id, boolean active) {
         Organization organization = getOrganization(id);
+        boolean previous = organization.isActive();
         organization.setActive(active);
-        return toResponse(organizationRepository.saveAndFlush(organization));
+        Organization saved = organizationRepository.saveAndFlush(organization);
+        auditService.recordPlatform(id, AuditEntityType.ORGANIZATION, id,
+                active ? AuditAction.ACTIVATE : AuditAction.DEACTIVATE,
+                java.util.Map.of("fromActive", previous, "toActive", active, "code", saved.getCode()));
+        return toResponse(saved);
     }
 
     Organization getOrganization(UUID id) {

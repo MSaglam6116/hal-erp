@@ -83,7 +83,10 @@ public class UserService {
                 .findAllByCompanyOrganizationIdAndActiveTrueOrderByNameAsc(currentUser.organizationId()).stream()
                 .filter(branch -> branch.getCompany().isActive()).toList();
         return users.stream().map(user -> { List<Branch> assigned=branches.getOrDefault(user.getId(),List.of());
-            return toResponse(user, assigned, user.getRoles().contains(UserRole.ORG_ADMIN)?allActiveBranches:assigned); }).toList();
+            return toResponse(user, assigned, user.getRoles().contains(UserRole.ORG_ADMIN)
+                    ? allActiveBranches
+                    : assigned.stream().filter(branch -> branch.isActive() && branch.getCompany().isActive()).toList());
+        }).toList();
     }
 
     @Transactional(readOnly = true)
@@ -171,7 +174,7 @@ public class UserService {
         AppUser user = requireOwnOrganizationForUpdate(id);
         if (id.equals(currentUser.userId())) throw new UserAccessConflictException(
                 "Kendi şifrenizi profil güvenliği ekranından değiştirin.");
-        validatePassword(newPassword);
+        validatePassword(newPassword, user.getUsername());
         user.changePassword(passwordEncoder.encode(newPassword));
         userRepository.saveAndFlush(user);
         auditService.record(currentUser.organizationId(), null, AuditEntityType.USER, id,

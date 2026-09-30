@@ -33,6 +33,11 @@
     "test:mega3-ui-integrity": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/mega3SessionIntegrity.test.ts tests/mega3CommercialIntegrity.test.ts tests/mega3OperationalIntegrity.test.ts",
     "test:onboarding-resume": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/onboardingResume.test.ts",
     "test:mega4-ui-integrity": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/mega4FinancialIntegrity.test.ts tests/mega4AuditRecovery.test.ts tests/mega4RecoveryUx.test.ts",
+    "test:mega5-auth": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/mega5AuthSecurity.test.ts",
+    "test:mega5-commercial": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/mega5CommercialContracts.test.ts",
+    "test:mega5-inventory-settlement": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/mega5InventorySettlement.test.ts",
+    "test:mega5-edocument": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/mega5EDocumentPresentation.test.ts",
+    "test:mega5-ui": "node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/mega5AuthSecurity.test.ts tests/mega5CommercialContracts.test.ts tests/mega5InventorySettlement.test.ts tests/mega5EDocumentPresentation.test.ts",
     "package:win": "npm run build && electron-builder --win nsis"
   },
   "devDependencies": {

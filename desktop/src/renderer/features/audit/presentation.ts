@@ -41,7 +41,7 @@ const entityLabels: Record<AuditEntityType, string> = {
   TREASURY_TRANSFER: 'Hesap Transferi', OPERATIONAL_NOTE: 'Not', OPERATIONAL_REMINDER: 'Hatırlatma',
   ORGANIZATION: 'Organizasyon', IMPORT_BATCH: 'İçe Aktarım', FINANCIAL_MOVEMENT: 'Finans Hareketi',
   OPENING_INVENTORY: 'Açılış Stoku', PRODUCT_CATALOG_OPTION: 'Ürün Katalog Seçeneği',
-  ORGANIZATION_SUBSCRIPTION: 'Organizasyon Aboneliği', PLATFORM_PRODUCT: 'Platform Ürünü',
+  ORGANIZATION_SUBSCRIPTION: 'Organizasyon Aboneliği', PLATFORM_USER: 'Platform Kullanıcısı', PLATFORM_PRODUCT: 'Platform Ürünü',
   PLATFORM_PRODUCT_PRICE: 'Platform Ürün Fiyatı', PLATFORM_PAYMENT_SETTINGS: 'Platform Ödeme Ayarı',
   SUBSCRIPTION_ORDER: 'Abonelik Siparişi', HKS_ACCOUNT: 'HKS Hesabı',
   HKS_WORKPLACE_MAPPING: 'HKS İşyeri Eşlemesi', HKS_REFERENCE_SYNC: 'HKS Referans Eşitlemesi',
