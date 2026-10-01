@@ -4,6 +4,10 @@ param()
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+if ((Get-ExecutionPolicy -Scope Process) -eq 'Bypass') {
+    throw 'Refusing an inherited process-level execution-policy Bypass; use the normal security policy.'
+}
+
 $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $backupScript = Join-Path $repoRoot 'scripts\Backup-HalErp.ps1'
 $restoreScript = Join-Path $repoRoot 'scripts\Restore-HalErp.ps1'
@@ -91,8 +95,17 @@ function Reset-FakeState([string]$CaseDirectory) {
 }
 
 function Invoke-IsolatedScript([string]$ScriptPath, [string[]]$Arguments) {
-    $output = & $script:powerShellExecutable -NoLogo -NoProfile -NonInteractive -File $ScriptPath @Arguments 2>&1 | Out-String
-    [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
+    # Windows PowerShell turns redirected native stderr into NativeCommandError records.
+    # Capture intentional failure diagnostics instead of throwing before scenario assertions.
+    $previousErrorPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $output = & $script:powerShellExecutable -NoLogo -NoProfile -NonInteractive -File $ScriptPath @Arguments 2>&1 | Out-String
+        $scriptExitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorPreference
+    }
+    [pscustomobject]@{ ExitCode = $scriptExitCode; Output = $output }
 }
 
 function Read-CommandLog {

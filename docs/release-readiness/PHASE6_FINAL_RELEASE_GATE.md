@@ -7,6 +7,8 @@
 - **PHASE6A = PASS_LOCAL / FINAL EXTERNAL GATES DEFERRED**
 - **DOCKER_RUNTIME_MEGA_VALIDATION = PASS** (2026-10-01; 16/16 tests)
 - **BROADER_IMPORT_RECOVERY_RUNTIME = PASS** (2026-10-01; 3/3 focused PostgreSQL tests)
+- **BACKUP_RESTORE_RUNTIME = BLOCKED_BY_ENVIRONMENT** (normal PowerShell policy is Restricted)
+- **POSTGRESQL_DISPOSABLE_RESTORE_INFRASTRUCTURE = PASS** (2026-10-01; raw drill 1/1; production scripts not certified)
 
 The original offline result proves the 63 scenarios in `PHASE6_SYNTHETIC_UAT.md`; that matrix remains a historical offline checkpoint. The subsequent complete Docker run proves RR-01 through RR-06 and the existing import completion/idempotency scenario. The focused broader import run below proves RR-21 using synthetic customer imports. Live data, restore, provider, regulatory, business decisions, deployment, and final production smoke evidence remain mandatory.
 
@@ -15,9 +17,9 @@ The original offline result proves the 63 scenarios in `PHASE6_SYNTHETIC_UAT.md`
 | Status | Count | Meaning |
 |---|---:|---|
 | PASS_RUNTIME | 7 | RR-01 through RR-06 and RR-21 passed on disposable PostgreSQL 17.11 |
-| DEFERRED_RUNTIME | 3 | Restore, deployment, and smoke runtime remain required |
+| DEFERRED_RUNTIME | 2 | Deployment and smoke runtime remain required; script restore is environment-blocked |
 | DEFERRED_LIVE_DATA | 3 | Authorized read-only historical scan has not occurred |
-| BLOCKED_BY_ENVIRONMENT | 1 | PowerShell Group Policy prevented the isolated fake restore harness |
+| BLOCKED_BY_ENVIRONMENT | 2 | Normal Restricted PowerShell policy blocks fake harness and real production-script restore gates |
 | DEFERRED_PROVIDER | 5 | Provider documentation/sandbox/transport evidence is absent |
 | DEFERRED_REGULATORY | 1 | Authoritative HKS legal/regulatory validation is absent |
 | BUSINESS_DECISION_REQUIRED | 1 | Product/compliance owners have not approved the grouped policy items |
@@ -28,9 +30,9 @@ The authoritative row-level inventory is `PHASE6_RELEASE_GATE.csv`. RR-17 carrie
 ## Mandatory gate groups
 
 - Runtime passed: RR-01 through RR-06, RR-21.
-- Runtime unresolved: RR-11, RR-19, RR-20.
+- Runtime deferred: RR-19, RR-20.
 - Live data: RR-07 through RR-09.
-- Environment-blocked restore evidence: RR-10.
+- Environment-blocked backup/restore runtime evidence: RR-10, RR-11.
 - Provider: RR-12, RR-13, RR-14, RR-16, RR-17.
 - Regulatory: RR-15.
 - Business decisions: RR-18 (including the two Phase 5A `BUSINESS_DECISION_REQUIRED` certification rows and applicable owner-policy questions).
@@ -57,7 +59,7 @@ Isolation evidence: the Spring database container was `5148855feb0a12963149b0645
 
 At that complete-run checkpoint, RR-21 stayed **DEFERRED_RUNTIME**: the single transactional import test proved completion response materialization and completed-batch idempotency, without proving chunk recovery, same-batch resume after failure, or committed transaction boundaries. The focused run below now supplies that missing evidence. No prepared PostgreSQL business E2E class was selected beyond the explicit release-runtime inventory.
 
-Unresolved gates now total **14**: 3 runtime, 3 live-data, 1 environment-blocked restore harness, 5 provider, 1 regulatory, and 1 business decision. No external gate was closed by these synthetic tests.
+Unresolved gates now total **14**: 2 deferred runtime, 3 live-data, 2 environment-blocked backup/restore script gates, 5 provider, 1 regulatory, and 1 business decision. Backup/restore remains an unresolved runtime workstream alongside deployment and smoke/UAT; the separate raw infrastructure PASS closes no production-script gate. No external gate was closed by these synthetic tests.
 
 ## Broader import recovery runtime evidence
 
@@ -89,6 +91,16 @@ Both new tests have no enclosing test transaction and use real upload, validatio
 Isolation evidence: Docker container `72a9c6d8c400`, image `postgres:17-alpine`, mapped PostgreSQL port 57728, PostgreSQL 17.11. Spring activated `test`; the existing fail-closed environment processor supplied the disposable datasource and Flyway connection. Flyway applied V1–V59 and validated all 59 migrations. The new tests also assert the isolation marker/database identity and disabled e-document/HKS transport, dispatch, and scheduling flags. External DB calls, provider calls, and live data: **NONE**. Testcontainers cleanup was verified with `docker ps -a`.
 
 RR-21 is now **PASS_RUNTIME** for the shared chunk/recovery lifecycle proven with these synthetic customer fixtures. This does not claim coverage of every import type, every match/skip decision, live customer imports, or production smoke/UAT. Phase 1 and Phase 2 remain **PASS_RUNTIME** from the previous campaign; their suites were not rerun for this test-only task.
+
+## Backup/restore runtime evidence
+
+`node scripts/tests/backupRestoreContract.test.cjs` passed **12/12**. Without the runner's pre-existing process-level policy override, normal PowerShell reports **Restricted** and refuses the fake `.ps1` harness before execution: **0 passed / 0 failed; all 12 cases unexecuted**. An initial plain invocation inadvertently inherited `Bypass` and returned 4/8; it is excluded from runtime credit. A reproduced test-only native-stderr capture issue was corrected, and the harness now refuses inherited process-level Bypass. Neither security policy nor production backup/restore scripts were changed; the full corrected harness is still blocked. Older explicit schema syntax, safety-backup retention skip, protected input, and failure phases retain source evidence only.
+
+The separately authorized raw drill ran `mvn -Dtest=PostgreSQLDisposableRestoreInfrastructureTests test` from `backend`: **1 passed; 0 failures; 0 errors; 0 skipped**. Fresh container `halerp-restore-drill-b044665ff8a140c89bb5efe04b092008` / ID `fad207df5928e888c95418799e8fd3858d1e9ebc8de230e1ff29a4c4057599bd` used `postgres:17-alpine`, PostgreSQL **17.11**, loopback-only port **32769**, generated synthetic credentials, and tmpfs storage without host bind mounts. The unique database was `halerp_restore_drill_b044665ff8a140c89bb5efe04b092008`; every connection derived from that container.
+
+Flyway applied/validated all 59 current migrations before backup and validated the restored V59 history afterward. Actual container-local PostgreSQL 17 tools performed dump → synthetic mutation → one drop/create → restore. Original counts (1 organization / 1 company / 2 branches), fixed UUIDs/codes, a test-only production-function reference probe, ordered data/history digests, and sequence state matched the backup fingerprint afterward. Mutations disappeared, foreign-key enforcement rejected an invalid deletion with SQLSTATE 23503, and the restored reference function generated `HAL-SIP-000002` after the preserved `HAL-SIP-000001`. The 549898-byte archive passed list/SHA-256 validation and remained unchanged; its separately labelled raw manifest is not production-script metadata. No second or rollback restore was attempted. Testcontainers removed the container and temporary data/archives; final `docker ps -a` was empty.
+
+See `PHASE4_BACKUP_RESTORE_VALIDATION.md` for exact success-path evidence and safety distinctions. **RR-10 and RR-11 remain BLOCKED_BY_ENVIRONMENT**: the raw infrastructure drill cannot prove production script preflight, protection-handle lifetime, nested safety backup, ordinary retention, or phase-error behavior. Production scripts did not execute against real PostgreSQL. No persistent/external DB, customer data, or provider was accessed. Deployment, smoke/UAT, and all other gates are unchanged.
 
 ## Deployment/configuration static review
 
@@ -136,6 +148,7 @@ This is triage, not closure or accepted-risk approval.
 
 - Backend production remediation retained: `GlobalExceptionHandler` handler ownership and `BranchService` / `BranchRepository` state freshness; no additional production change in the V53 fixture task
 - Broader import recovery task: test-only runtime coverage and Phase 6 evidence changes; production backend unchanged
+- Backup/restore task: test-only raw drill and fake-harness fixes plus readiness evidence; production scripts/backend unchanged
 - Desktop production code modified: **NONE**
 - Migrations modified: **NONE**; V59 remains latest
 - Transport configuration modified/enabled: **NONE / NO**
@@ -143,7 +156,7 @@ This is triage, not closure or accepted-risk approval.
 - External database calls: **NONE**
 - Provider calls: **NONE**
 - Docker/Testcontainers: **USED**; disposable `postgres:17-alpine` PostgreSQL 17.11 only; cleanup verified
-- Real backup/restore: **NO**
+- Real PostgreSQL backup/restore: **DISPOSABLE SYNTHETIC RAW TOOLS ONLY**; production-script runtime remains blocked
 - Real historical data scanned: **NO**
 - Live credentials used: **NONE**; generated disposable test connection only
 
