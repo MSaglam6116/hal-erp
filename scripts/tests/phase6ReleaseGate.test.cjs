@@ -34,11 +34,15 @@ assert.equal(gates.length, 21)
 assert.deepEqual(gates.map(row => row.gate_id), Array.from({ length: 21 }, (_, index) => `RR-${String(index + 1).padStart(2, '0')}`))
 
 const allowed = new Set([
-  'PASS_LOCAL', 'DEFERRED_RUNTIME', 'DEFERRED_PROVIDER', 'DEFERRED_REGULATORY',
+  'PASS_LOCAL', 'PASS_RUNTIME', 'DEFERRED_RUNTIME', 'DEFERRED_PROVIDER', 'DEFERRED_REGULATORY',
   'DEFERRED_LIVE_DATA', 'BLOCKED_BY_ENVIRONMENT', 'BUSINESS_DECISION_REQUIRED', 'NEW_DEFECT'
 ])
 for (const gate of gates) {
   assert.ok(allowed.has(gate.current_status), `${gate.gate_id} has an unsupported status`)
+  if (gate.current_status === 'PASS_RUNTIME') {
+    assert.equal(gate.production_blocker, 'false', `${gate.gate_id} passed but remains a production blocker`)
+    assert.equal(gate.transport_blocker, 'false', `${gate.gate_id} passed but remains a transport blocker`)
+  }
   assert.ok(gate.owner_dependency.trim(), `${gate.gate_id} lacks owner/dependency`)
   assert.ok(gate.required_evidence.trim(), `${gate.gate_id} lacks required evidence`)
   assert.ok(gate.future_action.trim(), `${gate.gate_id} lacks a future action`)

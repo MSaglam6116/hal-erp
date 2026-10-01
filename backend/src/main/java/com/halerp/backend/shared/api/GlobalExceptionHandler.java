@@ -43,7 +43,6 @@ import com.halerp.backend.hks.application.HksResourceNotFoundException;
 import com.halerp.backend.hks.application.HksConfigurationConflictException;
 import com.halerp.backend.hks.integration.security.HksKeyUnavailableException;
 import com.halerp.backend.einvoice.application.EInvoiceResourceNotFoundException;
-import com.halerp.backend.einvoice.application.EInvoiceConfigurationConflictException;
 import com.halerp.backend.einvoice.integration.security.EInvoiceKeyUnavailableException;
 import com.halerp.backend.organization.application.OperatingModeViolationException;
 import com.halerp.backend.receiving.application.GoodsReceiptNotFoundException;
@@ -158,7 +157,6 @@ public class GlobalExceptionHandler {
             InvalidProducerSettlementStateException.class,
             OperatingModeViolationException.class,
             HksConfigurationConflictException.class,
-            EInvoiceConfigurationConflictException.class,
             DuplicateSaleNumberException.class,
             InvalidSaleStateException.class,
             SaleProductUnitMismatchException.class,

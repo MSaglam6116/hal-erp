@@ -5,31 +5,58 @@
 - **OFFLINE_SYNTHETIC_UAT = PASS**
 - **PRODUCTION_RELEASE_GATE = NOT_READY**
 - **PHASE6A = PASS_LOCAL / FINAL EXTERNAL GATES DEFERRED**
+- **DOCKER_RUNTIME_MEGA_VALIDATION = PASS** (2026-10-01; 16/16 tests)
 
-The local result proves only the 63 offline scenarios in `PHASE6_SYNTHETIC_UAT.md`. Preparation is not execution: PostgreSQL, live data, restore, provider, regulatory, deployment, and final production smoke evidence remain mandatory.
+The original offline result proves the 63 scenarios in `PHASE6_SYNTHETIC_UAT.md`; that matrix remains a historical offline checkpoint. The subsequent complete Docker run proves RR-01 through RR-06 and the existing import completion/idempotency scenario. Live data, broader import recovery, restore, provider, regulatory, business decisions, deployment, and final production smoke evidence remain mandatory.
 
 ## Release gate summary
 
 | Status | Count | Meaning |
 |---|---:|---|
-| DEFERRED_RUNTIME | 10 | PostgreSQL, concurrency, restore, deployment, smoke, or import runtime is still required |
+| PASS_RUNTIME | 6 | RR-01 through RR-06 passed on disposable PostgreSQL 17.11 |
+| DEFERRED_RUNTIME | 4 | Restore, deployment, smoke, and broader import recovery runtime remain required |
 | DEFERRED_LIVE_DATA | 3 | Authorized read-only historical scan has not occurred |
 | BLOCKED_BY_ENVIRONMENT | 1 | PowerShell Group Policy prevented the isolated fake restore harness |
 | DEFERRED_PROVIDER | 5 | Provider documentation/sandbox/transport evidence is absent |
 | DEFERRED_REGULATORY | 1 | Authoritative HKS legal/regulatory validation is absent |
 | BUSINESS_DECISION_REQUIRED | 1 | Product/compliance owners have not approved the grouped policy items |
-| **TOTAL** | **21** | Every row is a production blocker until its required evidence exists |
+| **TOTAL** | **21** | 6 passed runtime gates and 15 unresolved production blockers |
 
 The authoritative row-level inventory is `PHASE6_RELEASE_GATE.csv`. RR-17 carries forward the Phase 5A total of **65 unresolved transport blockers**. Phase 5A's 86 certification items and historical statuses are unchanged.
 
 ## Mandatory gate groups
 
-- Runtime: RR-01 through RR-06, RR-11, RR-19, RR-20, RR-21.
+- Runtime passed: RR-01 through RR-06.
+- Runtime unresolved: RR-11, RR-19, RR-20, RR-21.
 - Live data: RR-07 through RR-09.
 - Environment-blocked restore evidence: RR-10.
 - Provider: RR-12, RR-13, RR-14, RR-16, RR-17.
 - Regulatory: RR-15.
 - Business decisions: RR-18 (including the two Phase 5A `BUSINESS_DECISION_REQUIRED` certification rows and applicable owner-policy questions).
+
+## Docker runtime execution evidence
+
+Executed from `backend` on 2026-10-01 after the focused migration suite passed 8/8:
+
+```text
+mvn -Dtest=PostgreSQLMigrationRuntimeValidationTests,ProducerSettlementRecalculateConcurrencyPostgresTests,EInvoiceSaleIssuanceReservationPostgresTests,EInvoiceArchiveCancellationPostgresTests,BranchLockOrderPostgresTests,ImportLifecyclePostgresTests,TestDatabaseIsolationSpringBootTests test
+```
+
+| Scope | Tests | Result |
+|---|---:|---|
+| Migration/schema | 8 | PASS_RUNTIME; clean V1–V59, V53–V59 upgrade, V54–V59 contracts, Flyway validate, V59 boundaries |
+| Concurrency/locking | 6 | PASS_RUNTIME; B05, B11, B14, S13-C1 |
+| Import completion/idempotency | 1 | PASS_RUNTIME for existing prepared scope only |
+| Database isolation | 1 | PASS_RUNTIME; active test profile and disposable Testcontainers database |
+| **TOTAL** | **16** | **16 passed; 0 failures; 0 errors; 0 skipped** |
+
+V59 counters 1, 999999, and 1000000 produced `HAL-SIP-000001`, `HAL-SIP-999999`, and `HAL-SIP-1000000`. The V53 reference `HAL-SIP-000041` remained unchanged after upgrade.
+
+Isolation evidence: the Spring database container was `5148855feb0a12963149b0645223f8ef0d5b1faa34f7b11cc353c834ecfff7aa`, image `postgres:17-alpine`, mapped PostgreSQL port 61561. Migration tests used separate disposable clean/upgrade databases. The test-only environment processor supplied both Spring and Flyway connections and retained fail-closed sentinels; provider transports stayed off. No external database, provider, or live-data calls occurred. Testcontainers cleanup left no containers in `docker ps -a`.
+
+RR-21 stays **DEFERRED_RUNTIME**: the single transactional import test proves completion response materialization and completed-batch idempotency, without proving chunk recovery, same-batch resume after failure, or committed transaction boundaries. No prepared PostgreSQL business E2E class was selected beyond the explicit release-runtime inventory.
+
+Unresolved gates total **15**: 4 runtime, 3 live-data, 1 environment-blocked restore harness, 5 provider, 1 regulatory, and 1 business decision. No external gate was closed by these synthetic tests.
 
 ## Deployment/configuration static review
 
@@ -39,7 +66,7 @@ No values from credential files were read or printed.
 |---|---|---|
 | Production profile | READY_STATICALLY | `application-prod.yaml` requires datasource, media, CORS, and JWT inputs rather than shipping production secrets |
 | Datasource | NEEDS_OPERATOR_CONFIGURATION | Supply isolated PostgreSQL 17 URL/user/password/schema and prove connectivity; no current environment value was read |
-| Flyway startup | READY_STATICALLY | Enabled, validate-on-migrate, clean-disabled, baseline disabled, schema explicit; RR-01/RR-02 remain runtime gates |
+| Flyway startup | READY_STATICALLY | Enabled, validate-on-migrate, clean-disabled, baseline disabled, schema explicit; RR-01/RR-02 passed on disposable PostgreSQL; deployed configuration verification remains RR-19 |
 | Hibernate schema policy | READY_STATICALLY | `ddl-auto: validate`; no schema generation fallback |
 | Timezone/business day | NEEDS_RUNTIME_VERIFICATION | JVM, PostgreSQL session, and desktop behavior around Europe/Istanbul midnight remains S10-R6/S11-Q3 evidence |
 | Proxy/forwarded address | NEEDS_OPERATOR_CONFIGURATION | Deployment topology and trusted forwarded-header policy remain S1-Q5; local limiter is not a WAF |
@@ -62,7 +89,7 @@ This is triage, not closure or accepted-risk approval.
 
 | Register cluster | Triage | Release handling |
 |---|---|---|
-| PostgreSQL migration and lock/runtime outcomes | EXTERNAL_VERIFICATION_REQUIRED / RELEASE_BLOCKER | RR-01 through RR-06 and RR-21 |
+| PostgreSQL migration and lock/runtime outcomes | PASS_RUNTIME for prepared synthetic scopes | RR-01 through RR-06 passed; RR-21 broader chunk failure/resume and transaction boundaries remain deferred |
 | Historical V57/V58 and other reconciliation candidates | EXTERNAL_VERIFICATION_REQUIRED / RELEASE_BLOCKER | RR-07 through RR-09; no guessed repair |
 | Provider operation/correlation/idempotency and cancellation semantics | EXTERNAL_VERIFICATION_REQUIRED / RELEASE_BLOCKER | RR-12 through RR-17 |
 | HKS rates/mappings/deadlines/retention | EXTERNAL_VERIFICATION_REQUIRED / RELEASE_BLOCKER | RR-15; official source and accountable review |
@@ -75,16 +102,16 @@ This is triage, not closure or accepted-risk approval.
 
 ## Safety and scope record
 
-- Backend production code modified: **NONE**
+- Backend production remediation retained: `GlobalExceptionHandler` handler ownership and `BranchService` / `BranchRepository` state freshness; no additional production change in the V53 fixture task
 - Desktop production code modified: **NONE**
 - Migrations modified: **NONE**; V59 remains latest
 - Transport configuration modified/enabled: **NONE / NO**
 - HKS transport/write/scheduler: **OFF**
 - External database calls: **NONE**
 - Provider calls: **NONE**
-- Docker/Testcontainers: **NOT USED**
+- Docker/Testcontainers: **USED**; disposable `postgres:17-alpine` PostgreSQL 17.11 only; cleanup verified
 - Real backup/restore: **NO**
 - Real historical data scanned: **NO**
-- Credentials used: **NONE**
+- Live credentials used: **NONE**; generated disposable test connection only
 
 HAL ERP is **not** declared production-ready or provider/regulatory certified by Phase 6A.

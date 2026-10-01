@@ -33,6 +33,9 @@ public interface BranchRepository extends JpaRepository<Branch, UUID> {
         long getCount();
     }
 
+    @Query("select branch.company.id from Branch branch where branch.id = :id")
+    Optional<UUID> findCompanyIdById(@Param("id") UUID id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select branch from Branch branch where branch.id = :id")
     java.util.Optional<Branch> findByIdForUpdate(@Param("id") UUID id);

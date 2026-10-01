@@ -143,8 +143,10 @@ public class BranchService {
 
     /** Organization hierarchy mutations lock parent before child: company -> branch. */
     private Branch lockBranchInHierarchyOrder(UUID id) {
-        Branch observedBranch = getBranch(id);
-        Company lockedCompany = companyService.getCompanyForUpdate(observedBranch.getCompany().getId());
+        // Resolve only the parent ID so no mutable Branch is cached before the locks.
+        UUID companyId = branchRepository.findCompanyIdById(id)
+                .orElseThrow(() -> new BranchNotFoundException(id));
+        Company lockedCompany = companyService.getCompanyForUpdate(companyId);
         Branch lockedBranch = branchRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new BranchNotFoundException(id));
         if (!lockedCompany.getId().equals(lockedBranch.getCompany().getId())

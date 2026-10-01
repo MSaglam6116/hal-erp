@@ -11,6 +11,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.testcontainers.containers.PostgreSQLContainer;
 
+import java.net.URI;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -305,8 +306,14 @@ class PostgreSQLMigrationRuntimeValidationTests {
         assertThat(container.isRunning()).isTrue();
         assertThat(container.getContainerId()).isNotBlank();
         assertThat(container.getDockerImageName()).isEqualTo(IMAGE);
-        assertThat(container.getJdbcUrl()).isEqualTo("jdbc:postgresql://" + container.getHost() + ":"
-                + container.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT) + "/" + container.getDatabaseName());
+        assertThat(container.getJdbcUrl()).startsWith("jdbc:postgresql://");
+        URI databaseUri = URI.create(container.getJdbcUrl().substring("jdbc:".length()));
+        assertThat(databaseUri.getScheme()).isEqualTo("postgresql");
+        assertThat(databaseUri.getHost()).isEqualTo(container.getHost());
+        assertThat(databaseUri.getPort()).isEqualTo(container.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT));
+        assertThat(databaseUri.getPath()).isEqualTo("/" + container.getDatabaseName());
+        assertThat(databaseUri.getUserInfo()).isNull();
+        assertThat(databaseUri.getFragment()).isNull();
         assertThat(container.getDatabaseName()).startsWith("halerp_migration_");
     }
 
@@ -356,6 +363,9 @@ class PostgreSQLMigrationRuntimeValidationTests {
             connection.setAutoCommit(false);
             execute(connection, "set local session_replication_role = replica");
             insertTransferredConsignmentLot(connection, legacyLot);
+            // Only the minimal historical lot bypasses FK triggers. The reference probe
+            // must execute the real reference trigger installed in the V53 schema.
+            execute(connection, "set local session_replication_role = origin");
             execute(connection, "create table phase1_reference_probe(order_reference varchar(40))");
             execute(connection, """
                     create trigger phase1_reference_probe_trigger

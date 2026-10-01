@@ -2,16 +2,16 @@
 
 ## Status
 
-**PREPARED / RUNTIME DEFERRED**
+**PASS_RUNTIME**
 
-Docker is unavailable on this workstation. Per the Phase 2 safety boundary, Docker was not checked and no Spring, Testcontainers, PostgreSQL, or concurrency test was executed. Test sources were compiled only.
+On 2026-10-01, all four prepared concurrency classes passed in the complete explicit Docker runtime invocation: 6 tests, zero failures/errors/skips, disposable `postgres:17-alpine` PostgreSQL 17.11. B05, B11, B14, and S13-C1 are verified within their synthetic local scopes.
 
 | Scenario | Finding/root | Test class | Concurrency invariant | Provider involvement | Runtime status |
 |---|---|---|---|---|---|
-| Sale cancellation vs settlement confirmation | B05 / S5-C4 | `ProducerSettlementRecalculateConcurrencyPostgresTests` | Separate transactions contend through the canonical Sale-before-settlement lock order; the committed Sale/settlement/ledger state cannot retain stale payable eligibility | None | NOT_RUN — Docker unavailable |
-| Concurrent e-document issuance | B11 / S9-C2 | `EInvoiceSaleIssuanceReservationPostgresTests` | Two requests for one completed Sale produce one token-owned reservation and one conflict; winning finalization leaves one current submission and no leaked reservation | `EInvoiceProviderPort` is mocked; lower-level reservation harness makes zero provider calls | NOT_RUN — Docker unavailable |
-| Concurrent e-Archive cancellation claim | B14 / S9-C4 | `EInvoiceArchiveCancellationPostgresTests` | Two claims for one successful EARSIV submission produce one owner and one conflict; a wrong token cannot release the claim; only the owner crosses the mocked provider boundary and finalizes cancellation | `EInvoiceProviderPort` is mocked and verified once | NOT_RUN — Docker unavailable |
-| Branch active state vs operating mode | S13-C1 | `BranchLockOrderPostgresTests` | Real service transactions use the company → branch pessimistic-lock order, finish within bounded time, and retain the branch/company/organization relationship | None | NOT_RUN — Docker unavailable |
+| Sale cancellation vs settlement confirmation | B05 / S5-C4 | `ProducerSettlementRecalculateConcurrencyPostgresTests` | Separate transactions contend through the canonical Sale-before-settlement lock order; the committed Sale/settlement/ledger state cannot retain stale payable eligibility | None | PASS_RUNTIME |
+| Concurrent e-document issuance | B11 / S9-C2 | `EInvoiceSaleIssuanceReservationPostgresTests` | Two requests for one completed Sale produce one token-owned reservation and one conflict; winning finalization leaves one current submission and no leaked reservation | `EInvoiceProviderPort` is mocked; lower-level reservation harness makes zero provider calls | PASS_RUNTIME |
+| Concurrent e-Archive cancellation claim | B14 / S9-C4 | `EInvoiceArchiveCancellationPostgresTests` | Two claims for one successful EARSIV submission produce one owner and one conflict; a wrong token cannot release the claim; only the owner crosses the mocked provider boundary and finalizes cancellation | `EInvoiceProviderPort` is mocked and verified once | PASS_RUNTIME |
+| Branch active state vs operating mode | S13-C1 | `BranchLockOrderPostgresTests` | Real service transactions use the company → branch pessimistic-lock order, finish within bounded time, and retain the branch/company/organization relationship | None | PASS_RUNTIME |
 
 ## Harness design
 
@@ -19,7 +19,7 @@ Docker is unavailable on this workstation. Per the Phase 2 safety boundary, Dock
 - Fixture writes commit before workers start, so both contenders can see the same authoritative rows.
 - Worker operations execute on separate executor threads and therefore separate Spring transactions/connections. No test method or class transaction encloses both contenders.
 - Starts use `CountDownLatch` or `CyclicBarrier`; all latch/barrier waits, futures, and executor shutdowns have explicit timeouts. No sleep-based synchronization is used.
-- The Spring test database isolation environment processor remains authoritative. These tests cannot fall back to an application, localhost, Neon, or external datasource; future runtime requires the guarded disposable `postgres:17-alpine` Testcontainer.
+- The Spring test database isolation environment processor remains authoritative. These tests cannot fall back to an application, localhost, Neon, or external datasource; runtime used the guarded disposable `postgres:17-alpine` Testcontainer.
 
 ## Scenario assertions
 
@@ -37,9 +37,9 @@ The cancellation race exercises real submission/Sale locks and durable claim per
 
 ### S13-C1
 
-The existing branch race invokes `BranchService.updateActive` and `BranchService.updateOperatingMode` concurrently through their real transactional entry points. Both futures have bounded waits. The final row contains both valid changes and still references the original Company, whose Organization relationship is also asserted.
+The existing branch race invokes `BranchService.updateActive` and `BranchService.updateOperatingMode` concurrently through their real transactional entry points. A scalar company-ID query avoids caching the mutable Branch before locking; the first Branch entity read is under the branch lock. Both futures have bounded waits. The final row contains both valid changes and still references the original Company, whose Organization relationship is also asserted.
 
-## Verification and future execution
+## Verification
 
 Compile-only command:
 
@@ -47,9 +47,9 @@ Compile-only command:
 mvn -DskipTests test-compile
 ```
 
-Result: **PASS** — 199 test source files compiled; no tests executed.
+Historical preparation result: **PASS** — 199 test source files compiled; no tests executed at that checkpoint.
 
-Future focused runtime command (do not run until Docker/Testcontainers is available):
+Prepared focused command (the four classes were executed together with migration, import, and isolation tests in the full command recorded in `PHASE6_FINAL_RELEASE_GATE.md`):
 
 ```text
 mvn -Dtest=ProducerSettlementRecalculateConcurrencyPostgresTests,EInvoiceSaleIssuanceReservationPostgresTests,EInvoiceArchiveCancellationPostgresTests,BranchLockOrderPostgresTests test
@@ -57,13 +57,13 @@ mvn -Dtest=ProducerSettlementRecalculateConcurrencyPostgresTests,EInvoiceSaleIss
 
 ## Safety and scope
 
-- Runtime tests executed: **NONE**.
-- Docker/Testcontainers execution: **NONE**.
+- Runtime tests executed: **6/6 PASS_RUNTIME**.
+- Docker/Testcontainers execution: **PASS**; PostgreSQL 17.11, test profile and isolation guardrails active.
 - External database calls: **NONE**.
 - Provider calls: **NONE**.
-- Production code changes: **NONE**.
+- Production remediation retained: scalar parent-ID lookup in `BranchService` / `BranchRepository` prevents pre-lock stale Branch state; exception-handler ambiguity fixed in `GlobalExceptionHandler`. Business rules, audit, authorization, and API contracts remain unchanged.
 - Desktop changes: **NONE**.
 - Migration changes: **NONE**; V1–V59 remain unchanged.
 - Historical repair: **NONE**.
 
-Phase 2 cannot be marked PASS until the focused command completes successfully against the guarded disposable PostgreSQL Testcontainer.
+Phase 2 is **PASS_RUNTIME** for B05 / S5-C4, B11 / S9-C2, B14 / S9-C4, and S13-C1. No live provider or historical-data certification is implied.
