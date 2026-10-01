@@ -6,28 +6,29 @@
 - **PRODUCTION_RELEASE_GATE = NOT_READY**
 - **PHASE6A = PASS_LOCAL / FINAL EXTERNAL GATES DEFERRED**
 - **DOCKER_RUNTIME_MEGA_VALIDATION = PASS** (2026-10-01; 16/16 tests)
+- **BROADER_IMPORT_RECOVERY_RUNTIME = PASS** (2026-10-01; 3/3 focused PostgreSQL tests)
 
-The original offline result proves the 63 scenarios in `PHASE6_SYNTHETIC_UAT.md`; that matrix remains a historical offline checkpoint. The subsequent complete Docker run proves RR-01 through RR-06 and the existing import completion/idempotency scenario. Live data, broader import recovery, restore, provider, regulatory, business decisions, deployment, and final production smoke evidence remain mandatory.
+The original offline result proves the 63 scenarios in `PHASE6_SYNTHETIC_UAT.md`; that matrix remains a historical offline checkpoint. The subsequent complete Docker run proves RR-01 through RR-06 and the existing import completion/idempotency scenario. The focused broader import run below proves RR-21 using synthetic customer imports. Live data, restore, provider, regulatory, business decisions, deployment, and final production smoke evidence remain mandatory.
 
 ## Release gate summary
 
 | Status | Count | Meaning |
 |---|---:|---|
-| PASS_RUNTIME | 6 | RR-01 through RR-06 passed on disposable PostgreSQL 17.11 |
-| DEFERRED_RUNTIME | 4 | Restore, deployment, smoke, and broader import recovery runtime remain required |
+| PASS_RUNTIME | 7 | RR-01 through RR-06 and RR-21 passed on disposable PostgreSQL 17.11 |
+| DEFERRED_RUNTIME | 3 | Restore, deployment, and smoke runtime remain required |
 | DEFERRED_LIVE_DATA | 3 | Authorized read-only historical scan has not occurred |
 | BLOCKED_BY_ENVIRONMENT | 1 | PowerShell Group Policy prevented the isolated fake restore harness |
 | DEFERRED_PROVIDER | 5 | Provider documentation/sandbox/transport evidence is absent |
 | DEFERRED_REGULATORY | 1 | Authoritative HKS legal/regulatory validation is absent |
 | BUSINESS_DECISION_REQUIRED | 1 | Product/compliance owners have not approved the grouped policy items |
-| **TOTAL** | **21** | 6 passed runtime gates and 15 unresolved production blockers |
+| **TOTAL** | **21** | 7 passed runtime gates and 14 unresolved production blockers |
 
 The authoritative row-level inventory is `PHASE6_RELEASE_GATE.csv`. RR-17 carries forward the Phase 5A total of **65 unresolved transport blockers**. Phase 5A's 86 certification items and historical statuses are unchanged.
 
 ## Mandatory gate groups
 
-- Runtime passed: RR-01 through RR-06.
-- Runtime unresolved: RR-11, RR-19, RR-20, RR-21.
+- Runtime passed: RR-01 through RR-06, RR-21.
+- Runtime unresolved: RR-11, RR-19, RR-20.
 - Live data: RR-07 through RR-09.
 - Environment-blocked restore evidence: RR-10.
 - Provider: RR-12, RR-13, RR-14, RR-16, RR-17.
@@ -54,9 +55,40 @@ V59 counters 1, 999999, and 1000000 produced `HAL-SIP-000001`, `HAL-SIP-999999`,
 
 Isolation evidence: the Spring database container was `5148855feb0a12963149b0645223f8ef0d5b1faa34f7b11cc353c834ecfff7aa`, image `postgres:17-alpine`, mapped PostgreSQL port 61561. Migration tests used separate disposable clean/upgrade databases. The test-only environment processor supplied both Spring and Flyway connections and retained fail-closed sentinels; provider transports stayed off. No external database, provider, or live-data calls occurred. Testcontainers cleanup left no containers in `docker ps -a`.
 
-RR-21 stays **DEFERRED_RUNTIME**: the single transactional import test proves completion response materialization and completed-batch idempotency, without proving chunk recovery, same-batch resume after failure, or committed transaction boundaries. No prepared PostgreSQL business E2E class was selected beyond the explicit release-runtime inventory.
+At that complete-run checkpoint, RR-21 stayed **DEFERRED_RUNTIME**: the single transactional import test proved completion response materialization and completed-batch idempotency, without proving chunk recovery, same-batch resume after failure, or committed transaction boundaries. The focused run below now supplies that missing evidence. No prepared PostgreSQL business E2E class was selected beyond the explicit release-runtime inventory.
 
-Unresolved gates total **15**: 4 runtime, 3 live-data, 1 environment-blocked restore harness, 5 provider, 1 regulatory, and 1 business decision. No external gate was closed by these synthetic tests.
+Unresolved gates now total **14**: 3 runtime, 3 live-data, 1 environment-blocked restore harness, 5 provider, 1 regulatory, and 1 business decision. No external gate was closed by these synthetic tests.
+
+## Broader import recovery runtime evidence
+
+Executed from `backend` on 2026-10-01:
+
+```text
+mvn -Dtest=ImportLifecyclePostgresTests,ImportRecoveryPostgresTests test
+```
+
+| Class / scenario | Tests | Result |
+|---|---:|---|
+| ImportLifecyclePostgresTests — existing completion materialization and completed-batch idempotency | 1 | PASS_RUNTIME |
+| ImportRecoveryPostgresTests.failedBatchResumesCommittedChunksAndReconcilesProgressWithoutDuplicates | 1 | PASS_RUNTIME |
+| ImportRecoveryPostgresTests.interruptedImportingBatchResumesCommittedChunksAndReconcilesProgressWithoutDuplicates | 1 | PASS_RUNTIME |
+| **TOTAL** | **3** | **3 passed; 0 failures; 0 errors; 0 skipped** |
+
+Current source contract: upload persists an `UPLOADED` batch and staged rows, then validation produces `READY` when every row is resolved, otherwise `VALIDATED`. These fixtures use 205 valid synthetic `CUSTOMER` rows and reach `READY`. `ImportLifecycleService.begin` commits `READY`/`FAILED` → `IMPORTING`, accepts an interrupted `IMPORTING` batch without replacing its UUID, and short-circuits `COMPLETED`. Each `ImportChunkService.processNext` locks that batch and processes up to 100 rows whose `imported_at` is null and result is `VALID`, `MATCHED_EXISTING`, or `SKIPPED`, in row-number order. Its `REQUIRES_NEW` transaction commits domain writes, row result/identity/timestamp, audit writes, and recomputed batch counters together. There is no separate persisted chunk ledger; row markers are the resume cursor. Imported progress counts `IMPORTED`; skipped progress counts `SKIPPED` and `MATCHED_EXISTING`.
+
+Coordinator errors roll back only the current chunk, then `ImportLifecycleService.fail` uses a separate `REQUIRES_NEW` transaction to reconcile counters from persisted row results and mark `FAILED`. An interruption before this failure handling leaves `IMPORTING`. Both states resume through `confirm` on the same persisted batch. Completion recomputes progress, records `COMPLETED` and its timestamp, and returns a materialized response. Further confirm/begin/complete calls are idempotent; processing a completed batch returns zero.
+
+Both new tests have no enclosing test transaction and use real upload, validation, coordinator, lifecycle, chunk, customer, repository, and audit services. A test-only customer-service spy calls the real create/flush before injecting one deterministic exception at the second customer in chunk two; it supplies no fake domain success. No sleeps or production changes were needed.
+
+- **Committed chunk:** 100 customers and row markers are visible on an independent JDBC connection, with progress 100 and 105 rows still unmaterialized. The chunk survives deliberate rollback of its caller's outer transaction, proving the independent `REQUIRES_NEW` commit.
+- **Partial failure / isolation:** the failing transaction sees 102 customers after actual writes; another connection with a different PostgreSQL backend PID still sees only the 100 committed customers and original row markers. After rollback, only those 100 customers and 100 create audits remain; no failed-chunk writes leak.
+- **Progress reconciliation:** a deliberately stale test-fixture header is committed with imported count zero. Coordinator failure restores 100 from row truth for `FAILED`; interrupted `IMPORTING` preserves the stale header until resumed chunks recompute progress. Both recover to 205, using row markers rather than header counts as the cursor.
+- **Same batch / no duplicates:** each fixture retains one batch UUID, all 205 original row UUIDs and row numbers, and the first 100 imported entity UUIDs/timestamps. Completion has exactly 205 customers, 205 processed rows, 205 distinct imported entity UUIDs, and 205 matching row-to-customer identity/name/organization links. No additional business source mapping exists for customer imports; opening-ledger and opening-inventory import types were not exercised here.
+- **Completion / retry:** both states reach `COMPLETED` with progress 205 imported and zero skipped, correct actor/response materialization, and one completion audit. Subsequent confirm/complete/begin/process calls preserve persisted identities, timestamps, counts, and the single completion audit.
+
+Isolation evidence: Docker container `72a9c6d8c400`, image `postgres:17-alpine`, mapped PostgreSQL port 57728, PostgreSQL 17.11. Spring activated `test`; the existing fail-closed environment processor supplied the disposable datasource and Flyway connection. Flyway applied V1–V59 and validated all 59 migrations. The new tests also assert the isolation marker/database identity and disabled e-document/HKS transport, dispatch, and scheduling flags. External DB calls, provider calls, and live data: **NONE**. Testcontainers cleanup was verified with `docker ps -a`.
+
+RR-21 is now **PASS_RUNTIME** for the shared chunk/recovery lifecycle proven with these synthetic customer fixtures. This does not claim coverage of every import type, every match/skip decision, live customer imports, or production smoke/UAT. Phase 1 and Phase 2 remain **PASS_RUNTIME** from the previous campaign; their suites were not rerun for this test-only task.
 
 ## Deployment/configuration static review
 
@@ -89,7 +121,7 @@ This is triage, not closure or accepted-risk approval.
 
 | Register cluster | Triage | Release handling |
 |---|---|---|
-| PostgreSQL migration and lock/runtime outcomes | PASS_RUNTIME for prepared synthetic scopes | RR-01 through RR-06 passed; RR-21 broader chunk failure/resume and transaction boundaries remain deferred |
+| PostgreSQL migration and lock/runtime outcomes | PASS_RUNTIME for prepared synthetic scopes | RR-01 through RR-06 passed; RR-21 shared chunk recovery and transaction boundaries passed with synthetic customer fixtures |
 | Historical V57/V58 and other reconciliation candidates | EXTERNAL_VERIFICATION_REQUIRED / RELEASE_BLOCKER | RR-07 through RR-09; no guessed repair |
 | Provider operation/correlation/idempotency and cancellation semantics | EXTERNAL_VERIFICATION_REQUIRED / RELEASE_BLOCKER | RR-12 through RR-17 |
 | HKS rates/mappings/deadlines/retention | EXTERNAL_VERIFICATION_REQUIRED / RELEASE_BLOCKER | RR-15; official source and accountable review |
@@ -103,6 +135,7 @@ This is triage, not closure or accepted-risk approval.
 ## Safety and scope record
 
 - Backend production remediation retained: `GlobalExceptionHandler` handler ownership and `BranchService` / `BranchRepository` state freshness; no additional production change in the V53 fixture task
+- Broader import recovery task: test-only runtime coverage and Phase 6 evidence changes; production backend unchanged
 - Desktop production code modified: **NONE**
 - Migrations modified: **NONE**; V59 remains latest
 - Transport configuration modified/enabled: **NONE / NO**
