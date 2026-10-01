@@ -11,6 +11,8 @@
 - **POSTGRESQL_DISPOSABLE_RESTORE_INFRASTRUCTURE = PASS** (2026-10-01; raw drill 1/1; production scripts not certified)
 - **LOCAL_DEPLOYMENT_RUNTIME = PASS** (2026-10-01; packaged prod backend and Windows desktop build/package)
 - **DEPLOYMENT_RUNTIME_VERIFICATION = DEPLOYMENT_CONFIGURATION_REQUIRED** (RR-19 still requires actual installation configuration; packaged desktop interactive runtime was not run)
+- **BACKEND_FINAL_SYNTHETIC_UAT = PASS** (2026-10-01; packaged prod HTTP cross-domain workflow and restart; 35 PASS_RUNTIME and one EXPECTED_PROVIDER_BOUNDARY)
+- **FINAL_SYNTHETIC_UAT = PARTIAL_PASS** (RR-20 prerequisite gates remain open; clean pilot desktop checks not run)
 
 The original offline result proves the 63 scenarios in `PHASE6_SYNTHETIC_UAT.md`; that matrix remains a historical offline checkpoint. The subsequent complete Docker run proves RR-01 through RR-06 and the existing import completion/idempotency scenario. The focused broader import run below proves RR-21 using synthetic customer imports. Live data, restore, provider, regulatory, business decisions, deployment, and final production smoke evidence remain mandatory.
 
@@ -142,6 +144,20 @@ Both Spring and Flyway used the production profile's explicit disposable datasou
 Temporary Node helper issues were classified **TEST_HARNESS** and corrected without production changes: the health response includes a groups list; authentication failure does not guarantee the successful-connection JDBC log line; PostgreSQL container logs require stderr capture; Windows ASAR paths require native separator handling. Only the affected helper scope was rerun after the later corrections. No new deployment defect was demonstrated.
 
 **RR-19 remains DEFERRED_RUNTIME**, because its existing required evidence includes actual production values, TLS/proxy, storage, backup, signing, and topology. The local artifact/runtime proof supplies part of that evidence without replacing the gate with a narrower one. Counts remain **7 PASS_RUNTIME / 14 unresolved**: 2 deferred runtime (RR-19/RR-20), 2 environment-blocked backup/restore script gates, 3 live-data, 5 provider, 1 regulatory, and 1 business decision. **PRODUCTION_RELEASE_GATE = NOT_READY**. All previously verified areas and external gates are unchanged.
+
+## Final packaged synthetic business UAT evidence
+
+The 2026-10-01 run built the real executable JAR with `backend\mvnw.cmd clean package -DskipTests`, then used direct `java -jar` under prod against a fresh tmpfs PostgreSQL 17.11 container. Real HTTP APIs performed audited two-tenant provisioning, authentication/isolation checks, master data, consignment receipt, lot inventory, Sale, customer collection/cash, producer settlement, native reports, audit, negative paths, and restart. Business writes were committed service transactions, independently observed through read-only container-local PostgreSQL connections. No test profile, mocked domain success, external datasource/provider credentials, tax ID, or live data was used.
+
+Final evidence: **36 executed scenarios**, **35 PASS_RUNTIME**, **1 EXPECTED_PROVIDER_BOUNDARY**, **0 failures**, **0 errors**. Exact reconciliation: **100 kg inbound - 20 kg sold = 80 kg inventory**; **TRY 100 sale - TRY 40 collection = TRY 60 customer receivable**; cash **TRY 40**; producer settlement **100 gross - 10 commission = TRY 90 payable**, with no producer payment implied. One allocation/settlement claim, Sale/collection/payable effects, and treasury movement remained; repeated requests created no duplicates. Native operational, sales, product-sales, customer/producer balance, collection, and inventory operation reports matched. Six key business audits had authoritative tenant/branch/actor/entity/time and exact reference/state/financial metadata.
+
+Packaged restart retained all business state and report values; Flyway remained 59 without reapplication; tenant counts and migration/business-audit ID digests were unchanged. Invalid quantity returned 400, insufficient 81 kg with 80 available returned 409 without completion effects, and invalid re-completion/recalculation returned 409. E-document routing returned the expected missing-account 400 before reservation/submission; HKS runtime dispatch/scheduling were false and local account/notification lists empty. Fiscal/provider/regulatory acceptance was not simulated.
+
+See `PHASE6_SYNTHETIC_UAT.md` for the numbered 36-row runtime matrix, identities/artifact digest, transaction semantics, deferred capabilities, network sampling limits, and cleanup. Existing installer inspection found the versioned unsigned package; no clean pilot account, unattended GUI capability, install/uninstall, or interactive desktop Diagnostics was exercised. Three unexecuted capabilities are separately recorded, rather than counted as successful scenarios.
+
+**RR-20 remains DEFERRED_RUNTIME**: its unchanged requirement is **Final production-like smoke after all mandatory gates**. No explicit interactive desktop requirement was invented from that CSV row; the broader production release runbook's clean pilot desktop checks remain unexecuted. The open prerequisite gates prevent full closure. **RR-10/RR-11 and RR-19 were not changed.** Counts remain **7 PASS_RUNTIME / 14 unresolved**: 2 deferred runtime, 2 environment-blocked backup/restore script gates, 3 live-data, 5 provider, 1 regulatory, and 1 business decision. **PRODUCTION_RELEASE_GATE = NOT_READY**.
+
+Providers remained **CONFIGURATION_DISABLED / OBSERVED_NONE / FULL_NETWORK_PROOF_NOT_PERFORMED**; sampled Java TCP connections were loopback only. No new product defect was demonstrated; temporary helper issues were test harness only. Production backend/desktop/provider code and migrations unchanged; owned processes/containers and synthetic temporary files cleaned up; artifacts retained. No external DB, provider, live customer data, or persistent database was accessed.
 
 ## Deployment/configuration review
 
