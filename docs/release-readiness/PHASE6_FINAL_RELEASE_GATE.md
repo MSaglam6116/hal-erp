@@ -9,6 +9,8 @@
 - **BROADER_IMPORT_RECOVERY_RUNTIME = PASS** (2026-10-01; 3/3 focused PostgreSQL tests)
 - **BACKUP_RESTORE_RUNTIME = BLOCKED_BY_ENVIRONMENT** (normal PowerShell policy is Restricted)
 - **POSTGRESQL_DISPOSABLE_RESTORE_INFRASTRUCTURE = PASS** (2026-10-01; raw drill 1/1; production scripts not certified)
+- **LOCAL_DEPLOYMENT_RUNTIME = PASS** (2026-10-01; packaged prod backend and Windows desktop build/package)
+- **DEPLOYMENT_RUNTIME_VERIFICATION = DEPLOYMENT_CONFIGURATION_REQUIRED** (RR-19 still requires actual installation configuration; packaged desktop interactive runtime was not run)
 
 The original offline result proves the 63 scenarios in `PHASE6_SYNTHETIC_UAT.md`; that matrix remains a historical offline checkpoint. The subsequent complete Docker run proves RR-01 through RR-06 and the existing import completion/idempotency scenario. The focused broader import run below proves RR-21 using synthetic customer imports. Live data, restore, provider, regulatory, business decisions, deployment, and final production smoke evidence remain mandatory.
 
@@ -102,7 +104,46 @@ Flyway applied/validated all 59 current migrations before backup and validated t
 
 See `PHASE4_BACKUP_RESTORE_VALIDATION.md` for exact success-path evidence and safety distinctions. **RR-10 and RR-11 remain BLOCKED_BY_ENVIRONMENT**: the raw infrastructure drill cannot prove production script preflight, protection-handle lifetime, nested safety backup, ordinary retention, or phase-error behavior. Production scripts did not execute against real PostgreSQL. No persistent/external DB, customer data, or provider was accessed. Deployment, smoke/UAT, and all other gates are unchanged.
 
-## Deployment/configuration static review
+## Deployment runtime evidence
+
+The repository deploys a Spring Boot executable JAR and a separate Windows Electron/NSIS desktop installer. No Dockerfile, compose deployment, or backend service launcher was found. Docker was used only for fresh synthetic PostgreSQL infrastructure. The following commands built the current artifacts without running any broad test suite:
+
+```text
+backend: .\mvnw.cmd clean package -DskipTests
+desktop: npm.cmd ci
+desktop: npm.cmd run package:win
+runtime: java -jar backend-0.1.0.jar
+```
+
+Java **21.0.12** and Maven **3.9.16** produced `backend/target/backend-0.1.0.jar`, **62865229 bytes**, SHA-256 `79b3e5e5f6c9baabc561ffa6760428258bcebaa1482531353ff9c8bcaef5c87d`. Compilation included application and test sources; tests were skipped. The executable contains the application, production configuration, and V59 migration; test database bootstrap/guard classes are absent from the production artifact as expected.
+
+The temporary input matrix classified 76 current environment placeholders for the selected offline deployment: 10 `REQUIRED_FOR_LOCAL_DEPLOYMENT`, 30 `OPTIONAL_WITH_SAFE_DEFAULT`, 5 `EXTERNAL_PROVIDER_REQUIRED` only if those integrations are enabled, 1 `PRODUCTION_SECRET_REQUIRED`, and 30 `NOT_REQUIRED_FOR_OFFLINE_RUNTIME`. The required local inputs include `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `PRODUCT_MEDIA_DIRECTORY`, `SUBSCRIPTION_RECEIPT_DIRECTORY`, `HALERP_CORS_ALLOWED_ORIGINS`, and the four platform administrator identity/password inputs needed by the explicitly enabled initializer. `JWT_SECRET` was safely generated for this disposable run; real secret management remains operator-owned. No value from an existing credential file or application environment was read.
+
+Both Spring and Flyway used the production profile's explicit disposable datasource. Java was launched from a new temporary working directory with a constructed environment, so the optional relative developer `.env` imports had no files to load. Media, receipts, rolling logs, and HTTP binding were confined to synthetic directories/loopback. JVM timezone was `Europe/Istanbul`, CORS allowed only `halerp://app`, tenant bootstrap/operator provisioning runners were disabled, and the supported platform administrator initializer was enabled with generated synthetic credentials. E-document transport, HKS transport, HKS write dispatch, and HKS scheduling were explicitly disabled through their existing switches. No SMTP/SMS/webhook/AI startup transport was found on the inspected deployment surfaces.
+
+| Local runtime check | Evidence / result |
+|---|---|
+| Disposable PostgreSQL | `postgres:17-alpine`, PostgreSQL 17.11; fresh container `halerp-deployment-eaa9804e1ba748a1978de4d5621862e0`, ID `f6edc2e96641dff2cb43449052655a841f2f4ddc0757121e92d577244545aef0`; database `halerp_deployment_eaa9804e1ba748a1978de4d5621862e0`; host 127.0.0.1 port 56588; tmpfs data and no host bind mounts |
+| Packaged clean startup | Real `java -jar`, active `prod` profile, successful application context, all 59 migrations applied to the empty disposable database, final schema 59, and Hibernate validation/JPA initialization succeeded |
+| Health/protection/CORS | HTTP on 127.0.0.1 port 56589; `/actuator/health`, `/actuator/health/liveness`, and `/actuator/health/readiness` returned UP without component details; unauthenticated `/api/auth/me` returned 401; desktop-origin preflight succeeded |
+| Synthetic provisioning | Platform login and current catalog/product/price/activation APIs followed by `/api/platform/organizations` created one synthetic organization/company/branch/admin through the audited service path; no direct fixture inserts or real identifiers |
+| Tenant authentication/isolation | Tenant login and `/api/auth/me` succeeded; a foreign organization customer request returned 403 |
+| Persistence/reference/audit | Customer created by HTTP and read by a separate request retained UUID `05c2add6-5cac-4d6e-acc9-0ed727362630` and `MUS-000001`; one CREATE audit was visible; diagnostics reported prod, database UP, schema 59; rolling log file existed |
+| Application restart | Same JAR/configuration and same disposable DB started again; Flyway reported current version 59 and no migration necessary; history checksum digest unchanged, login/customer read succeeded, and platform-user/organization/company/branch/admin/customer counts all remained one |
+| Negative startup/no fallback | Separate fresh container `halerp-deployment-3f0a32066a9843058f16abf106a0971a`, ID `e986be7da378c39d36277662c799323e12ae1c108baffa221b2e9634d4fe8a39`, database `halerp_deployment_3f0a32066a9843058f16abf106a0971a`, loopback port 55576; incorrect generated password produced SQLSTATE 28P01 and exit 1 before startup; that PostgreSQL server logged the expected synthetic user/database authentication failure; zero application tables were created |
+| Provider/network evidence | Existing transports/scheduling disabled, no provider accounts or operations created; TCP snapshots for owned Java processes showed only loopback connections. This is configuration, logs, and sampled connection evidence, not packet capture or firewall-enforced isolation |
+| Desktop build/package | Node 24.19.0 / npm 11.17.0; TypeScript compile and electron-vite production main/preload/renderer builds passed; Electron 44.0.0 and electron-builder 26.15.3 produced Windows x64 NSIS installer `desktop/release/HAL ERP Setup 0.1.0.exe`, 111049055 bytes, SHA-256 `fc17eca6a105b9ed32cf17c7b09b81f6ff85bdac01e07f5dc6756f798cb69555` |
+| Desktop security/configuration | Actual app.asar main matches build output: contextIsolation/sandbox/webSecurity true, nodeIntegration false, window/navigation/path/CSP restrictions retained; authentication source keeps tokens in memory. Compiled packaged configuration resolver accepted the local backend target through environment and synthetic userData file, rejected remote HTTP/query inputs; resolver used an Electron app stub, not an interactive GUI |
+| Artifact hygiene | Application-owned backend classes/resources and all six packaged desktop files scanned for high-risk embedded credentials/endpoints/private keys and secret-like files; zero findings; no secret contents printed |
+| Cleanup | All owned Java processes stopped and all campaign PostgreSQL containers removed; no campaign volume/network remains; only synthetic temporary files removed; generated JAR and desktop artifacts retained |
+
+**DESKTOP_BUILD_RUNTIME = PASS**; **PACKAGED_DESKTOP_INTERACTIVE_RUNTIME = NOT_RUN**. The installer is unsigned (`NotSigned`); no signing credential was used. Service supervision/installation, real hostname/TLS certificate and proxy trust, storage ACLs, approved secret injection and developer-import policy, backup scheduling/topology, signing/distribution, and deployed timezone behavior remain **DEPLOYMENT_CONFIGURATION_REQUIRED**. No midnight/timezone acceptance or final smoke/UAT was performed. Application restart proved persistence, not a Windows service manager's graceful shutdown contract.
+
+Temporary Node helper issues were classified **TEST_HARNESS** and corrected without production changes: the health response includes a groups list; authentication failure does not guarantee the successful-connection JDBC log line; PostgreSQL container logs require stderr capture; Windows ASAR paths require native separator handling. Only the affected helper scope was rerun after the later corrections. No new deployment defect was demonstrated.
+
+**RR-19 remains DEFERRED_RUNTIME**, because its existing required evidence includes actual production values, TLS/proxy, storage, backup, signing, and topology. The local artifact/runtime proof supplies part of that evidence without replacing the gate with a narrower one. Counts remain **7 PASS_RUNTIME / 14 unresolved**: 2 deferred runtime (RR-19/RR-20), 2 environment-blocked backup/restore script gates, 3 live-data, 5 provider, 1 regulatory, and 1 business decision. **PRODUCTION_RELEASE_GATE = NOT_READY**. All previously verified areas and external gates are unchanged.
+
+## Deployment/configuration review
 
 No values from credential files were read or printed.
 
