@@ -230,9 +230,9 @@ public class ProfitabilityReportService {
                                     Map<String, Object> parameters) {
         int size = (int) parameters.get("limit");
         int number = (int) parameters.get("offset") / size;
-        List<Map<String, Object>> rows = jdbc.queryForList(rowsSql + " limit :limit offset :offset", parameters);
+        List<Map<String, Object>> rows = ReportRowValues.normalize(jdbc.queryForList(rowsSql + " limit :limit offset :offset", parameters));
         long total = jdbc.queryForObject(countSql, parameters, Long.class);
-        Map<String, Object> summary = jdbc.queryForMap(summarySql, parameters);
+        Map<String, Object> summary = ReportRowValues.normalize(jdbc.queryForMap(summarySql, parameters));
         int totalPages = (int) Math.ceil((double) total / size);
         return new ReportPageResponse(rows, number, size, total, totalPages, number == 0,
                 number + 1 >= totalPages, summary);

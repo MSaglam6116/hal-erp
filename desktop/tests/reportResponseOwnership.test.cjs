@@ -13,8 +13,30 @@ if (process.argv.includes('--wave2-child')) {
     const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } })
     win.webContents.session.webRequest.onBeforeRequest((details, done) => done({ cancel: /^https?:/.test(details.url) }))
     await win.loadURL('data:text/html,<html><body><div id="root"></div></body></html>')
+    win.webContents.debugger.attach('1.3')
+    await win.webContents.debugger.sendCommand('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Istanbul' })
     await win.webContents.executeJavaScript(fs.readFileSync(process.argv[index + 2], 'utf8'))
+    const apiEvidence = path.join(root, '..', 'backend', 'target', 'report-date-evidence', 'Europe-Istanbul')
+    if (fs.existsSync(path.join(apiEvidence, 'report.json'))) {
+      const evidence = { page: JSON.parse(fs.readFileSync(path.join(apiEvidence, 'report.json'), 'utf8')), csv: fs.readFileSync(path.join(apiEvidence, 'report.csv'), 'utf8') }
+      await win.webContents.executeJavaScript('window.__reportDateEvidence=' + JSON.stringify(evidence))
+    }
     const results = await win.webContents.executeJavaScript('window.runWaveTwoReportScenarios()')
+    try {
+      await win.webContents.executeJavaScript('window.prepareDateReportForPrint()')
+      await win.webContents.insertCSS(fs.readFileSync(path.join(root, 'src', 'renderer', 'styles', 'app.css'), 'utf8'))
+      await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { media: 'print' })
+      const date = await win.webContents.executeJavaScript('document.querySelector("tbody tr td:nth-child(2)").textContent')
+      assert.equal(date, '2026-10-01')
+      const pdf = await win.webContents.printToPDF({ landscape: true, pageSize: 'A4', printBackground: true })
+      assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
+      assert.ok(pdf.length > 1000)
+      const evidenceDir = path.join(root, 'out', 'report-date-evidence')
+      fs.mkdirSync(evidenceDir, { recursive: true }); fs.writeFileSync(path.join(evidenceDir, 'report.pdf'), pdf)
+      results.push({ name: 'real PDF from mounted report preserves the print-source calendar date', ok: true,
+        evidence: { desktopTimezone: 'Europe/Istanbul', printedDate: date, pdfBytes: pdf.length,
+          apiEvidenceUsed: fs.existsSync(path.join(apiEvidence, 'report.json')) } })
+    } catch (error) { results.push({ name: 'real PDF from mounted report preserves the print-source calendar date', ok: false, error: error.stack }) }
     process.stdout.write('WAVE2_RESULTS=' + JSON.stringify(results) + '\n')
     win.destroy(); app.exit(results.every(result => result.ok) ? 0 : 1)
   }).catch(error => { process.stderr.write(String(error.stack) + '\n'); app.exit(1) })
@@ -58,6 +80,37 @@ if (process.argv.includes('--wave2-child')) {
     const exportMenu=async label=>{await click('.export-button');await click(Array.from(document.querySelectorAll('.export-panel button')).find(button=>button.querySelector('strong')?.textContent===label))};
     const flushPdf=async()=>act(async()=>{const callback=fixture.timers.shift();check(callback,'PDF capture timer missing');callback()});
     const scenarios=[
+      ['SQL DATE API strings display unchanged for all five business boundary dates',async()=>{
+        await mount();const dates=['2026-10-01','2026-01-01','2026-03-29','2026-10-25','2026-12-31'];
+        const rows=dates.map((date,index)=>({...page('DATE').content[0],saleId:'DATE-'+index,saleDate:date}));
+        await act(async()=>fixture.requests[0].resolve({...page('DATE'),content:rows}));
+        const values=Array.from(document.querySelectorAll('tbody tr')).map(row=>row.children[1].textContent);
+        check(JSON.stringify(values)===JSON.stringify(dates),'calendar dates changed in actual ReportTablePage');
+        check(Intl.DateTimeFormat().resolvedOptions().timeZone==='Europe/Istanbul','desktop reproduction timezone wrong');
+        check(!document.querySelector('tbody').textContent.includes('T21:00:00'),'previous-day timestamp displayed');
+      }],
+      ['receipt, financial, risk and profitability sibling DATE columns display as dates',async()=>{
+        const cases=[['goods-receipts',{receiptDate:'2026-10-01'}],['customer-collections',{transactionDate:'2026-10-01'}],
+          ['producer-payments',{transactionDate:'2026-10-01'}],['customer-risk',{validFrom:'2026-10-01',validTo:'2026-12-31'}],
+          ['profitability/sales',{saleDate:'2026-10-01'}]];
+        for(const [kind,fields] of cases){await mount();await act(async()=>fixture.kind(kind));
+          await act(async()=>fixture.requests[fixture.requests.length-1].resolve({...page('DATE'),content:[{...page('DATE').content[0],...fields}]}));
+          const cells=Array.from(document.querySelectorAll('tbody td')).map(cell=>cell.textContent);
+          for(const date of Object.values(fields))check(cells.includes(date),'sibling calendar date changed: '+kind);
+        }
+      }],
+      ['calendar date CSV reaches the actual export save boundary unchanged',async()=>{
+        await mount();const evidence=window.__reportDateEvidence??{page:{...page('DATE'),content:[{...page('DATE').content[0],saleDate:'2026-10-01'}]},csv:'"Date"\\r\\n"2026-10-01"\\r\\n'};
+        await act(async()=>fixture.requests[0].resolve(evidence.page));await exportMenu('CSV olarak kaydet');
+        await act(async()=>fixture.blobs[0].resolve({text:async()=>evidence.csv}));
+        check(fixture.csv.length===1&&fixture.csv[0].content.endsWith(evidence.csv),'CSV bytes changed');
+        check(fixture.csv[0].content.includes('"2026-10-01"')&&!fixture.csv[0].content.includes('T21:00:00'),'CSV date is an instant');
+      }],
+      ['calendar date PDF save captures the current mounted report without timezone compensation',async()=>{
+        await mount();const evidence=window.__reportDateEvidence?.page??{...page('DATE'),content:[{...page('DATE').content[0],saleDate:'2026-10-01'}]};
+        await act(async()=>fixture.requests[0].resolve(evidence));await exportMenu('PDF olarak kaydet');await flushPdf();
+        check(fixture.pdf.length===1&&fixture.pdf[0].includes('2026-10-01')&&!fixture.pdf[0].includes('T21:00:00'),'PDF save source changed calendar date');
+      }],
       ['branch late A cannot replace B rows, totals or export eligibility',async()=>{await mount();await branch('B');check(document.querySelector('.export-button').disabled,'stale export enabled');await finish(1,'B');await finish(0,'A');check(text().includes('B')&&!document.querySelector('tbody').textContent.includes('A')&&text().includes('900 kayıt'),'stale branch rows/totals');}],
       ['date-range response belongs to its exact requested dates',async()=>{await mount();await filter('from','2026-09-01');check(fixture.requests[1].url.includes('from=2026-09-01'),'date did not create new query');await finish(1,'B');await finish(0,'A');check(document.querySelector('tbody').textContent.includes('B')&&!document.querySelector('tbody').textContent.includes('A'),'stale dates');}],
       ['report kind change rejects prior report data',async()=>{await mount();await act(async()=>fixture.kind('customer-sales'));check(fixture.requests[1].url.includes('/customer-sales?'),'kind missing');await finish(1,'B');await finish(0,'A');check(document.querySelector('tbody').textContent.includes('B')&&!document.querySelector('tbody').textContent.includes('A'),'stale kind');}],
@@ -171,6 +224,7 @@ if (process.argv.includes('--wave2-child')) {
       ['browser UTF-8 encoder roundtrips 1 MiB and both current document bounds',async()=>{for(const size of [1_048_576,4_500_000,6_000_000]){const xml='<Invoice>'+ 'x'.repeat(size-19)+'</Invoice>';const encoded=toBase64(xml);check(atob(encoded)===xml,'browser bytes differ at '+size)}const unicode='<Invoice>İzmir 😀🍇</Invoice>';check(new TextDecoder().decode(Uint8Array.from(atob(toBase64(unicode)),char=>char.charCodeAt(0)))===unicode,'browser unicode changed');}]
     ];
     window.runWaveTwoReportScenarios=async()=>{const results=[];for(const [name,run] of scenarios){try{await run();results.push({name,ok:true,evidence:fixture.evidence})}catch(error){results.push({name,ok:false,error:error.stack})}}if(root)await act(async()=>root.unmount());return results};
+    window.prepareDateReportForPrint=async()=>{await mount();await act(async()=>fixture.requests[0].resolve(window.__reportDateEvidence?.page??{...page('DATE'),content:[{...page('DATE').content[0],saleDate:'2026-10-01'}]}))};
   `
   test('mounted report request ownership and browser document encoding', async t => {
     fs.mkdirSync(path.join(root, 'out'), { recursive: true })
@@ -198,7 +252,7 @@ if (process.argv.includes('--wave2-child')) {
         child.on('exit', () => { clearTimeout(timeout); const line = stdout.split(/\r?\n/).find(value => value.startsWith('WAVE2_RESULTS='));
           if (!line) reject(Error('No mounted results: ' + stderr)); else resolve(JSON.parse(line.slice('WAVE2_RESULTS='.length))) })
       })
-      assert.equal(results.length, 30)
+      assert.equal(results.length, 35)
       for (const result of results) {
         if (result.evidence) console.log('F09_EVIDENCE=' + JSON.stringify(result.evidence))
         await t.test(result.name, () => assert.equal(result.ok, true, result.error))
