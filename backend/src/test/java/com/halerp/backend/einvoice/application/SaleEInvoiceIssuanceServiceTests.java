@@ -41,7 +41,7 @@ class SaleEInvoiceIssuanceServiceTests {
     @Test void routesToEfaturaWhenTheCustomerVknIsInTheGibRegistry() {
         when(currentUser.organizationId()).thenReturn(organizationId);
         Sale sale = saleWithCustomer("1234567890", null);
-        when(saleRepository.findById(saleId)).thenReturn(Optional.of(sale));
+        when(saleRepository.findForEInvoice(saleId, organizationId)).thenReturn(Optional.of(sale));
         EInvoiceAccount account = enabledAccount();
         when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
                 .thenReturn(Optional.of(account));
@@ -60,7 +60,7 @@ class SaleEInvoiceIssuanceServiceTests {
     @Test void routesToEarsivWhenTheCustomerVknIsNotInTheGibRegistry() {
         when(currentUser.organizationId()).thenReturn(organizationId);
         Sale sale = saleWithCustomer("1234567890", null);
-        when(saleRepository.findById(saleId)).thenReturn(Optional.of(sale));
+        when(saleRepository.findForEInvoice(saleId, organizationId)).thenReturn(Optional.of(sale));
         EInvoiceAccount account = enabledAccount();
         when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
                 .thenReturn(Optional.of(account));
@@ -74,7 +74,7 @@ class SaleEInvoiceIssuanceServiceTests {
     @Test void fallsBackToNationalIdWhenTheCustomerHasNoVkn() {
         when(currentUser.organizationId()).thenReturn(organizationId);
         Sale sale = saleWithCustomer(null, "33333333333");
-        when(saleRepository.findById(saleId)).thenReturn(Optional.of(sale));
+        when(saleRepository.findForEInvoice(saleId, organizationId)).thenReturn(Optional.of(sale));
         EInvoiceAccount account = enabledAccount();
         when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
                 .thenReturn(Optional.of(account));
@@ -88,7 +88,7 @@ class SaleEInvoiceIssuanceServiceTests {
     @Test void refusesWhenTheCustomerHasNeitherVknNorNationalId() {
         when(currentUser.organizationId()).thenReturn(organizationId);
         Sale sale = saleWithCustomer(null, null);
-        when(saleRepository.findById(saleId)).thenReturn(Optional.of(sale));
+        when(saleRepository.findForEInvoice(saleId, organizationId)).thenReturn(Optional.of(sale));
         assertThatThrownBy(() -> service.decide(saleId)).isInstanceOf(EInvoiceInvalidRequestException.class);
     }
 
@@ -98,7 +98,7 @@ class SaleEInvoiceIssuanceServiceTests {
         Organization otherOrg = mock(Organization.class);
         when(otherOrg.getId()).thenReturn(UUID.randomUUID());
         when(sale.getOrganization()).thenReturn(otherOrg);
-        when(saleRepository.findById(saleId)).thenReturn(Optional.of(sale));
+        when(saleRepository.findForEInvoice(saleId, organizationId)).thenReturn(Optional.of(sale));
         assertThatThrownBy(() -> service.decide(saleId)).isInstanceOf(EInvoiceResourceNotFoundException.class);
     }
 

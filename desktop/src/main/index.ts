@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { buildMailtoUrl } from '../shared/mailto'
 import { MAX_CSV_CHARS, pdfOptions, safeFileName } from '../shared/documentExport'
 import { unsavedChangesCopy } from '../shared/unsavedChanges'
+import { isRendererNavigation } from '../shared/rendererNavigation'
 
 const isDevelopment = !app.isPackaged
 
@@ -154,9 +155,8 @@ function createWindow(): void {
     if (confirmDiscard(false)) { hasUnsavedChanges = false; window.webContents.reload() }
   })
   window.webContents.on('will-navigate', (event, url) => {
-    const allowedUrl = isDevelopment ? process.env.ELECTRON_RENDERER_URL : 'halerp://app'
-    if ((allowedUrl && new URL(url).origin === new URL(allowedUrl).origin)
-        || (!allowedUrl && new URL(url).protocol === 'file:')) return
+    const allowedUrl = isDevelopment ? process.env.ELECTRON_RENDERER_URL : undefined
+    if (isRendererNavigation(url, allowedUrl)) return
     event.preventDefault()
   })
 

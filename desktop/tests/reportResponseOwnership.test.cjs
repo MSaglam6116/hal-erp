@@ -1,0 +1,107 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const root = path.resolve(__dirname, '..')
+
+if (process.argv.includes('--wave2-child')) {
+  const { app, BrowserWindow } = require('electron')
+  const index = process.argv.indexOf('--wave2-child'), runtime = process.argv[index + 1]
+  fs.mkdirSync(path.join(runtime, 'user-data'), { recursive: true })
+  app.setPath('userData', path.join(runtime, 'user-data'))
+  app.disableHardwareAcceleration()
+  app.whenReady().then(async () => {
+    const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } })
+    win.webContents.session.webRequest.onBeforeRequest((details, done) => done({ cancel: /^https?:/.test(details.url) }))
+    await win.loadURL('data:text/html,<html><body><div id="root"></div></body></html>')
+    await win.webContents.executeJavaScript(fs.readFileSync(process.argv[index + 2], 'utf8'))
+    const results = await win.webContents.executeJavaScript('window.runWaveTwoReportScenarios()')
+    process.stdout.write('WAVE2_RESULTS=' + JSON.stringify(results) + '\n')
+    win.destroy(); app.exit(results.every(result => result.ok) ? 0 : 1)
+  }).catch(error => { process.stderr.write(String(error.stack) + '\n'); app.exit(1) })
+} else {
+  const test = require('node:test')
+  const source = `
+    import React,{act,useState} from 'react';
+    import {createRoot} from 'react-dom/client';
+    import {MemoryRouter} from 'react-router-dom';
+    import {ReportTablePage} from './src/renderer/features/reports/ReportTablePage';
+    import {ReportsPage} from './src/renderer/features/reports/ReportsPage';
+    import {clearRememberedState} from './src/renderer/shared/rememberedState';
+    import {toBase64} from './src/renderer/features/einvoice/encoding';
+    globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+    let fixture,root;
+    const check=(value,message)=>{if(!value)throw Error(message)};
+    const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no});return {promise,resolve,reject}};
+    const page=(label,number=0)=>({content:[{saleNumber:label,customerName:label,branchCode:label,totalAmount:100}],number,size:25,totalElements:label==='B'?900:label==='C'?901:100,totalPages:4,first:number===0,last:false,summary:{saleCount:label==='B'?900:label==='C'?901:100,totalAmount:100}});
+    const text=()=>document.body.textContent;
+    const click=async(selector)=>{const button=typeof selector==='string'?document.querySelector(selector):selector;check(button&&!button.disabled,'enabled control missing');await act(async()=>button.click())};
+    const labelButton=label=>Array.from(document.querySelectorAll('button')).find(button=>button.textContent===label);
+    const finish=async(index,label,number=0)=>act(async()=>fixture.requests[index].resolve(page(label,number)));
+    async function filter(key,value){if(!document.querySelector('#report-filter-panel'))await click('.filter-button');const control=key==='from'||key==='to'?document.querySelectorAll('.filter-date-row input')[key==='from'?0:1]:Array.from(document.querySelectorAll('.filter-select')).find(label=>label.textContent.startsWith(key))?.querySelector('select');check(control,'filter missing: '+key);await act(async()=>{Object.getOwnPropertyDescriptor(control.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype,'value').set.call(control,value);control.dispatchEvent(new Event(control.tagName==='SELECT'?'change':'input',{bubbles:true}))})}
+    const branch=id=>filter('Şube',id);
+    function Probe(){const [kind,setKind]=useState('sales');const [home,setHome]=useState(false);const [revision,setRevision]=useState(0);fixture.home=setHome;fixture.kind=setKind;fixture.rerender=()=>setRevision(value=>value+1);return <MemoryRouter>{home?<ReportsPage/>:<ReportTablePage kind={kind}/>}<span hidden>{revision}</span></MemoryRouter>}
+    async function mount(){
+      if(root)await act(async()=>root.unmount());clearRememberedState();
+      fixture={requests:[],blobs:[],options:[],pdf:[],csv:[],notices:[],timers:[],auth:{currentUser:{id:'ADMIN',organizationId:'ORG-A',organizationName:'Synthetic',roles:['ORG_ADMIN'],accessibleBranches:['A','B','C'].map(id=>({id,code:id,name:id}))},selectedBranch:{id:'A',code:'A',name:'A'}}};
+      fixture.request=(url,blob=false)=>{const request=deferred();request.url=url;(blob?fixture.blobs:fixture.requests).push(request);return request.promise};
+      fixture.option=(org)=>{if(!fixture.deferOptions)return Promise.resolve([]);const request=deferred();request.org=org;fixture.options.push(request);return request.promise};
+      window.__wave2=fixture;
+      window.desktop={savePdf:async()=>{fixture.pdf.push(text());return 'saved'},saveCsv:async(name,content)=>{fixture.csv.push({name,content});return 'saved'}};
+      root=createRoot(document.getElementById('root'));await act(async()=>root.render(<Probe/>));
+    }
+    const realTimer=window.setTimeout.bind(window);
+    window.setTimeout=(callback,delay,...args)=>{if(delay===120){fixture.timers.push(()=>callback(...args));return 123456}return realTimer(callback,delay,...args)};
+    const exportMenu=async label=>{await click('.export-button');await click(Array.from(document.querySelectorAll('.export-panel button')).find(button=>button.querySelector('strong')?.textContent===label))};
+    const flushPdf=async()=>act(async()=>{const callback=fixture.timers.shift();check(callback,'PDF capture timer missing');callback()});
+    const scenarios=[
+      ['branch late A cannot replace B rows, totals or export eligibility',async()=>{await mount();await branch('B');check(document.querySelector('.export-button').disabled,'stale export enabled');await finish(1,'B');await finish(0,'A');check(text().includes('B')&&!document.querySelector('tbody').textContent.includes('A')&&text().includes('900 kayıt'),'stale branch rows/totals');}],
+      ['date-range response belongs to its exact requested dates',async()=>{await mount();await filter('from','2026-09-01');check(fixture.requests[1].url.includes('from=2026-09-01'),'date did not create new query');await finish(1,'B');await finish(0,'A');check(document.querySelector('tbody').textContent.includes('B')&&!document.querySelector('tbody').textContent.includes('A'),'stale dates');}],
+      ['report kind change rejects prior report data',async()=>{await mount();await act(async()=>fixture.kind('customer-sales'));check(fixture.requests[1].url.includes('/customer-sales?'),'kind missing');await finish(1,'B');await finish(0,'A');check(document.querySelector('tbody').textContent.includes('B')&&!document.querySelector('tbody').textContent.includes('A'),'stale kind');}],
+      ['pagination and branch changes retain newest page and totals',async()=>{await mount();await finish(0,'A');await click(labelButton('Sonraki'));check(fixture.requests[1].url.includes('page=1'),'page did not change');await branch('B');await finish(2,'B');await click(labelButton('Sonraki'));await finish(3,'C',1);await finish(1,'A',1);check(document.querySelector('tbody').textContent.includes('C')&&text().includes('901 kayıt')&&text().includes('Sayfa 2 / 4'),'stale page overwrite');}],
+      ['stale error cannot replace newer success or loading state',async()=>{await mount();await branch('B');await finish(1,'B');await act(async()=>fixture.requests[0].reject(Error('old error')));check(!document.querySelector('.page-error')&&!document.querySelector('.export-button').disabled,'stale error/finally');}],
+      ['stale success cannot clear the newer failure or enable export',async()=>{await mount();await branch('B');await act(async()=>fixture.requests[1].reject(Error('current error')));await finish(0,'A');check(!!document.querySelector('.page-error')&&!document.querySelector('tbody')&&document.querySelector('.export-button').disabled,'old success cleared error');}],
+      ['obsolete CSV completion cannot save; current export uses B query and data',async()=>{await mount();await finish(0,'A');await exportMenu('CSV olarak kaydet');await branch('B');await finish(1,'B');await act(async()=>fixture.blobs[0].resolve({text:async()=> 'STALE-A'}));check(fixture.csv.length===0,'obsolete CSV saved');await exportMenu('CSV olarak kaydet');check(fixture.blobs[1].url.includes('branchId=B'),'B export query wrong');await act(async()=>fixture.blobs[1].resolve({text:async()=> 'CURRENT-B'}));check(fixture.csv.length===1&&fixture.csv[0].content.endsWith('CURRENT-B'),'valid B CSV failed');}],
+      ['obsolete delayed PDF cannot capture; valid B PDF captures current data',async()=>{await mount();await finish(0,'A');await exportMenu('PDF olarak kaydet');await branch('B');await finish(1,'B');await flushPdf();check(fixture.pdf.length===0,'obsolete PDF invoked');await exportMenu('PDF olarak kaydet');await flushPdf();check(fixture.pdf.length===1&&fixture.pdf[0].includes('900 kayıt'),'valid B PDF failed');}],
+      ['rapid A-to-B-to-C retains C after both obsolete responses',async()=>{await mount();await branch('B');await branch('C');await finish(2,'C');await finish(1,'B');await finish(0,'A');check(document.querySelector('tbody').textContent.includes('C')&&text().includes('901 kayıt'),'rapid context lost C');}],
+      ['same-context refresh owns a new generation',async()=>{await mount();await act(async()=>fixture.actions.refresh());await finish(1,'B');await finish(0,'A');check(document.querySelector('tbody').textContent.includes('B'),'older same-context response accepted');}],
+      ['organization and option requests cannot leak older labels or report data',async()=>{await mount();fixture.deferOptions=true;await branch('B');const old=fixture.options[0];fixture.auth={...fixture.auth,currentUser:{...fixture.auth.currentUser,organizationId:'ORG-B'}};await act(async()=>fixture.rerender());const current=fixture.options.find(request=>request.org==='ORG-B');check(old&&current,'option requests missing');await act(async()=>current.resolve([{id:'new',name:'NEW-ORG-B'}]));await act(async()=>old.resolve([{id:'old',name:'OLD-ORG-A'}]));await finish(2,'C');await finish(1,'B');await finish(0,'A');check(text().includes('NEW-ORG-B')&&!text().includes('OLD-ORG-A')&&text().includes('901 kayıt'),'old organization options/report accepted');}],
+      ['report-centre organization change invalidates headlines and obsolete requests',async()=>{await mount();await act(async()=>fixture.home(true));fixture.auth={...fixture.auth,currentUser:{...fixture.auth.currentUser,organizationId:'ORG-B'}};await act(async()=>fixture.rerender());check(fixture.requests.length===7,'organization did not restart headline requests');check(!document.querySelector('.report-kpis'),'old headlines visible');for(const index of [4,5,6])await act(async()=>fixture.requests[index].resolve({summary:{totalAmount:900,grossProfit:900,totalBalance:900,partyCount:9,marginPercent:90}}));for(const index of [1,2,3])await act(async()=>fixture.requests[index].resolve({summary:{totalAmount:100,grossProfit:100,totalBalance:100,partyCount:1,marginPercent:10}}));const values=Array.from(document.querySelectorAll('.report-kpi-card strong')).map(element=>element.textContent).join(' ');check(values.includes('900')&&!values.includes('100'),'old organization headlines accepted');check(fixture.requests.length===7,'unexpected re-request');}],
+      ['report-centre branch change cannot retain previously loaded figures',async()=>{await mount();await act(async()=>fixture.home(true));for(const index of [1,2,3])await act(async()=>fixture.requests[index].resolve({summary:{totalAmount:100,grossProfit:100,totalBalance:100,partyCount:1,marginPercent:10}}));fixture.auth={...fixture.auth,selectedBranch:{id:'B',code:'B',name:'B'}};await act(async()=>fixture.rerender());check(!document.querySelector('.report-kpis'),'loaded A figures shown under B');check(fixture.requests[4].url.includes('branchId=B'),'headline branch wrong');for(const index of [4,5,6])await act(async()=>fixture.requests[index].resolve({summary:{totalAmount:900,grossProfit:900,totalBalance:900,partyCount:9,marginPercent:90}}));const values=Array.from(document.querySelectorAll('.report-kpi-card strong')).map(element=>element.textContent).join(' ');check(values.includes('900')&&!values.includes('100'),'B headline load failed');}],
+      ['browser UTF-8 encoder roundtrips 1 MiB and both current document bounds',async()=>{for(const size of [1_048_576,4_500_000,6_000_000]){const xml='<Invoice>'+ 'x'.repeat(size-19)+'</Invoice>';const encoded=toBase64(xml);check(atob(encoded)===xml,'browser bytes differ at '+size)}const unicode='<Invoice>İzmir 😀🍇</Invoice>';check(new TextDecoder().decode(Uint8Array.from(atob(toBase64(unicode)),char=>char.charCodeAt(0)))===unicode,'browser unicode changed');}]
+    ];
+    window.runWaveTwoReportScenarios=async()=>{const results=[];for(const [name,run] of scenarios){try{await run();results.push({name,ok:true})}catch(error){results.push({name,ok:false,error:error.stack})}}if(root)await act(async()=>root.unmount());return results};
+  `
+  test('mounted report request ownership and browser document encoding', async t => {
+    fs.mkdirSync(path.join(root, 'out'), { recursive: true })
+    const runtime = fs.mkdtempSync(path.join(root, 'out', 'wave2-reports-'))
+    try {
+      const bundle = await require('esbuild').build({ stdin: { contents: source, loader: 'jsx', resolveDir: root }, bundle: true,
+        platform: 'browser', format: 'iife', write: false, define: { 'process.env.NODE_ENV': '"development"' },
+        plugins: [{ name: 'offline-boundaries', setup(build) {
+          build.onResolve({ filter: /(AuthContext|notifications|KeyboardShortcutsContext|\/api\/client|definitions\/api|treasury\/api)$/ }, args => ({ path: args.path, namespace: 'wave2' }))
+          build.onLoad({ filter: /.*/, namespace: 'wave2' }, args => ({ loader: 'js', contents:
+            args.path.endsWith('AuthContext') ? 'export const useAuth=()=>window.__wave2.auth;' :
+            args.path.endsWith('notifications') ? 'export const useNotify=()=>({success:message=>window.__wave2.notices.push(message),error:message=>window.__wave2.notices.push(message)});' :
+            args.path.endsWith('KeyboardShortcutsContext') ? 'export const useShortcutActions=actions=>{window.__wave2.actions=actions};' :
+            args.path.endsWith('definitions/api') ? 'export const definitionsApi={listCustomers:org=>window.__wave2.option(org),listProducers:org=>window.__wave2.option(org),listProducts:org=>window.__wave2.option(org)};' :
+            args.path.endsWith('treasury/api') ? 'export const treasuryApi={list:()=>Promise.resolve([])};' :
+            'export class ApiClientError extends Error{};export const apiRequest=url=>window.__wave2.request(url);export const apiBlob=url=>window.__wave2.request(url,true);'
+          }))
+        } }] })
+      const script = path.join(runtime, 'renderer.js'); fs.writeFileSync(script, bundle.outputFiles[0].text)
+      const results = await new Promise((resolve, reject) => {
+        const child = require('node:child_process').spawn(require('electron'), [__filename, '--wave2-child', runtime, script], { cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+        let stdout = '', stderr = ''; child.stdout.on('data', value => { stdout += value }); child.stderr.on('data', value => { stderr += value })
+        const timeout = setTimeout(() => { child.kill(); reject(Error('mounted test timeout')) }, 90000)
+        child.on('error', error => { clearTimeout(timeout); reject(error) })
+        child.on('exit', () => { clearTimeout(timeout); const line = stdout.split(/\r?\n/).find(value => value.startsWith('WAVE2_RESULTS='));
+          if (!line) reject(Error('No mounted results: ' + stderr)); else resolve(JSON.parse(line.slice('WAVE2_RESULTS='.length))) })
+      })
+      assert.equal(results.length, 14)
+      for (const result of results) await t.test(result.name, () => assert.equal(result.ok, true, result.error))
+    } finally {
+      assert.ok(path.resolve(runtime).startsWith(path.join(root, 'out') + path.sep))
+      fs.rmSync(runtime, { recursive: true, force: true, maxRetries: 3 })
+    }
+  })
+}

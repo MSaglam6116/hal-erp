@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { PropsWithChildren } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { UnsavedChangesDialog } from './UnsavedChangesDialog'
+import { isRendererNavigation } from '../../shared/rendererNavigation'
 
 interface UnsavedChangesState {
   dirty: boolean
@@ -33,7 +34,7 @@ export function UnsavedChangesProvider({ children }: PropsWithChildren): React.J
       const anchor = (event.target as Element | null)?.closest('a[href]') as HTMLAnchorElement | null
       if (!anchor) return
       const url = new URL(anchor.href, window.location.href)
-      if (url.origin !== window.location.origin) return
+      if (!isRendererNavigation(url.href, window.location.href)) return
       event.preventDefault()
       event.stopPropagation()
       setPendingAction(() => () => navigate(`${url.pathname}${url.search}${url.hash}`))

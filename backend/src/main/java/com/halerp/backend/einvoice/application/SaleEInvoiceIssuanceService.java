@@ -82,7 +82,8 @@ public class SaleEInvoiceIssuanceService {
     }
 
     private Sale getSale(UUID saleId) {
-        Sale sale = saleRepository.findById(saleId).orElseThrow(EInvoiceResourceNotFoundException::new);
+        Sale sale = saleRepository.findForEInvoice(saleId, currentUser.organizationId())
+                .orElseThrow(EInvoiceResourceNotFoundException::new);
         if (!sale.getOrganization().getId().equals(currentUser.organizationId())) {
             throw new EInvoiceResourceNotFoundException();
         }

@@ -18,38 +18,48 @@ interface ExportMenuProps {
   csvOnly?: boolean
   /** Extra hint under the CSV entry, e.g. "Bu sayfadaki kayıtlar". */
   csvHint?: string
+  /** Optional owner for async exports of route/filter-bound data. */
+  isCurrent?: () => boolean
+  disabled?: boolean
 }
 
 /** "Dışa aktar" button: real PDF of the page on screen and/or a CSV of its data, with a result toast. */
-export function ExportMenu({ fileName, landscape = false, csvRows, csvContent, preparePdf, csvOnly = false, csvHint }: ExportMenuProps): React.JSX.Element {
+export function ExportMenu({ fileName, landscape = false, csvRows, csvContent, preparePdf, csvOnly = false, csvHint, isCurrent, disabled = false }: ExportMenuProps): React.JSX.Element {
   const { open, setOpen, ref } = usePopover()
   const [busy, setBusy] = useState(false)
   const notify = useNotify()
   const name = `${fileName}-${todayStamp()}`
 
   function report(kind: 'PDF' | 'CSV', result: ExportResult): void {
+    if (isCurrent?.() === false) return
     if (result === 'saved') notify.success(`${kind} dosyası kaydedildi.`)
     else if (result === 'failed') notify.error(`${kind} dosyası oluşturulamadı. Lütfen tekrar deneyin.`)
   }
   async function exportPdf(): Promise<void> {
+    if (disabled || isCurrent?.() === false) return
     setOpen(false); setBusy(true)
     // Let the menu leave the page before it is captured.
     let restore: (() => void) | null = null
     try {
       restore = preparePdf ? await preparePdf() : null
       await new Promise(resolve => window.setTimeout(resolve, 120))
+      if (isCurrent?.() === false) return
       report('PDF', await savePdf(name, landscape))
-    } catch { notify.error('PDF dosyası hazırlanamadı. Lütfen tekrar deneyin.') } finally { restore?.(); setBusy(false) }
+    } catch { if (isCurrent?.() !== false) notify.error('PDF dosyası hazırlanamadı. Lütfen tekrar deneyin.') } finally { if (isCurrent?.() !== false) restore?.(); setBusy(false) }
   }
   async function exportCsv(): Promise<void> {
-    if (!csvRows && !csvContent) return
+    if (disabled || isCurrent?.() === false || (!csvRows && !csvContent)) return
     setOpen(false); setBusy(true)
-    try { report('CSV', csvContent ? await saveCsvContent(name, await csvContent()) : await saveCsv(name, await csvRows!())) } catch { notify.error('CSV dosyası oluşturulamadı. Lütfen tekrar deneyin.') } finally { setBusy(false) }
+    try {
+      const content = csvContent ? await csvContent() : await csvRows!()
+      if (isCurrent?.() === false) return
+      report('CSV', csvContent ? await saveCsvContent(name, content as string) : await saveCsv(name, content as CsvRows))
+    } catch { if (isCurrent?.() !== false) notify.error('CSV dosyası oluşturulamadı. Lütfen tekrar deneyin.') } finally { setBusy(false) }
   }
 
   return (
     <div className="export-menu" ref={ref}>
-      <button type="button" className="secondary-button export-button" aria-haspopup="menu" aria-expanded={open} disabled={busy} onClick={() => setOpen(value => !value)}>
+      <button type="button" className="secondary-button export-button" aria-haspopup="menu" aria-expanded={open} disabled={busy||disabled} onClick={() => setOpen(value => !value)}>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11" /><path d="m7.5 10.5 4.5 4.5 4.5-4.5" /><path d="M5 19h14" /></svg>
         {busy ? 'Hazırlanıyor…' : 'Dışa aktar'}
       </button>

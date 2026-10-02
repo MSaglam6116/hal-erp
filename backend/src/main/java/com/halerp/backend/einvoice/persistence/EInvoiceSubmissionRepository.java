@@ -6,6 +6,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
@@ -18,6 +19,8 @@ public interface EInvoiceSubmissionRepository extends JpaRepository<EInvoiceSubm
         UUID getSaleId();
     }
 
+    /** Provider orchestration consumes account metadata/credentials after this query returns. */
+    @EntityGraph(attributePaths = "account")
     Optional<EInvoiceSubmission> findByIdAndOrganizationId(UUID id, UUID organizationId);
     @Query("select submission.id as id, submission.saleId as saleId from EInvoiceSubmission submission where submission.id=:id and submission.organization.id=:organizationId")
     Optional<SubmissionSaleIdentity> findSaleIdentityByIdAndOrganizationId(@Param("id") UUID id,

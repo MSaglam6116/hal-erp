@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiRequest } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { formatMoney } from '../../shared/format'
 import { reportCatalog, roleCanSee, type ReportEntry, type ReportIcon } from './catalog'
+import { RouteIdentityGuard, identityKey, type RouteRequest } from '../definitions/routeIdentity'
 
 const FAVORITES_KEY = 'hal-erp-report-favorites'
 const CATEGORIES = ['Tümü', 'Satış', 'Alım', 'Cari'] as const
@@ -50,14 +51,15 @@ function toNumber(value: unknown): number | null {
 }
 
 /** This month's headline numbers; each one appears only when the role may see the underlying report. */
-function useMonthFigures(roles: string[], branchId: string | undefined): MonthFigures | null {
-  const [figures, setFigures] = useState<MonthFigures | null>(null)
+function useMonthFigures(roles: string[], branchId: string | undefined, organizationId: string | null | undefined, userId: string | undefined): MonthFigures | null {
+  const [loaded, setLoaded] = useState<{figures:MonthFigures;request:RouteRequest} | null>(null)
   const sees = (allowed: string[]): boolean => allowed.some(role => roles.includes(role))
-  const key = `${roles.join(',')}|${branchId ?? ''}`
+  const now = new Date(), from = isoDate(new Date(now.getFullYear(), now.getMonth(), 1)), to = isoDate(now)
+  const key = identityKey(organizationId,userId,roles.join(','),branchId,from,to)
+  const identity = useRef(new RouteIdentityGuard()).current; identity.routeTo(key)
   useEffect(() => {
-    let live = true
-    const now = new Date()
-    const range = `from=${isoDate(new Date(now.getFullYear(), now.getMonth(), 1))}&to=${isoDate(now)}${branchId ? `&branchId=${branchId}` : ''}`
+    const request = identity.request(key); setLoaded(null)
+    const range = `from=${from}&to=${to}${branchId ? `&branchId=${branchId}` : ''}`
     const summary = (path: string): Promise<Record<string, unknown> | null> =>
       apiRequest<{ summary: Record<string, unknown> }>(`/api/reports/${path}`).then(page => page.summary).catch(() => null)
     void Promise.all([
@@ -65,16 +67,16 @@ function useMonthFigures(roles: string[], branchId: string | undefined): MonthFi
       sees(['ORG_ADMIN', 'MANAGER']) ? summary(`profitability/sales?page=0&size=1&${range}`) : Promise.resolve(null),
       sees(['ORG_ADMIN', 'MANAGER', 'SALES', 'CASHIER']) ? summary('customer-receivables?page=0&size=1&positiveOnly=true') : Promise.resolve(null)
     ]).then(([sales, profit, receivable]) => {
-      if (!live) return
-      setFigures({
+      if (!request.isCurrent()) return
+      setLoaded({request,figures:{
         sales: toNumber(sales?.totalAmount), profit: toNumber(profit?.grossProfit), margin: toNumber(profit?.marginPercent),
         receivable: toNumber(receivable?.totalBalance), receivableCount: toNumber(receivable?.partyCount)
-      })
+      }})
     })
-    return () => { live = false }
+    return () => request.cancel()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
-  return figures
+  }, [key,identity])
+  return loaded&&loaded.request.isCurrent()?loaded.figures:null
 }
 
 export function ReportsPage(): React.JSX.Element {
@@ -85,7 +87,7 @@ export function ReportsPage(): React.JSX.Element {
   const [favorites, setFavorites] = useState<string[]>(() => readFavorites(defaults))
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('Tümü')
   const [query, setQuery] = useState('')
-  const figures = useMonthFigures(roles, selectedBranch?.id)
+  const figures = useMonthFigures(roles, selectedBranch?.id,currentUser?.organizationId,currentUser?.id)
 
   function toggleFavorite(path: string): void {
     setFavorites(current => {

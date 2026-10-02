@@ -9,6 +9,7 @@ import { einvoiceApi } from './api'
 import type { EInvoiceRoutingDecision, EInvoiceSubmission } from './types'
 import { useAuth } from '../../auth/AuthContext'
 import { RouteIdentityGuard } from '../definitions/routeIdentity'
+import { toBase64 } from './encoding'
 
 const statusLabel: Record<string, string> = {
   PENDING: 'Beklemede', PROCESSING: 'GİB onayı bekleniyor', SUCCESS: 'Kesildi',
@@ -19,10 +20,6 @@ const statusTone: Record<string, StatusTone> = {
   RETRY_WAIT: 'warning', CANCELLED: 'cancelled'
 }
 const documentTypeLabel: Record<string, string> = { EFATURA: 'e-Fatura', EARSIV: 'e-Arşiv' }
-
-function toBase64(text: string): string {
-  return btoa(String.fromCharCode(...new TextEncoder().encode(text)))
-}
 
 /** Embedded in SaleDetailPage for a COMPLETED sale: detects e-Fatura vs e-Arşiv and issues it. */
 export function SaleEInvoiceSection({ saleId }: { saleId: string }): React.JSX.Element {

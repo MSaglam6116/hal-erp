@@ -8,6 +8,7 @@ import { StatusBadge, type StatusTone } from '../../shared/StatusBadge'
 import { useNotify } from '../../shared/notifications'
 import { formatDateTime } from '../../shared/format'
 import { einvoiceApi } from './api'
+import { toBase64 } from './encoding'
 import type { EInvoiceAccount, EInvoiceDocumentType, EInvoiceInvoiceRecord, EInvoiceSubmission, EInvoiceSubmissionStatus } from './types'
 
 // Izibiz's published test environment identities (dev.izibiz.com.tr Test Hesaplar). Not customer data.
@@ -39,9 +40,6 @@ function randomUuid(): string {
     const random = (Math.random() * 16) | 0
     return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16)
   })
-}
-function toBase64(text: string): string {
-  return btoa(String.fromCharCode(...new TextEncoder().encode(text)))
 }
 function fromBase64(base64: string): string {
   return new TextDecoder().decode(Uint8Array.from(atob(base64), char => char.charCodeAt(0)))
