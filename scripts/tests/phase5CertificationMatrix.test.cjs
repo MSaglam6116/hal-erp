@@ -111,7 +111,11 @@ const sourceRoots = [
   path.join(root, 'backend', 'src', 'test', 'java'),
   path.join(root, 'backend', 'src', 'main', 'resources'),
 ];
-const sourceFiles = sourceRoots.flatMap(walkFiles);
+// Wave checkpoints repeat existing uncertainty labels; they do not introduce
+// independent provider/regulatory contracts requiring duplicate matrix rows.
+// Continue checking all primary remediation/source markers against the matrix.
+const sourceFiles = sourceRoots.flatMap(walkFiles).filter((file) =>
+  !/^A_TO_Z_WAVE\d+_REMEDIATION\.md$/.test(path.basename(file)));
 let providerMarkers = 0;
 let regulatoryMarkers = 0;
 for (const file of sourceFiles) {

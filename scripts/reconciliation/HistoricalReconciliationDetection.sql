@@ -140,12 +140,20 @@ WITH RECURSIVE candidates AS (
                  AND a.consignment_receipt_id IS NOT NULL
                  AND a.source_lot_id IS NULL
            ) AS proven_terminal_count,
-           MIN(a.producer_id) FILTER (WHERE a.producer_id IS NOT NULL) AS proven_producer_id,
-           MIN(a.consignment_receipt_id) FILTER (
+           -- PostgreSQL has no MIN(uuid). Expose identity only when it is unique;
+           -- a conflicting chain must not acquire a misleading representative producer.
+           CASE WHEN COUNT(DISTINCT a.producer_id) = 1
+                THEN MIN(a.producer_id::text)::uuid END AS proven_producer_id,
+           CASE WHEN COUNT(*) FILTER (
+               WHERE a.origin_type = 'CONSIGNMENT_RECEIPT'
+                 AND a.producer_id IS NOT NULL
+                 AND a.consignment_receipt_id IS NOT NULL
+                 AND a.source_lot_id IS NULL
+           ) = 1 THEN (MIN(a.consignment_receipt_id::text) FILTER (
                WHERE a.origin_type = 'CONSIGNMENT_RECEIPT'
                  AND a.producer_id IS NOT NULL
                  AND a.source_lot_id IS NULL
-           ) AS terminal_receipt_id
+           ))::uuid END AS terminal_receipt_id
     FROM ancestry a
     GROUP BY a.root_organization_id, a.root_lot_id
 )
@@ -616,7 +624,7 @@ SELECT d.organization_id,
        d.branch_id,
        d.producer_id,
        d.status,
-       d.converted_receipt_id,
+       d.converted_goods_receipt_id,
        d.converted_consignment_receipt_id,
        d.converted_at,
        COUNT(a.id) AS audit_event_count,
@@ -628,7 +636,7 @@ LEFT JOIN audit_events a
  AND a.entity_type = 'HKS_INBOUND_SHIPMENT'
  AND a.entity_id = d.id
 GROUP BY d.organization_id, d.id, d.branch_id, d.producer_id, d.status,
-         d.converted_receipt_id, d.converted_consignment_receipt_id, d.converted_at
+         d.converted_goods_receipt_id, d.converted_consignment_receipt_id, d.converted_at
 ORDER BY d.organization_id, d.created_at, d.id;
 
 -- Finding: Stage9:S9-C1

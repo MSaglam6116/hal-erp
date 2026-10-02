@@ -1,0 +1,96 @@
+name: Critical verification
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: critical-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Docker must be available; no datasource fallback
+        run: docker version
+      - name: Explicit unit and database-isolation contracts
+        working-directory: backend
+        run: mvn --batch-mode "-Dtest=TestDatabaseSafetyTests,TestDatabaseIsolationSpringBootTests,ProductionConfigurationSafetyTests,PasswordChangeLockTests,OpeningUnitCostTests,HksIncompleteEvidenceTests,HksSoapResponseParserTests,HksContractSnapshotTests,SaleEInvoiceIssuanceServiceTests,EInvoiceSubmissionServiceTests,EInvoiceDocumentSizeContractTests" test
+      - name: Critical disposable PostgreSQL readiness and wave regressions
+        working-directory: backend
+        run: mvn --batch-mode "-Dtest=PostgreSQLMigrationRuntimeValidationTests,ProducerSettlementRecalculateConcurrencyPostgresTests,EInvoiceSaleIssuanceReservationPostgresTests,EInvoiceArchiveCancellationPostgresTests,BranchLockOrderPostgresTests,ImportLifecyclePostgresTests,ImportRecoveryPostgresTests,Wave1SecurityImportHksPostgresTests,EInvoiceDetachedEntryPointsPostgresTests,HistoricalReconciliationPostgresTests" test
+      - name: Begin clean backend build receipt
+        run: node scripts/release/artifactProvenance.cjs begin --kind backend --receipt backend/target/ci-build.json
+      - name: Package already-verified backend
+        working-directory: backend
+        run: mvn --batch-mode -DskipTests -Dmaven.jar.forceCreation=true package
+      - name: Record and verify backend artifact locally
+        run: |
+          node scripts/release/artifactProvenance.cjs generate --receipt backend/target/ci-build.json --output backend/target/provenance.json
+          node scripts/release/artifactProvenance.cjs verify --manifest backend/target/provenance.json
+
+  desktop-and-contracts:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Clean locked desktop install
+        working-directory: desktop
+        run: npm ci
+      - name: Initialize locked Electron once before concurrent test workers
+        working-directory: desktop
+        run: node -e "require('electron')"
+      - name: Source contracts
+        run: |
+          node scripts/tests/backupRestoreContract.test.cjs
+          node scripts/reconciliation/tests/historicalReconciliationSql.test.cjs
+          node scripts/tests/phase5CertificationMatrix.test.cjs
+          node scripts/tests/phase6ReleaseGate.test.cjs
+          node --test scripts/tests/artifactProvenance.test.cjs scripts/tests/wave3Contracts.test.cjs
+      - name: Focused desktop contracts
+        working-directory: desktop
+        run: node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/rendererNavigation.test.ts tests/einvoiceEncoding.test.ts tests/reportPresentation.test.ts tests/reportCatalog.test.ts tests/documentExport.test.ts tests/mega3SessionIntegrity.test.ts
+      - name: Mounted identity and report regressions
+        working-directory: desktop
+        run: node --test tests/userRouteIdentity.test.cjs tests/reportResponseOwnership.test.cjs
+      - name: Begin clean desktop build receipt
+        run: node scripts/release/artifactProvenance.cjs begin --kind desktop --receipt desktop/release/ci-build.json
+      - name: Typecheck, production build and Windows package
+        working-directory: desktop
+        run: npm run package:win
+      - name: Secure production ASAR runtime
+        working-directory: desktop
+        run: node --test tests/packagedNavigation.test.cjs
+      - name: Record and verify desktop artifact locally
+        run: |
+          node scripts/release/artifactProvenance.cjs generate --receipt desktop/release/ci-build.json --output desktop/release/provenance.json
+          node scripts/release/artifactProvenance.cjs verify --manifest desktop/release/provenance.json
+
+# No production secrets, provider tests, external datasource, artifact upload,
+# deployment or publishing. PostgreSQL tests own disposable Testcontainers only.
