@@ -2,6 +2,7 @@ package com.halerp.backend.hks.integration.soap;
 
 import com.halerp.backend.hks.application.port.HksQueryGateway;
 import com.halerp.backend.hks.integration.contract.HksOperation;
+import com.halerp.backend.hks.integration.contract.HksService;
 import org.w3c.dom.*;
 import org.xml.sax.SAXException;
 import org.xml.sax.SAXParseException;
@@ -37,20 +38,24 @@ public final class HksSoapResponseParser {
             throw new HksIntegrationException(HksFailureCategory.MALFORMED_RESPONSE,
                     "HKS returned an unreadable SOAP response", exception);
         }
-        Element envelope = document.getDocumentElement();
-        Element soapBody = firstDirect(envelope, "Body");
-        if (soapBody == null) throw malformed("SOAP Body is missing");
-        Element fault = firstDirect(soapBody, "Fault");
-        if (fault != null) {
+        Element wrapper;
+        try { wrapper = HksSoapEnvelope.payload(document.getDocumentElement()); }
+        catch (IllegalArgumentException exception) { throw malformed(exception.getMessage()); }
+        if (HksSoapEnvelope.named(wrapper, HksSoapEnvelope.NAMESPACE, "Fault")) {
+            Element fault = wrapper;
             String code = directText(fault, "faultcode");
             throw new HksIntegrationException(HksFailureCategory.SOAP_FAULT,
                     "HKS returned a SOAP fault", code == null ? List.of() : List.of(code), null);
         }
-        Element wrapper = firstElementChild(soapBody);
-        if (wrapper == null) throw malformed("SOAP response wrapper is missing");
+        if (!HksSoapEnvelope.named(wrapper, HksService.WEB_SERVICES_NAMESPACE, operation.responseWrapper())) {
+            throw malformed("Response wrapper does not match the requested operation");
+        }
         List<String> envelopeErrors = descendantTexts(firstDirect(wrapper, "HataKodlari"), "HataKodu");
         String processCode = directText(wrapper, "IslemKodu");
         Element result = firstDirect(wrapper, "Sonuc");
+        if (result != null && !HksSoapEnvelope.named(result, HksService.WEB_SERVICES_NAMESPACE, "Sonuc")) {
+            throw malformed("Result namespace does not match the response wrapper");
+        }
         if (result == null || isNil(result)) {
             if (!envelopeErrors.isEmpty()) throw businessError(envelopeErrors);
             throw new HksIntegrationException(HksFailureCategory.DATA_QUALITY_ERROR,
@@ -157,11 +162,15 @@ public final class HksSoapResponseParser {
     }
     private static Element firstDirect(Element parent, String localName) {
         if (parent == null) return null;
+        Element match = null;
         for (Element child : directElementChildren(parent)) {
             String name = child.getLocalName() == null ? child.getNodeName() : child.getLocalName();
-            if (localName.equals(name)) return child;
+            if (localName.equals(name)) {
+                if (match != null) throw malformed("Duplicate " + localName + " evidence");
+                match = child;
+            }
         }
-        return null;
+        return match;
     }
     private static Element firstElementChild(Element parent) {
         List<Element> children = directElementChildren(parent);

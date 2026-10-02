@@ -2,6 +2,8 @@ package com.halerp.backend.hks.application;
 
 import com.halerp.backend.hks.api.dto.HksWorkplaceMappingResponse;
 import com.halerp.backend.hks.application.port.HksQueryGateway;
+import com.halerp.backend.hks.integration.soap.HksIntegrationException;
+import com.halerp.backend.hks.integration.soap.HksFailureCategory;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
@@ -27,6 +29,10 @@ public class HksWorkplaceVerificationService {
         HksQueryGateway.QueryResult result = queryGateway.query(new HksQueryGateway.QueryRequest(
                 target.accountId(), queryType.operation().operationName(),
                 Map.of("TcKimlikVergiNo", legalIdentifier.trim())));
+        if (result.truncated()) {
+            throw new HksIntegrationException(HksFailureCategory.DATA_QUALITY_ERROR,
+                    "HKS workplace verification requires a complete response");
+        }
         String remoteName = null;
         boolean observed = false;
         for (HksQueryGateway.QueryRow row : result.rows()) {

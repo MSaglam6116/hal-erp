@@ -95,8 +95,8 @@ class HksReadOnlySoapClientTests {
     private static byte[] successResponse() {
         return ("<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "
                 + "xmlns:w=\"http://www.gtb.gov.tr//WebServices\" xmlns:r=\"urn:r\">"
-                + "<s:Body><w:R><w:HataKodlari/><w:IslemKodu>OK</w:IslemKodu><w:Sonuc>"
-                + "<r:HataKodu>0</r:HataKodu><r:BildirimTurleri/></w:Sonuc></w:R></s:Body></s:Envelope>")
+                + "<s:Body><w:BaseResponseMessageOf_BildirimTurleriCevap><w:HataKodlari/><w:IslemKodu>OK</w:IslemKodu><w:Sonuc>"
+                + "<r:HataKodu>0</r:HataKodu><r:BildirimTurleri/></w:Sonuc></w:BaseResponseMessageOf_BildirimTurleriCevap></s:Body></s:Envelope>")
                 .getBytes(StandardCharsets.UTF_8);
     }
 }

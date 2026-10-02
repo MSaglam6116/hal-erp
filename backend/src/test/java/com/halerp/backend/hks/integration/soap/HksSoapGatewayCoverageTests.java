@@ -15,6 +15,13 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class HksSoapGatewayCoverageTests {
+    @Test void truncatedReferenceRowsAndFlagSurviveThePort(){
+        Fixture fixture=new Fixture();
+        var row=new HksQueryGateway.QueryRow("7",Map.of("Id",HksQueryGateway.QueryValue.text("7")));
+        when(fixture.client.invoke(any(),any())).thenReturn(new HksSoapResponse(HksOperation.ILLER,List.of(),"OK","0",null,List.of(row),true,true,"a".repeat(64),100,Duration.ZERO));
+        var result=fixture.adapter.fetch(new HksReferenceGateway.ReferenceQuery(fixture.accountId,"ILLER",Map.of()));
+        assertThat(result.truncated()).isTrue();assertThat(result.entries()).hasSize(1);assertThat(result.entries().getFirst().externalId()).isEqualTo("7");
+    }
     @Test void allFourteenReferenceOperationsAreExecutableThroughReferencePort() {
         Fixture fixture = new Fixture();
         when(fixture.client.invoke(any(), any())).thenAnswer(invocation -> {
@@ -36,7 +43,7 @@ class HksSoapGatewayCoverageTests {
                 default -> Map.of();
             };
             assertThat(fixture.adapter.fetch(new HksReferenceGateway.ReferenceQuery(
-                    fixture.accountId, operation.dataset(), criteria))).hasSize(1);
+                    fixture.accountId, operation.dataset(), criteria)).entries()).hasSize(1);
         }
         verify(fixture.client, times(14)).invoke(any(), any());
     }

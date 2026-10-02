@@ -106,7 +106,7 @@ public class ImportChunkService {
         var branchMatches=branches.findAllByCompanyOrganizationIdAndCodeIn(current.organizationId(),List.of(required(d,"branch_code")));
         if(branchMatches.size()!=1)throw new OnboardingImportException("Şube kodu artık tekil değil.");var branch=branchMatches.getFirst();
         var product=products.findByOrganizationIdAndCode(current.organizationId(),required(d,"product_code")).orElseThrow(()->new OnboardingImportException("Ürün bulunamadı."));
-        BigDecimal quantity=ImportRowValidator.number(d.get("quantity"),3);String rawCost=value(d,"unit_cost");BigDecimal cost=rawCost==null?null:ImportRowValidator.money(rawCost,true).setScale(4);
+        BigDecimal quantity=ImportRowValidator.number(d.get("quantity"),3);String rawCost=value(d,"unit_cost");BigDecimal cost=rawCost==null?null:ImportRowValidator.unitCost(rawCost);
         AppUser actor=entityManager.getReference(AppUser.class,current.userId());OpeningInventoryRecord opening=openings.saveAndFlush(new OpeningInventoryRecord(row,current.organization(),branch,product,quantity,UnitOfMeasure.valueOf(d.get("unit")),cost,batch.getAdoptionDate(),required(d,"reason"),actor));
         Instant occurred=batch.getAdoptionDate().atStartOfDay(ZoneId.of("Europe/Istanbul")).toInstant();
         Lot lot=lots.saveAndFlush(new Lot(opening,null,occurred));movements.saveAndFlush(new InventoryMovement(lot,InventoryMovementType.OPENING_INVENTORY,quantity,"OPENING_INVENTORY",opening.getId(),occurred));

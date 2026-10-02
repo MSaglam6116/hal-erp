@@ -7,6 +7,10 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.xpath.XPathFactory;
+import org.w3c.dom.Element;
 
 import static org.assertj.core.api.Assertions.*;
 
@@ -40,7 +44,41 @@ class HksContractSnapshotTests {
         for (HksOperation operation : HksOperation.values()) {
             String wsdl = new String(resource(file.get(operation.service())), StandardCharsets.UTF_8);
             assertThat(wsdl).as(operation.operationName()).contains(operation.operationName(), operation.soapAction(),
-                    operation.requestWrapper());
+                    operation.requestWrapper(), operation.responseWrapper());
+        }
+    }
+
+    @Test void responseWrappersAreBoundToEachRequestedOperationOutputMessage() throws Exception {
+        Map<HksService, String> files = Map.of(HksService.BILDIRIM, "BildirimService.wsdl",
+                HksService.GENEL, "GenelService.wsdl", HksService.URUN, "UrunService.wsdl");
+        var factory = DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(true);
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+        var xpath = XPathFactory.newInstance().newXPath();
+        for (HksOperation operation : HksOperation.values()) {
+            var document = factory.newDocumentBuilder().parse(new java.io.ByteArrayInputStream(
+                    resource(files.get(operation.service()))));
+            String outputMessage = xpath.evaluate("/*[local-name()='definitions']/*[local-name()='portType']"
+                    + "/*[local-name()='operation'][@name='" + operation.operationName()
+                    + "']/*[local-name()='output']/@message", document);
+            assertThat(outputMessage).as(operation.operationName()).isNotBlank();
+            String messageName = outputMessage.substring(outputMessage.indexOf(':') + 1);
+            var messages = document.getElementsByTagNameNS("http://schemas.xmlsoap.org/wsdl/", "message");
+            Element message = null;
+            for (int index = 0; index < messages.getLength(); index++) {
+                Element candidate = (Element) messages.item(index);
+                if (messageName.equals(candidate.getAttribute("name"))) message = candidate;
+            }
+            assertThat(message).as(operation.operationName()).isNotNull();
+            var parts = message.getElementsByTagNameNS("http://schemas.xmlsoap.org/wsdl/", "part");
+            assertThat(parts.getLength()).isEqualTo(1);
+            Element part = (Element) parts.item(0);
+            String element = part.getAttribute("element");
+            assertThat(element.substring(element.indexOf(':') + 1)).isEqualTo(operation.responseWrapper());
+            assertThat(part.lookupNamespaceURI(element.substring(0, element.indexOf(':'))))
+                    .isEqualTo(HksService.WEB_SERVICES_NAMESPACE);
         }
     }
 

@@ -26,8 +26,8 @@ class HksReferenceCacheWriterTests {
         when(fixture.states.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         fixture.writer.success(fixture.accountId, "URUNLER", "", "", "UrunServiceUrunler",
-                List.of(new HksReferenceGateway.ReferenceEntry("00042", null, "Çağla",
-                        Map.of("Id", "00042", "UrunAdi", "Çağla"))));
+                new HksReferenceGateway.ReferenceResult(List.of(new HksReferenceGateway.ReferenceEntry("00042", null, "Çağla",
+                        Map.of("Id", "00042", "UrunAdi", "Çağla"))), false));
 
         ArgumentCaptor<HksReferenceEntry> entry = ArgumentCaptor.forClass(HksReferenceEntry.class);
         verify(fixture.entries).save(entry.capture());
@@ -48,13 +48,31 @@ class HksReferenceCacheWriterTests {
         when(fixture.states.findForUpdate(fixture.organizationId, fixture.accountId, "ILLER", ""))
                 .thenReturn(Optional.of(state));
 
-        fixture.writer.success(fixture.accountId, "ILLER", "", "", "GenelServisIller", List.of());
+        fixture.writer.success(fixture.accountId, "ILLER", "", "", "GenelServisIller", new HksReferenceGateway.ReferenceResult(List.of(), false));
 
         assertThat(state.getStatus()).isEqualTo(HksReferenceSyncStatus.STALE);
         assertThat(state.getLastFailureCategory()).isEqualTo("DATA_QUALITY_ERROR");
         assertThat(state.getLastRemoteErrorCode()).isEqualTo("EMPTY_RESULT");
         verify(fixture.entries, never()).delete(any());
         verify(existing, never()).markNotObserved();
+    }
+
+    @Test void firstTruncatedSyncCannotRecordSuccessfulEvidenceOrModifyEntries() {
+        Fixture fixture = new Fixture();
+        when(fixture.states.findForUpdate(fixture.organizationId, fixture.accountId, "ILLER", ""))
+                .thenReturn(Optional.empty());
+        when(fixture.states.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        fixture.writer.success(fixture.accountId, "ILLER", "", "", "GenelServisIller",
+                new HksReferenceGateway.ReferenceResult(List.of(new HksReferenceGateway.ReferenceEntry(
+                        "1", null, "Synthetic", Map.of("Id", "1"))), true));
+
+        ArgumentCaptor<HksReferenceSyncState> state = ArgumentCaptor.forClass(HksReferenceSyncState.class);
+        verify(fixture.states).save(state.capture());
+        assertThat(state.getValue().getStatus()).isEqualTo(HksReferenceSyncStatus.SYNC_FAILED);
+        assertThat(state.getValue().getLastRemoteErrorCode()).isEqualTo("TRUNCATED_RESULT");
+        assertThat(state.getValue().getLastSuccessfulSyncAt()).isNull();
+        verifyNoInteractions(fixture.entries);
     }
 
     private static final class Fixture {

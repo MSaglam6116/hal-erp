@@ -140,16 +140,34 @@ class HksSoapResponseParserTests {
                 });
     }
     private static String response(String collection, String rows) {
-        return responseRaw("<r:" + collection + ">" + rows + "</r:" + collection + ">");
+        return responseRaw(switch(collection){case "UrunCinsleri" -> HksOperation.URUN_CINSLERI; case "Bildirimler" -> HksOperation.BILDIRIMCININ_YAPTIGI; case "Kunyeler" -> HksOperation.TOPLU_KUNYE; default -> HksOperation.ILLER;}, "<r:" + collection + ">" + rows + "</r:" + collection + ">");
     }
     private static String responseRaw(String collection) {
-        return envelope("<w:HataKodlari/><w:IslemKodu>OK</w:IslemKodu><w:Sonuc>"
+        return responseRaw(HksOperation.TOPLU_KUNYE, collection);
+    }
+    @Test void rejectsUnrelatedEnvelopeBodyWrapperOperationAndDuplicatePayload(){
+        String valid=response("Iller","<m:IlDTO><m:Id>34</m:Id></m:IlDTO>");
+        for(String invalid:new String[]{
+                valid.replace("s:Envelope","s:Other"),
+                valid.replace("http://schemas.xmlsoap.org/soap/envelope/","urn:unrelated"),
+                valid.replace("s:Body","s:MissingBody"),
+                valid.replace("BaseResponseMessageOf_IllerCevap","Unrelated"),
+                valid.replace("BaseResponseMessageOf_IllerCevap","BaseResponseMessageOf_UrunlerCevap"),
+                valid.replace("http://www.gtb.gov.tr//WebServices","urn:unrelated"),
+                valid.replace("</s:Body>","<w:Other/></s:Body>"),
+                valid.replace("</w:Sonuc>","</w:Sonuc><w:Sonuc/>"),
+                valid.replace("w:Sonuc","r:Sonuc")}) assertMalformed(invalid);
+        assertThat(parser.parse(HksOperation.ILLER,valid.getBytes(StandardCharsets.UTF_8),Duration.ZERO).rows()).hasSize(1);
+    }
+    private static String responseRaw(HksOperation operation, String collection) {
+        return envelope(operation, "<w:HataKodlari/><w:IslemKodu>OK</w:IslemKodu><w:Sonuc>"
                 + "<r:HataKodu>0</r:HataKodu><r:Mesaj i:nil=\"true\"/>" + collection + "</w:Sonuc>");
     }
-    private static String envelope(String content) {
+    private static String envelope(String content) { return envelope(HksOperation.ILLER, content); }
+    private static String envelope(HksOperation operation, String content) {
         return "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "
                 + "xmlns:w=\"http://www.gtb.gov.tr//WebServices\" xmlns:r=\"urn:result\" "
                 + "xmlns:m=\"urn:model\" xmlns:a=\"urn:array\" xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\">"
-                + "<s:Body><w:Response>" + content + "</w:Response></s:Body></s:Envelope>";
+                + "<s:Body><w:" + operation.responseWrapper() + ">" + content + "</w:" + operation.responseWrapper() + "></s:Body></s:Envelope>";
     }
 }

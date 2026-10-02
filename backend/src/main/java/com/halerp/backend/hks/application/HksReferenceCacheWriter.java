@@ -36,10 +36,15 @@ public class HksReferenceCacheWriter {
 
     @Transactional
     public void success(UUID accountId, String dataset, String criteriaKey, String parentExternalId,
-                        String operation, List<HksReferenceGateway.ReferenceEntry> remoteEntries) {
+                        String operation, HksReferenceGateway.ReferenceResult result) {
         UUID organizationId = currentUser.organizationId();
         HksAccount account = accountRepository.findByIdAndOrganizationId(accountId, organizationId)
                 .orElseThrow(HksResourceNotFoundException::new);
+        if (result.truncated()) {
+            failureInternal(account, dataset, criteriaKey, HksFailureCategory.DATA_QUALITY_ERROR.name(), "TRUNCATED_RESULT");
+            return;
+        }
+        List<HksReferenceGateway.ReferenceEntry> remoteEntries = result.entries();
         List<HksReferenceEntry> existing = entryRepository
                 .findAllByOrganizationIdAndAccountIdAndDatasetAndParentExternalIdOrderByDisplayNameAscExternalIdAsc(
                         organizationId, accountId, dataset, parentExternalId);

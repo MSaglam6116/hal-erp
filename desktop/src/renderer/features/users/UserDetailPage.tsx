@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { KeyFigures } from '../../shared/KeyFigures'
 import { DetailCard } from '../../shared/DetailCard'
 import { InfoTip } from '../../shared/InfoTip'
@@ -15,16 +15,38 @@ import { UserStatusBadge } from './components/UserStatusBadge'
 import { userError } from './shared'
 import type { UserResponse } from './types'
 import { passwordViolation } from '../../shared/validation'
+import { RouteIdentityGuard, type RouteRequest } from '../definitions/routeIdentity'
 
 export function UserDetailPage(): React.JSX.Element {
   const notify = useNotify()
   const { userId } = useParams(); const { currentUser } = useAuth()
-  const [user,setUser]=useState<UserResponse|null>(null); const [loading,setLoading]=useState(true); const [busy,setBusy]=useState(false); const [confirm,setConfirm]=useState(false); const [resetting,setResetting]=useState(false); const [newPassword,setNewPassword]=useState(''); const [success,setSuccess]=useState<string|null>(null); const [error,setError]=useState<string|null>(null)
+  const [loaded,setLoaded]=useState<{user:UserResponse;request:RouteRequest}|null>(null); const [loading,setLoading]=useState(true); const [busy,setBusy]=useState(false); const [confirm,setConfirm]=useState(false); const [resetting,setResetting]=useState(false); const [newPassword,setNewPassword]=useState(''); const [success,setSuccess]=useState<string|null>(null); const [error,setError]=useState<string|null>(null)
   const allowed=currentUser?.roles.includes('ORG_ADMIN')??false
-  const load=useCallback(async()=>{if(!userId)return;setLoading(true);setError(null);try{setUser(await usersApi.get(userId))}catch(caught){setError(userError(caught,'Kullanıcı yüklenemedi.'))}finally{setLoading(false)}},[userId]);useEffect(()=>{if(allowed)void load()},[allowed,load])
+  const identity=useRef(new RouteIdentityGuard()).current;identity.routeTo(allowed?userId:undefined)
+  const user=loaded&&loaded.request.accepts(loaded.user.id)&&loaded.user.id===userId?loaded.user:null
+  const load=useCallback(()=>{
+    if(!allowed||!userId)return
+    const request=identity.request(userId)
+    setLoaded(null);setLoading(true);setError(null);setSuccess(null);setBusy(false);setConfirm(false);setResetting(false);setNewPassword('')
+    void usersApi.get(userId).then(value=>{if(request.accepts(value.id))setLoaded({user:value,request})})
+      .catch(caught=>{if(request.isCurrent())setError(userError(caught,'Kullanıcı yüklenemedi.'))})
+      .finally(()=>{if(request.isCurrent())setLoading(false)})
+    return ()=>request.cancel()
+  },[allowed,userId,identity]);useEffect(load,[load])
   if(!allowed)return <Navigate to="/app" replace/>
-  async function toggle():Promise<void>{if(!userId||!user)return;setBusy(true);setError(null);try{const changed=await usersApi.setActive(userId,!user.active);setUser(changed);notify.success(changed.active?'Kullanıcı aktifleştirildi.':'Kullanıcı pasife alındı.');setConfirm(false)}catch(caught){setError(userError(caught,'Kullanıcı durumu değiştirilemedi.'))}finally{setBusy(false)}}
-  async function resetPassword():Promise<void>{const weak=passwordViolation(newPassword,user?.username);if(!userId||weak){setError(weak??'Kullanıcı bulunamadı.');return}setBusy(true);setError(null);try{await usersApi.resetPassword(userId,newPassword);setSuccess('Kullanıcının şifresi yenilendi; mevcut oturumları geçersizdir.');setResetting(false)}catch(caught){setError(userError(caught,'Şifre sıfırlanamadı.'))}finally{setNewPassword('');setBusy(false)}}
+  async function toggle():Promise<void>{
+    if(!userId||!user||!identity.matches(userId,user.id))return
+    const request=identity.request(userId);setBusy(true);setError(null)
+    try{const changed=await usersApi.setActive(user.id,!user.active);if(request.accepts(changed.id)){setLoaded({user:changed,request});notify.success(changed.active?'Kullanıcı aktifleştirildi.':'Kullanıcı pasife alındı.');setConfirm(false)}}
+    catch(caught){if(request.isCurrent())setError(userError(caught,'Kullanıcı durumu değiştirilemedi.'))}finally{if(request.isCurrent())setBusy(false)}
+  }
+  async function resetPassword():Promise<void>{
+    if(!userId||!user||!identity.matches(userId,user.id))return
+    const weak=passwordViolation(newPassword,user.username);if(weak){setError(weak);return}
+    const request=identity.request(userId);setBusy(true);setError(null)
+    try{await usersApi.resetPassword(user.id,newPassword);if(request.isCurrent()){setSuccess('Kullanıcının şifresi yenilendi; mevcut oturumları geçersizdir.');setResetting(false)}}
+    catch(caught){if(request.isCurrent())setError(userError(caught,'Şifre sıfırlanamadı.'))}finally{if(request.isCurrent()){setNewPassword('');setBusy(false)}}
+  }
   if(loading&&!user)return <div className="loading-state page-loading">Kullanıcı yükleniyor…</div>
   if(!user)return <div className="feature-page"><header className="page-header"><h1>Kullanıcı</h1></header>{error&&<div className="page-error">{error}</div>}</div>
   const self=user.id===currentUser?.id;const admin=user.roles.includes('ORG_ADMIN')

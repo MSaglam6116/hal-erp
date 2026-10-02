@@ -35,15 +35,15 @@ public final class HksBildirimKaydetResponseParser {
                     HksSubmissionOutcome.MALFORMED_RESPONSE, "HKS returned an unreadable write response",
                     httpStatus, List.of(), exception);
         }
-        Element soapBody = direct(document.getDocumentElement(), "Body");
-        if (soapBody == null) throw inconclusive("SOAP Body is missing", httpStatus);
-        Element fault = direct(soapBody, "Fault");
-        if (fault != null) {
+        Element wrapper;
+        try { wrapper = HksSoapEnvelope.payload(document.getDocumentElement()); }
+        catch (IllegalArgumentException exception) { throw inconclusive(exception.getMessage(), httpStatus); }
+        if (HksSoapEnvelope.named(wrapper, HksSoapEnvelope.NAMESPACE, "Fault")) {
+            Element fault = wrapper;
             String code = text(fault, "faultcode");
             throw new HksWriteException(HksDeliveryCertainty.RESPONSE_RECEIVED, HksSubmissionOutcome.SOAP_FAULT,
                     "HKS returned a SOAP fault", httpStatus, code == null ? List.of() : List.of(code), null);
         }
-        Element wrapper = firstElement(soapBody);
         if (wrapper == null || !"BaseResponseMessageOf_ListOf_BildirimKayitCevap".equals(local(wrapper))
                 || !"http://www.gtb.gov.tr//WebServices".equals(wrapper.getNamespaceURI())) {
             throw inconclusive("response wrapper is missing or unexpected", httpStatus);

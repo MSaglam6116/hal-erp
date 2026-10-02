@@ -41,9 +41,9 @@ public class HksReferenceService {
         String criteriaKey = criteriaKey(criteria);
         String parent = parent(criteria);
         try {
-            List<HksReferenceGateway.ReferenceEntry> entries = gateway.fetch(
+            HksReferenceGateway.ReferenceResult result = gateway.fetch(
                     new HksReferenceGateway.ReferenceQuery(accountId, dataset, criteria));
-            writer.success(accountId, dataset, criteriaKey, parent, operation.operationName(), entries);
+            writer.success(accountId, dataset, criteriaKey, parent, operation.operationName(), result);
         } catch (HksIntegrationException exception) {
             writer.failure(accountId, dataset, criteriaKey, exception.category().name(),
                     exception.remoteCodes().isEmpty() ? null : exception.remoteCodes().getFirst());

@@ -125,7 +125,7 @@ public class AuthService {
     @Transactional
     public void changePassword(ChangePasswordRequest request) {
         if (currentUser.isPlatformAdmin()) {
-            PlatformUser user = platformUserRepository.findById(currentUser.userId())
+            PlatformUser user = platformUserRepository.findByIdForUpdate(currentUser.userId())
                     .orElseThrow(InvalidCredentialsException::new);
             if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
                 throw new InvalidCredentialsException();
@@ -137,8 +137,15 @@ public class AuthService {
                     AuditAction.PASSWORD_CHANGE, Map.of("username", user.getUsername()));
             return;
         }
-        AppUser user = userRepository.findById(currentUser.userId())
+        // Use the same organization -> user order as administrative security writers.
+        // Acquire the parent lock before loading mutable user state.
+        organizationRepository.findByIdForUpdate(currentUser.organizationId())
                 .orElseThrow(InvalidCredentialsException::new);
+        AppUser user = userRepository.findByIdForUpdate(currentUser.userId())
+                .orElseThrow(InvalidCredentialsException::new);
+        if (!user.getOrganization().getId().equals(currentUser.organizationId())) {
+            throw new InvalidCredentialsException();
+        }
         if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
             throw new InvalidCredentialsException();
         }

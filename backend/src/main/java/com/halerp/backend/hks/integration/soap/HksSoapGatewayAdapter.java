@@ -27,12 +27,13 @@ public class HksSoapGatewayAdapter implements HksReferenceGateway, HksQueryGatew
     }
 
     @Override
-    public List<ReferenceEntry> fetch(ReferenceQuery query) {
+    public ReferenceResult fetch(ReferenceQuery query) {
         HksOperation operation = HksOperation.byDataset(query.dataset())
                 .filter(value -> value.classification() == HksOperationClassification.REFERENCE)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown HKS reference dataset"));
         HksSoapResponse response = invoke(query.accountId(), operation, query.criteria());
-        return response.rows().stream().map(row -> reference(operation, row)).toList();
+        return new ReferenceResult(response.rows().stream().map(row -> reference(operation, row)).toList(),
+                response.truncated());
     }
 
     @Override

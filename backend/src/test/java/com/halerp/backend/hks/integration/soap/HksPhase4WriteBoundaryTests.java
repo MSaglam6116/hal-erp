@@ -108,6 +108,13 @@ class HksPhase4WriteBoundaryTests {
         HksWriteTransport transport = new HksWriteTransport(properties, writes, new HksWriteOperationGuard(), exchange);
         assertThat(transport.send(HksOperation.BILDIRIM_KAYDET, new byte[0]).statusCode()).isEqualTo(503);
     }
+    @Test void unrelatedWriteEnvelopeCannotConfirmOrBecomeSafeToRetry(){
+        String valid=response("<m:HataKodu>0</m:HataKodu><m:UniqueId>opaque-X</m:UniqueId><m:YeniKunyeNo>90000000001</m:YeniKunyeNo>");
+        for(String invalid:new String[]{valid.replace("s:Envelope","s:Other"),valid.replace(SOAP,"urn:unrelated"),valid.replace("s:Body","s:OtherBody"),valid.replace("</s:Body>","<Other/></s:Body>")}){
+            assertThatThrownBy(()->new HksBildirimKaydetResponseParser().parse(invalid.getBytes(StandardCharsets.UTF_8),200))
+                .isInstanceOfSatisfying(HksWriteException.class,error->assertThat(error.deliveryCertainty()).isEqualTo(HksDeliveryCertainty.MAY_HAVE_BEEN_SENT));
+        }
+    }
 
     private static HksNotificationPayload payload() {
         return new HksNotificationPayload(new HksNotificationPayload.Goods(null, null, null, "11",

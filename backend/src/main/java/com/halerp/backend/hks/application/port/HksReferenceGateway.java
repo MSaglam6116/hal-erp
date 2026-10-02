@@ -4,9 +4,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** HAL-owned read port. Phase 1 intentionally provides no implementation or runtime bean. */
+/** HAL-owned reference port; completeness must survive the integration boundary. */
 public interface HksReferenceGateway {
-    List<ReferenceEntry> fetch(ReferenceQuery query);
+    ReferenceResult fetch(ReferenceQuery query);
+
+    record ReferenceResult(List<ReferenceEntry> entries, boolean truncated) {
+        public ReferenceResult { entries = List.copyOf(entries); }
+    }
 
     record ReferenceQuery(UUID accountId, String dataset, Map<String, String> criteria) {
         public ReferenceQuery { criteria = criteria == null ? Map.of() : Map.copyOf(criteria); }

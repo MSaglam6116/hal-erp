@@ -91,7 +91,7 @@ public class ImportRowValidator {
         String productCode = boundedRequired(d.get("product_code"), "product_code", 50).toUpperCase(Locale.ROOT);
         BigDecimal quantity = number(d.get("quantity"), 3); if (quantity.signum() <= 0) throw invalid("quantity pozitif olmalıdır.");
         UnitOfMeasure unit = UnitOfMeasure.valueOf(required(d.get("unit"), "unit").toUpperCase(Locale.ROOT));
-        String unitCost = empty(d.get("unit_cost")); if (unitCost != null && money(unitCost, true).signum() < 0) throw invalid("unit_cost negatif olamaz.");
+        String unitCost = empty(d.get("unit_cost")); if (unitCost != null) unitCost(unitCost);
         boundedRequired(d.get("reason"), "reason", 500);
         var branchMatches = lookup==null?branches.findAllByCompanyOrganizationIdAndCodeIn(org,List.of(branchCode)):lookup.branches.getOrDefault(branchCode,List.of());
         if (branchMatches.size() != 1) return Validation.invalid(branchMatches.isEmpty() ? "Şube kodu bulunamadı." : "Şube kodu organizasyonda belirsiz.");
@@ -148,6 +148,18 @@ public class ImportRowValidator {
     }
     public static BigDecimal money(String value, boolean allowZero) {
         BigDecimal amount = number(value, 2); if ((!allowZero && amount.signum() == 0) || amount.precision() - amount.scale() > 17) throw invalid("amount geçersiz."); return amount;
+    }
+    /** Unit costs use NUMERIC(19,4); never silently discard submitted cost precision. */
+    public static BigDecimal unitCost(String value) {
+        String raw = required(value, "unit_cost");
+        if (raw.contains(",") && raw.contains(".")) throw invalid("unit_cost ondalık ayırıcı belirsiz.");
+        try {
+            BigDecimal cost = new BigDecimal(raw.replace(',', '.')).setScale(4, RoundingMode.UNNECESSARY);
+            if (cost.signum() < 0 || cost.precision() > 19) throw invalid("unit_cost geçersiz.");
+            return cost;
+        } catch (NumberFormatException | ArithmeticException exception) {
+            throw invalid("unit_cost en fazla dört ondalık basamak içermelidir.");
+        }
     }
     public static BigDecimal number(String value, int scale) {
         String raw = required(value, "numeric value");

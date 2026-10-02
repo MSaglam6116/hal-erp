@@ -62,6 +62,11 @@ public enum HksOperation {
                 : "BaseRequestMessageOf_" + requestType;
     }
     public boolean phase2Allowed() { return classification != HksOperationClassification.WRITE; }
+    /** Output element identities from the repository's pinned WSDLs, not live certification. */
+    public String responseWrapper() {
+        return this == BILDIRIM_KAYDET ? "BaseResponseMessageOf_ListOf_BildirimKayitCevap"
+                : "BaseResponseMessageOf_" + requestType.replace("Istek", "Cevap");
+    }
 
     public static Optional<HksOperation> byOperationName(String operationName) {
         return Arrays.stream(values()).filter(value -> value.operationName.equals(operationName)).findFirst();
