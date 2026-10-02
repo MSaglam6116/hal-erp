@@ -29,7 +29,7 @@ jobs:
           cache-dependency-path: backend/pom.xml
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '24.21.0'
       - name: Docker must be available; no datasource fallback
         run: docker version
       - name: Explicit unit and database-isolation contracts
@@ -57,7 +57,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '24.21.0'
           cache: npm
           cache-dependency-path: desktop/package-lock.json
       - name: Clean locked desktop install
@@ -78,7 +78,7 @@ jobs:
         run: node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/rendererNavigation.test.ts tests/einvoiceEncoding.test.ts tests/reportPresentation.test.ts tests/reportCatalog.test.ts tests/documentExport.test.ts tests/mega3SessionIntegrity.test.ts
       - name: Mounted identity and report regressions
         working-directory: desktop
-        run: node --test tests/userRouteIdentity.test.cjs tests/reportResponseOwnership.test.cjs
+        run: node --test tests/userRouteIdentity.test.cjs tests/reportResponseOwnership.test.cjs tests/supportDiagnostics.test.cjs
       - name: Begin clean desktop build receipt
         run: node scripts/release/artifactProvenance.cjs begin --kind desktop --receipt desktop/release/ci-build.json
       - name: Typecheck, production build and Windows package
@@ -86,7 +86,7 @@ jobs:
         run: npm run package:win
       - name: Secure production ASAR runtime
         working-directory: desktop
-        run: node --test tests/packagedNavigation.test.cjs
+        run: node --test tests/packagedNavigation.test.cjs tests/dependencySecurity.test.cjs
       - name: Record and verify desktop artifact locally
         run: |
           node scripts/release/artifactProvenance.cjs generate --receipt desktop/release/ci-build.json --output desktop/release/provenance.json

@@ -36,7 +36,9 @@ if (process.argv.includes('--packaged-child')) {
     if (key === 'isPackaged') return true
     const value = Reflect.get(target, key); return typeof value === 'function' ? value.bind(target) : value
   } })
-  const facade = { ...electron, app: appFacade, BrowserWindow: HiddenWindow }
+  let discardPrompts = 0
+  const facade = { ...electron, app: appFacade, BrowserWindow: HiddenWindow,
+    dialog: { ...electron.dialog, showMessageBoxSync() { discardPrompts++; return 0 } } }
   const instance = new Module(main); instance.filename = main; instance.paths = Module._nodeModulePaths(path.dirname(main))
   const originalRequire = instance.require.bind(instance)
   instance.require = id => id === 'electron' ? facade : originalRequire(id)
@@ -64,6 +66,17 @@ if (process.argv.includes('--packaged-child')) {
     assert.equal(blocked, false)
     const configuration = await window.webContents.executeJavaScript('window.desktop.runtimeConfig()')
     assert.equal(configuration.apiBaseUrl, null)
+    assert.equal(await window.webContents.executeJavaScript('window.open("halerp://app/index.html") === null'), true)
+    // Exercise the actual production sender check without opening a native discard dialog.
+    let preventedClose = false
+    const closeEvent = { preventDefault() { preventedClose = true } }
+    electron.ipcMain.emit('unsaved-changes:set', { sender: {} }, true)
+    window.emit('close', closeEvent)
+    assert.equal(preventedClose, false); assert.equal(discardPrompts, 0)
+    electron.ipcMain.emit('unsaved-changes:set', { sender: window.webContents }, true)
+    window.emit('close', closeEvent)
+    assert.equal(preventedClose, true); assert.equal(discardPrompts, 1)
+    electron.ipcMain.emit('unsaved-changes:set', { sender: window.webContents }, false)
     process.stdout.write('PACKAGED_NAVIGATION_PASS\n'); window.destroy(); app.exit(0)
   }).catch(error => { process.stderr.write(String(error.stack) + '\n'); app.exit(1) })
 } else {

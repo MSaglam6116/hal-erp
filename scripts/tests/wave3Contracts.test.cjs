@@ -51,7 +51,7 @@ test('CI YAML has push/PR gates, least permissions and supported pinned major ru
   for(const job of Object.values(workflow.jobs)) {
     assert.ok(job['timeout-minutes']>0);
     assert.equal(job.steps.find(step=>step.uses==='actions/checkout@v4').with['persist-credentials'],false);
-    assert.equal(job.steps.find(step=>step.uses==='actions/setup-node@v4').with['node-version'],'24');
+    assert.equal(job.steps.find(step=>step.uses==='actions/setup-node@v4').with['node-version'],read('.node-version').trim());
   }
   assert.equal(workflow.jobs.backend.steps.find(step=>step.uses==='actions/setup-java@v4').with['java-version'],'21');
   const source=read('.github/workflows/critical-verification.yml');

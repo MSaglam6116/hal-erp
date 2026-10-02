@@ -4,6 +4,9 @@
   "private": true,
   "description": "HAL ERP desktop client",
   "main": "out/main/index.js",
+  "engines": {
+    "node": ">=24.21.0 <25"
+  },
   "scripts": {
     "dev": "electron-vite dev",
     "build": "npm run typecheck && electron-vite build",
@@ -45,7 +48,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.5",
     "@vitejs/plugin-react": "^5.2.0",
-    "electron": "^44.0.0",
+    "electron": "44.4.0",
     "electron-builder": "^26.15.3",
     "electron-vite": "^5.0.0",
     "react": "^19.2.8",
