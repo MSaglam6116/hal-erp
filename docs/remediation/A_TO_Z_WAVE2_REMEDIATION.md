@@ -143,3 +143,70 @@ F10 = CLOSED
 PRODUCTION_RELEASE_GATE = NOT_READY
 
 The current Phase 6 release contract retains independent live-data, provider, regulatory, restore, deployment, business-decision and final-smoke gates. This checkpoint does not close those gates or change certification status.
+
+## POST-CLOSURE F09 RESIDUAL REMEDIATION
+
+Date: 2026-10-02. Baseline: clean `develop`, HEAD `ee15cd016bf22348b0b6a0b71786df6deba29c6e`. Scope: only the residual F09 desktop report ownership defect and its report siblings. These changes are uncommitted.
+
+The independent post-remediation closure audit reopened F09 after the original Wave 2 PASS above. Its mounted probe changed Auth permissions from ORG_ADMIN to restricted MANAGER while keeping user, organization and selected branch compatible. The table context contained only permission availability (`allowed=true`), not the actual roles/branch permissions. The old all-branch response remained current: `requestsBefore=2`, `requestsAfter=2`, `oldAdminRowsAccepted=true`, `exportEnabled=true`. That historical failure and reopening are preserved; the original Wave 2 evidence is not rewritten as proof of this later closure. No backend authorization bypass was established.
+
+### Current authorization inputs and correction
+
+Current backend report scoping uses organization identity, user identity, roles (including ORG_ADMIN's organization-wide scope) and assigned branches. The desktop Auth model exposes roles and `accessibleBranches`; it does not expose a separate assigned-branch collection. `reportPermissionContext` fingerprints those actual available authorization sets as a structured JSON pair of deduplicated, deterministically sorted role values and branch IDs. It neither mutates the input arrays nor includes access tokens, names, labels, array/object references or unrelated UI state. Role values and UUID identities retain their current typed wire representation.
+
+`ReportTablePage` adds that shared permission identity to its existing organization/user/selected-branch/report/query/page/page-size/allowed context. The existing RouteIdentityGuard immediately invalidates loaded rows, summary and paging during render when permissions change. Existing export ownership guards inherit the same context: obsolete CSV completions and delayed PDF captures cannot reach their privileged save boundary. Current-context exports remain enabled after current data loads. Equivalent role/branch reorderings keep the same identity and preserve pending requests, displayed data and valid exports.
+
+Two same-root siblings are corrected:
+
+- Filter-option requests use the same permission fingerprint. Async option values carry their owning request and are hidden immediately when obsolete. Branch labels are derived from current Auth data. Effects depend on canonical context rather than the currentUser object reference, so equivalent permission reorderings do not cancel/refetch valid options; presentation labels can still update.
+- Report-centre headline ownership includes the same canonical role/branch sets. Pending and previously loaded headlines invalidate on a material permission change, while equivalent set reorderings retain them.
+
+ExportMenu and RouteIdentityGuard already enforce their supplied ownership predicates and needed no source changes. Auth/provider/backend scoping rules, query semantics, monetary calculations and the other closed findings are unchanged.
+
+### Permanent regression evidence
+
+`reportResponseOwnership.test.cjs` retains all 13 prior report scenarios and its separate browser encoding scenario, and adds 16 deterministic mounted report scenarios. It mounts the actual ReportTablePage, ReportsPage, ExportMenu and shared permission helper; only API/Auth/notification/privileged-save boundaries are synthetic. Deferred promises and the explicitly controlled existing PDF capture timer establish ordering, without sleeps.
+
+The added scenarios prove ORG_ADMIN -> restricted MANAGER, MANAGER [A,B] -> [A], MANAGER [A] -> [A,B], different roles while both remain allowed, equivalent role/branch reorderings, immediate displayed-data invalidation, obsolete detached export controls, permission changes during CSV/PDF, current exports, stale errors/finally versus current loading/success, stale success versus current error, obsolete loaded/pending filter options, and pending/loaded/report-centre equivalent permission cases. Actual save-boundary mocks are asserted untouched for obsolete exports; valid current CSV content and PDF-visible manager totals are asserted.
+
+The permanent closure-audit reproduction produced these observed values (derived from request counts, rendered DOM and save calls):
+
+```json
+{"requestsBefore":2,"requestsAfter":3,"oldAdminRowsAccepted":false,"staleSaveBoundary":"NOT_REACHED"}
+```
+
+The current MANAGER rows/900 total and current paging remain authoritative after both old ORG_ADMIN requests complete late. Separate pending CSV/PDF tests explicitly start obsolete exports, change permissions and prove zero obsolete save calls before verifying successful current exports.
+
+`reportPermissionContext.test.ts` adds seven focused tests for deterministic sorting/deduplication, branch identity versus labels, differing roles/branch sets, missing Auth and input nonmutation. Existing report catalog/presentation/document-export tests also pass.
+
+### Commands and results
+
+```text
+node --test tests/reportResponseOwnership.test.cjs
+node --experimental-specifier-resolution=node --test --experimental-test-isolation=none tests/reportPermissionContext.test.ts tests/reportPresentation.test.ts tests/reportCatalog.test.ts tests/documentExport.test.ts
+npm.cmd run typecheck
+npm.cmd run package:win
+node --test tests/packagedNavigation.test.cjs
+node tests/pdfExport.test.cjs
+git diff --check
+git diff --stat
+git status --short
+```
+
+Commands ran in desktop except repository Git checks. Latest verified results, without counting reruns twice: 31 mounted runner records (29 report scenarios, one existing browser encoding scenario and the enclosing test), 20 focused canonicalization/catalog/presentation/document-export tests, and one rebuilt ASAR runtime test. Total: 52 tests passed; zero failures, errors or skips. Standalone typecheck and package:win's typecheck/production build/NSIS packaging passed. The additional existing PDF runtime program produced a real 61,699-byte, four-page PDF and verified portrait/landscape printing and print layout; it is separate from the 52 Node test-runner records.
+
+ASAR verification compares packaged main/preload/renderer/assets with the rebuilt output and verifies secure renderer startup in an isolated hidden window with HTTP(S) blocked. This is not installer installation, code-signing certification or production deployment evidence. The package was built from the deliberately uncommitted remediation worktree; no clean-HEAD artifact provenance claim is made.
+
+### Scope and final status
+
+Production files: `permissionContext.ts`, `ReportTablePage.tsx`, `ReportsPage.tsx` (three desktop files). Test files: `reportPermissionContext.test.ts`, `reportResponseOwnership.test.cjs` (two). Evidence: this appended section only. Production backend/provider files and migrations changed: none. No external database, provider calls, live data or real credentials were used. No dependency advisory triage was performed. No new finding outside F09 was discovered. No commit or push occurred.
+
+F09 = CLOSED
+
+A_TO_Z_CONFIRMED_DEFECTS_REMAINING = 0
+
+F09_RECLOSURE = PASS
+
+PRODUCTION_RELEASE_GATE = NOT_READY
+
+This targeted pass closes the residual manifestation after the independent audit reopened F09; it does not replace an independent closure audit or close the remaining operational/provider/regulatory/business release gates.

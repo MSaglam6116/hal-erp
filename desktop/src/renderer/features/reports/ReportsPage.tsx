@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthContext'
 import { formatMoney } from '../../shared/format'
 import { reportCatalog, roleCanSee, type ReportEntry, type ReportIcon } from './catalog'
 import { RouteIdentityGuard, identityKey, type RouteRequest } from '../definitions/routeIdentity'
+import { reportPermissionContext } from './permissionContext'
 
 const FAVORITES_KEY = 'hal-erp-report-favorites'
 const CATEGORIES = ['Tümü', 'Satış', 'Alım', 'Cari'] as const
@@ -51,11 +52,11 @@ function toNumber(value: unknown): number | null {
 }
 
 /** This month's headline numbers; each one appears only when the role may see the underlying report. */
-function useMonthFigures(roles: string[], branchId: string | undefined, organizationId: string | null | undefined, userId: string | undefined): MonthFigures | null {
+function useMonthFigures(roles: string[], branchId: string | undefined, organizationId: string | null | undefined, userId: string | undefined, permissionContext: string): MonthFigures | null {
   const [loaded, setLoaded] = useState<{figures:MonthFigures;request:RouteRequest} | null>(null)
   const sees = (allowed: string[]): boolean => allowed.some(role => roles.includes(role))
   const now = new Date(), from = isoDate(new Date(now.getFullYear(), now.getMonth(), 1)), to = isoDate(now)
-  const key = identityKey(organizationId,userId,roles.join(','),branchId,from,to)
+  const key = identityKey(organizationId,userId,permissionContext,branchId,from,to)
   const identity = useRef(new RouteIdentityGuard()).current; identity.routeTo(key)
   useEffect(() => {
     const request = identity.request(key); setLoaded(null)
@@ -87,7 +88,7 @@ export function ReportsPage(): React.JSX.Element {
   const [favorites, setFavorites] = useState<string[]>(() => readFavorites(defaults))
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('Tümü')
   const [query, setQuery] = useState('')
-  const figures = useMonthFigures(roles, selectedBranch?.id,currentUser?.organizationId,currentUser?.id)
+  const figures = useMonthFigures(roles, selectedBranch?.id,currentUser?.organizationId,currentUser?.id,reportPermissionContext(currentUser))
 
   function toggleFavorite(path: string): void {
     setFavorites(current => {

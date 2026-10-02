@@ -17,6 +17,7 @@ import { ProfitabilityChart } from './components/ProfitabilityChart'
 import { ReportSummaryStrip } from './components/ReportSummaryStrip'
 import type { ReportKind } from './presentation'
 import { RouteIdentityGuard, identityKey, type RouteRequest } from '../definitions/routeIdentity'
+import { reportPermissionContext } from './permissionContext'
 
 type Role='ORG_ADMIN'|'MANAGER'|'SALES'|'RECEIVING'|'CASHIER'
 type OptionSource='branch'|'customer'|'producer'|'product'|'treasury'
@@ -68,30 +69,33 @@ export function ReportTablePage({kind}:{kind:ReportKind}):React.JSX.Element{
  const config=configs[kind],{currentUser,selectedBranch}=useAuth(),searchRef=useRef<HTMLInputElement>(null),filterPopover=usePopover()
  const defaults=useMemo(()=>initial(config,selectedBranch?.id),[config,selectedBranch?.id])
  const[filters,setFilters]=useRememberedState<Record<string,string>>(`report.${kind}.filters`,defaults)
- const[page,setPage]=useState(0),[loaded,setLoaded]=useState<{data:Page;request:RouteRequest}|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState<string|null>(null),[options,setOptions]=useState<Partial<Record<OptionSource,[string,string][]>>>({})
+ const[page,setPage]=useState(0),[loaded,setLoaded]=useState<{data:Page;request:RouteRequest}|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState<string|null>(null),[loadedOptions,setLoadedOptions]=useState<{values:Partial<Record<OptionSource,[string,string][]>>;request:RouteRequest}|null>(null)
  const[searchText,setSearchText]=useState(filters.search??'')
  const allowed=config.roles.some(role=>currentUser?.roles.includes(role))
  const hasDates=config.filters.some(filter=>filter.key==='from')
  const hasSearch=config.filters.some(filter=>filter.key==='search')
  const panelFilters=config.filters.filter(filter=>filter.key!=='search'&&filter.key!=='from'&&filter.key!=='to')
  const query=useCallback((number=page)=>{const parameters=new URLSearchParams({page:String(number),size:'25'});Object.entries(filters).forEach(([key,value])=>{if(value!=='')parameters.set(key,value)});return parameters},[page,filters])
- const contextKey=identityKey(currentUser?.organizationId,currentUser?.id,selectedBranch?.id,kind,query().toString(),String(allowed))
+ const permissionContext=reportPermissionContext(currentUser)
+ const organizationId=currentUser?.organizationId
+ const contextKey=identityKey(organizationId,currentUser?.id,selectedBranch?.id,kind,query().toString(),permissionContext,String(allowed))
  const identity=useRef(new RouteIdentityGuard()).current;identity.routeTo(contextKey)
  const latest=useRef<RouteRequest|null>(null)
  const data=loaded&&loaded.request.isCurrent()?loaded.data:null
- const optionsKey=identityKey(currentUser?.organizationId,currentUser?.id,kind,filters.branchId,selectedBranch?.id,String(allowed))
+ const optionsKey=identityKey(organizationId,currentUser?.id,kind,filters.branchId,selectedBranch?.id,permissionContext,String(allowed))
  const optionIdentity=useRef(new RouteIdentityGuard()).current;optionIdentity.routeTo(optionsKey)
- useEffect(()=>{if(!currentUser||!allowed)return;const sources=new Set(config.filters.map(filter=>filter.source).filter(Boolean));const tasks:Promise<void>[]=[]
+ const options:Partial<Record<OptionSource,[string,string][]>>={...(loadedOptions&&loadedOptions.request.isCurrent()?loadedOptions.values:{}),branch:currentUser?.accessibleBranches.map(branch=>[branch.id,`${branch.code} — ${branch.name}`])??[]}
+ useEffect(()=>{if(!organizationId||!allowed)return;const sources=new Set(config.filters.map(filter=>filter.source).filter(Boolean));const tasks:Promise<void>[]=[]
   const request=optionIdentity.request(optionsKey)
-  const apply=(source:OptionSource,values:[string,string][])=>{if(request.isCurrent())setOptions(previous=>({...previous,[source]:values}))}
-  setOptions({branch:currentUser.accessibleBranches.map(branch=>[branch.id,`${branch.code} — ${branch.name}`])})
-  if(sources.has('customer'))tasks.push(definitionsApi.listCustomers(currentUser.organizationId).then(rows=>apply('customer',rows.map(row=>[row.id,row.name]))))
-  if(sources.has('producer'))tasks.push(definitionsApi.listProducers(currentUser.organizationId).then(rows=>apply('producer',rows.map(row=>[row.id,row.name]))))
-  if(sources.has('product'))tasks.push(definitionsApi.listProducts(currentUser.organizationId).then(rows=>apply('product',rows.map(row=>[row.id,`${row.code} — ${row.name}`]))))
+  const apply=(source:OptionSource,values:[string,string][])=>{if(request.isCurrent())setLoadedOptions(previous=>({request,values:{...(previous?.request===request?previous.values:{}),[source]:values}}))}
+  setLoadedOptions(null)
+  if(sources.has('customer'))tasks.push(definitionsApi.listCustomers(organizationId).then(rows=>apply('customer',rows.map(row=>[row.id,row.name]))))
+  if(sources.has('producer'))tasks.push(definitionsApi.listProducers(organizationId).then(rows=>apply('producer',rows.map(row=>[row.id,row.name]))))
+  if(sources.has('product'))tasks.push(definitionsApi.listProducts(organizationId).then(rows=>apply('product',rows.map(row=>[row.id,`${row.code} — ${row.name}`]))))
   if(sources.has('treasury'))tasks.push(treasuryApi.list({branchId:filters.branchId??selectedBranch?.id??'',accountType:'',active:'true'}).then(rows=>apply('treasury',rows.map(row=>[row.id,`${row.code} — ${row.name}`]))))
   void Promise.all(tasks).catch(()=>{if(request.isCurrent())setError('Filtre seçenekleri yüklenemedi.')})
   return ()=>request.cancel()
- },[allowed,config.filters,currentUser,selectedBranch?.id,filters.branchId,optionIdentity,optionsKey])
+ },[allowed,config.filters,organizationId,selectedBranch?.id,filters.branchId,optionIdentity,optionsKey])
  const load=useCallback(async()=>{
   if(!allowed)return
   latest.current?.cancel();const request=identity.request(contextKey);latest.current=request
