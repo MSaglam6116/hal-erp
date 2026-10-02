@@ -46,6 +46,7 @@ import { ReportTablePage } from './features/reports/ReportTablePage'
 import { CalendarPage } from './features/calendar/CalendarPage'
 import { SupportPage } from './features/support/SupportPage'
 import { SupportFaqPage } from './features/support/SupportFaqPage'
+import { SupportDiagnosticsPage } from './features/support/SupportDiagnosticsPage'
 import { NewTreasuryAccountPage, TreasuryAccountDetailPage, TreasuryListPage } from './features/treasury/TreasuryPages'
 import { TreasuryTransferDetailPage, TreasuryTransferListPage } from './features/treasury/TreasuryTransferPages'
 import { NewTreasuryTransferPage } from './features/treasury/NewTreasuryTransferPage'
@@ -161,6 +162,7 @@ export default function App(): React.JSX.Element {
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="support" element={<SupportPage />} />
         <Route path="support/faq" element={<SupportFaqPage />} />
+        <Route path="support/diagnostics" element={<SupportDiagnosticsPage />} />
         <Route path="admin/onboarding" element={<OnboardingPage />} />
         </Route>
         <Route path="profile/security" element={<PasswordChangePage />} />

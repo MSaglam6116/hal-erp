@@ -66,6 +66,12 @@ export function SupportPage(): React.JSX.Element {
           <p className="contact-value">Cevapları görün</p>
           <p className="contact-note">Yaygın soruların yanıtları burada</p>
         </Link>
+        <Link className="contact-card contact-card-link" to="/app/support/diagnostics">
+          <CardIcon name="help" />
+          <h2>Bağlantı ve Tanılama</h2>
+          <p className="contact-value">Bağlantıyı kontrol edin</p>
+          <p className="contact-note">Sürüm bilgilerini görün ve güvenli destek JSON dosyasını kaydedin.</p>
+        </Link>
       </div>
       <p className="support-footnote">E-posta gönderdiğinizde organizasyon, kullanıcı ve şube bilgileriniz iletiye otomatik eklenir.</p>
     </div>

@@ -10,7 +10,9 @@
 - **BACKUP_RESTORE_RUNTIME = BLOCKED_BY_ENVIRONMENT** (normal PowerShell policy is Restricted)
 - **POSTGRESQL_DISPOSABLE_RESTORE_INFRASTRUCTURE = PASS** (2026-10-01; raw drill 1/1; production scripts not certified)
 - **LOCAL_DEPLOYMENT_RUNTIME = PASS** (2026-10-01; packaged prod backend and Windows desktop build/package)
-- **DEPLOYMENT_RUNTIME_VERIFICATION = DEPLOYMENT_CONFIGURATION_REQUIRED** (RR-19 still requires actual installation configuration; packaged desktop interactive runtime was not run)
+- **DEPLOYMENT_RUNTIME_VERIFICATION = DEPLOYMENT_CONFIGURATION_REQUIRED** (2026-10-02; RR19-D01 remediated and verified in the installed archive; disposable pilot storage/restart/outage and normal per-user install/uninstall passed; clean-profile desktop acceptance and real configuration remain open)
+- **RR19_D01 = CLOSED** (2026-10-02; renderer integration, 11 focused tests, typecheck, production build, NSIS package and installed artifact inspection passed; interactive Diagnostics/export not credited)
+- **RR19_INSTALLATION_VERIFICATION = DEPLOYMENT_CONFIGURATION_REQUIRED** (2026-10-02; partial PASS_RUNTIME recorded separately; RR-19 is not closed)
 - **BACKEND_FINAL_SYNTHETIC_UAT = PASS** (2026-10-01; packaged prod HTTP cross-domain workflow and restart; 35 PASS_RUNTIME and one EXPECTED_PROVIDER_BOUNDARY)
 - **FINAL_SYNTHETIC_UAT = PARTIAL_PASS** (RR-20 prerequisite gates remain open; clean pilot desktop checks not run)
 
@@ -21,7 +23,7 @@ The original offline result proves the 63 scenarios in `PHASE6_SYNTHETIC_UAT.md`
 | Status | Count | Meaning |
 |---|---:|---|
 | PASS_RUNTIME | 7 | RR-01 through RR-06 and RR-21 passed on disposable PostgreSQL 17.11 |
-| DEFERRED_RUNTIME | 2 | Deployment and smoke runtime remain required; script restore is environment-blocked |
+| DEFERRED_RUNTIME | 2 | RR-19 real configuration/clean-profile acceptance and RR-20 final post-gate smoke remain required |
 | DEFERRED_LIVE_DATA | 3 | Authorized read-only historical scan has not occurred |
 | BLOCKED_BY_ENVIRONMENT | 2 | Normal Restricted PowerShell policy blocks fake harness and real production-script restore gates |
 | DEFERRED_PROVIDER | 5 | Provider documentation/sandbox/transport evidence is absent |
@@ -35,6 +37,7 @@ The authoritative row-level inventory is `PHASE6_RELEASE_GATE.csv`. RR-17 carrie
 
 - Runtime passed: RR-01 through RR-06, RR-21.
 - Runtime deferred: RR-19, RR-20.
+- RR19-D01 closed: documented Desktop Diagnostics/support export now integrated; real deployment configuration and clean-profile desktop acceptance remain unverified.
 - Live data: RR-07 through RR-09.
 - Environment-blocked backup/restore runtime evidence: RR-10, RR-11.
 - Provider: RR-12, RR-13, RR-14, RR-16, RR-17.
@@ -145,6 +148,105 @@ Temporary Node helper issues were classified **TEST_HARNESS** and corrected with
 
 **RR-19 remains DEFERRED_RUNTIME**, because its existing required evidence includes actual production values, TLS/proxy, storage, backup, signing, and topology. The local artifact/runtime proof supplies part of that evidence without replacing the gate with a narrower one. Counts remain **7 PASS_RUNTIME / 14 unresolved**: 2 deferred runtime (RR-19/RR-20), 2 environment-blocked backup/restore script gates, 3 live-data, 5 provider, 1 regulatory, and 1 business decision. **PRODUCTION_RELEASE_GATE = NOT_READY**. All previously verified areas and external gates are unchanged.
 
+## RR-19 actual installation campaign: stopped at preflight
+
+This 2026-10-01 checkpoint supersedes the historical RR-19 status above. **No new backend, desktop GUI, service, storage, timezone, or database-outage runtime PASS is claimed.** The campaign stopped when a source/packaged-artifact inspection established a **NEW_DEPLOYMENT_DEFECT**, as required by the task's stop rule. RR-20 was not begun. Historical local deployment and backend UAT PASS evidence remains valid for its recorded scopes.
+
+**Recovery-state qualification (2026-10-01 20:36 UTC):** after the interrupted turn, the workspace contained later changes to desktop `App.tsx` and `SupportPage.tsx`, plus untracked `SupportDiagnosticsPage.tsx`, `diagnostics.ts`, and `supportDiagnostics.test.cjs`. These were not made by this installation campaign and were preserved without modification or validation. The original clean-source inspection below is a preflight snapshot, not a claim that the later source still lacks Diagnostics. The installer, JAR and companion ASAR hashes/timestamps remain exactly the recorded values; no new package or installed runtime evidence validates the later source. The workspace is now dirty, so no rebuild or installation was resumed. RR19-D01 remains open against the unchanged packaged evidence. The persisted production-configuration test report records 3/3 passed; it was not rerun during recovery.
+
+### Exact acceptance contract and scope
+
+RR-19's unchanged CSV requirement is **Verify production values TLS proxy timezone CORS secrets storage logging backup signing and topology**. Its owner is **Operations security and release engineering**. Its existing required action is to supply and verify approved TLS/proxy, secret injection, storage ACLs, service installation, backup topology and signing, then complete the environment-specific deployment checklist. Neither a successful installer build nor a loopback deployment satisfies that complete contract.
+
+The current `docs/production/INSTALLATION.md` additionally describes the authenticated Desktop Diagnostics page. `docs/production/SUPPORT.md` explicitly directs operators to **Destek → Bağlantı ve Tanılama** to copy/export safe JSON containing versions, target, connection/database/schema/profile/time/runtime/context details. `docs/production/RELEASE.md` requires Diagnostics versions and support export, plus install/uninstall on a clean pilot-like Windows account. These are explicit current deployment requirements, not capabilities inferred from the task prompt.
+
+Locally verifiable work includes packaged prod startup against disposable PostgreSQL, loopback connectivity/CORS, configured filesystem writes, sampled logs/secrets, application restart, database outage/recovery, and actual installer/desktop checks when an interactive session permits them. Real hosted topology, approved service supervision/identity, domain/certificate, ingress/proxy trust, storage ACLs, backup destination/schedule and signing require deployment owners. Choosing unspecified service wrapper, proxy, secret custody and off-host storage requires accountable owner decisions. RR-19 does not authorize final RR-20 smoke, provider certification, live-data reconciliation, real fiscal traffic, security-policy changes, or automatic production remediation.
+
+### New deployment defect: RR19-D01
+
+- **Surface:** documented authenticated Desktop Diagnostics and support JSON export.
+- **Expected:** packaged desktop exposes the documented connection/diagnostics screen and calls the safe backend diagnostics/support export functionality.
+- **Actual at clean preflight:** `desktop/src/renderer/App.tsx` registered only `support` and `support/faq` support routes; `navigation.ts` offered only the contact support page. `SupportPage.tsx` exposed telephone/email/FAQ, without Diagnostics or JSON export. The unchanged packaged renderer has no diagnostics endpoint reference, diagnostics label, `backendVersion`/`schemaVersion`/`databaseStatus` fields, `exportSupportInfo` call, or `desktop.version` call.
+- **Packaged evidence:** companion `desktop/release/win-unpacked/resources/app.asar` contains one renderer script, `out/renderer/assets/index-BSGOVDkV.js`, which exactly matches the current build output. Main and preload also exactly match their build outputs. The archive is 2097639 bytes, SHA-256 `7730206f8d303bf5236040b0a5e218abeefaf3d4091ee511b565add06fee6966`.
+- **Smallest supported root cause:** missing renderer route/page and integration calls. Main's `support:export` handler and preload's `exportSupportInfo` bridge are present; the backend has `DiagnosticsController`. A backend absence, IPC failure, installer crash, or GUI runtime failure was not demonstrated.
+- **Evidence limit:** the companion packaging archive was inspected, not an installed application or extracted installer payload. Clean preflight source and compiled/package payload agreed; later dirty source changes have no replacement artifact evidence. Installer execution, GUI visibility, login and export runtime were not tested.
+- **Stage/impact:** installation preflight, before installer launch, disposable database creation, backend startup, or service installation. Persistent host changes **NONE**; DB touched **NO**. No production fix attempted.
+- **Gate mapping:** exact issue classification **NEW_DEPLOYMENT_DEFECT**; CSV uses its existing supported **NEW_DEFECT** status. RR-19 remains a production blocker. There are still **7 PASS_RUNTIME / 14 unresolved** gates: one new defect, one deferred runtime, two environment-blocked script gates, three live-data, five provider, one regulatory and one business decision.
+
+### Current baseline and artifacts
+
+Initial `git status --short` was empty; branch `develop`, HEAD `f7e29fc`. Last five commits were `f7e29fc`, `227559a`, `68435c8`, `2a1dd9e`, `b075bfb`. Docker inventory was empty. Java 21.0.12; installed Maven and Maven wrapper 3.9.16; Node 24.19.0; npm 11.17.0; Docker Desktop 4.89.0 / Engine 29.7.2. The requested Maven wrapper version check initially failed with `Cannot index into a null array` / `Cannot start maven from wrapper` inside the sandbox. The approved normal-host retry from `backend` passed and reported Maven 3.9.16. No wrapper or security policy was changed. This resolved sandbox/tooling limitation is not a packaged application defect.
+
+| Artifact | Bytes | SHA-256 | Last write UTC / provenance |
+|---|---:|---|---|
+| `backend/target/backend-0.1.0.jar` | 62865229 | `3d213eeeec7622787cabebd174a7aef7d4993dba614a793c23817baf3fb1e352` | 2026-10-01 10:11:52; current backend-UAT artifact, distinct from the earlier deployment-build digest |
+| `desktop/release/HAL ERP Setup 0.1.0.exe` | 111049055 | `fc17eca6a105b9ed32cf17c7b09b81f6ff85bdac01e07f5dc6756f798cb69555` | 2026-10-01 09:47:34; matches prior production build/package evidence; Authenticode `NotSigned` |
+
+Latest production-source commit is `b075bfb`; artifacts are present and subsequent to the production-source checkpoint. No rebuild was needed or attempted before the stop. Earlier recorded production paths compiled Java/test sources and TypeScript/main/preload/renderer before packaging; compilation was not replaced by a synthetic artifact. The NSIS contract is assisted installation with directory choice and shortcuts, `deleteAppDataOnUninstall=false`; files are `out/**/*` and `package.json`; no backend or PostgreSQL is installed by Electron.
+
+### Deployment requirements matrix
+
+`ALREADY_VERIFIED` below means historical evidence, not a new campaign runtime result. `NOT_RUN` means the mandatory defect stop prevented the check. Real deployment checks remain separate from local capability.
+
+| Surface | Working classification | Current evidence / remaining contract |
+|---|---|---|
+| Desktop installer build/artifact | ALREADY_VERIFIED | Current unsigned x64 NSIS installer matches recorded digest; actual execution NOT_RUN |
+| Backend artifact/runtime | ALREADY_VERIFIED | Current executable JAR; historical prod startup/health/V59/auth/restart PASS; this campaign NOT_RUN |
+| PostgreSQL connectivity | ALREADY_VERIFIED | Historical disposable PostgreSQL 17.11 PASS; no database created or contacted here |
+| Backend persistent-run model | BUSINESS_DECISION_REQUIRED | Separately managed JAR; normal hosting service manager/restart policy; approved Java-aware Windows wrapper unspecified |
+| Backend service installation | REAL_ENVIRONMENT_REQUIRED | Operations must supply approved wrapper and deterministic install/remove procedure; NOT_RUN; no SCM-direct java service invented |
+| Service identity | BUSINESS_DECISION_REQUIRED | Restricted OS account required; identity not selected |
+| Runtime storage | LOCAL_RUNTIME_VERIFIABLE | Prod config requires product media and subscription receipt directories; logs configurable; multipart temporary files depend on servlet/JVM temp; NOT_RUN |
+| Storage ACLs | REAL_ENVIRONMENT_REQUIRED | Approved service identity and restricted persistent directories required; empty campaign directories created with inherited permissions only; application writes and ACL inspection NOT_RUN after defect stop; no ACL changed |
+| Secret injection | LOCAL_RUNTIME_VERIFIABLE | Required Spring environment placeholders, optional developer property-file imports; docs prohibit secrets in repo/bundle/installer/command line; synthetic injection historically passed |
+| Secret custody/provenance | BUSINESS_DECISION_REQUIRED | Deployment system owns service environment/credentials; no OS vault or encrypted app credential store selected by this contract; no existing environment values read |
+| TLS | REAL_ENVIRONMENT_REQUIRED | HTTPS required for remote desktop target; no real termination/certificate deployment verified; no certificate created |
+| Reverse proxy/trusted forwarding | BUSINESS_DECISION_REQUIRED | TLS termination and trusted proxy/address topology required; no named proxy or supported proxy config found |
+| Hostname/domain/DNS | REAL_ENVIRONMENT_REQUIRED | Approved remote HTTPS backend target/certificate identity required; actual name/DNS not supplied |
+| Port/ingress/firewall | REAL_ENVIRONMENT_REQUIRED | Backend port configurable, default 8080; restricted ingress operator-owned; no listener started or firewall rule created |
+| CORS / desktop-backend URL | ALREADY_VERIFIED | `halerp://app` exact origin; environment precedes userData config; HTTP allowed only on loopback; historical backend CORS and packaged resolver checks passed |
+| Timezone | LOCAL_RUNTIME_VERIFIABLE | UTC clock/Instant diagnostics and Europe/Istanbul subscription business zone exist; deployment JVM/DB/API/audit coherence and midnight acceptance remain unverified here; host timezone unchanged |
+| Backup topology | REAL_ENVIRONMENT_REQUIRED | PostgreSQL 17 operator tools, daily/pre-release backup, protected 14-day local retention and different-failure-domain copy plus product media required; owner destinations/account/schedule missing |
+| Logs/rotation | ALREADY_VERIFIED | Prod daily/20 MB/30 day/1 GB policy and historical log creation; approved directory/readers and deployed redaction/rotation acceptance remain open |
+| Code signing/distribution | REAL_ENVIRONMENT_REQUIRED | Artifact unsigned; organization signing required for production distribution; signing custody/distribution approval unresolved |
+| Windows security response | LOCAL_RUNTIME_VERIFIABLE | Authenticode inspection only; SmartScreen/UAC/App Control response NOT_OBSERVED; no warning/security boundary bypassed |
+| Installed desktop files/launch | LOCAL_RUNTIME_VERIFIABLE | NOT_RUN; no installation path or installed app exists from this campaign |
+| Desktop Diagnostics / support export | LOCAL_RUNTIME_VERIFIABLE | NEW_DEPLOYMENT_DEFECT established by explicit docs and source/companion packaged renderer inspection |
+| Desktop login/connectivity | LOCAL_RUNTIME_VERIFIABLE | NOT_RUN; historical backend login does not prove installed desktop login |
+| Desktop security | ALREADY_VERIFIED | Packaged main matches built main; source specifies contextIsolation/sandbox/webSecurity true and nodeIntegration false plus navigation/window/CSP restrictions; installed runtime NOT_RUN |
+| Configuration persistence | LOCAL_RUNTIME_VERIFIABLE | Environment/file target and retained userData documented; memory-only auth security contract; actual installed restart NOT_RUN |
+| Startup/restart/outage | LOCAL_RUNTIME_VERIFIABLE | Historical backend application restart PASS; installed desktop/service restart and disposable DB outage/recovery NOT_RUN |
+| Upgrade-in-place | LOCAL_RUNTIME_VERIFIABLE | Versioned installer/JAR updates, backup and prior compatible artifacts required; no prior compatible campaign artifact verified: NOT_TESTABLE_WITH_CURRENT_ARTIFACT_SET |
+| Uninstall | LOCAL_RUNTIME_VERIFIABLE | Normal uninstaller, retain app-data by contract; NOT_RUN because installation never occurred |
+| Auto-update / Electron-managed DB/backend | NOT_APPLICABLE | Explicitly absent from supported deployment model |
+
+### Remaining owner-supplied configuration
+
+These requirements were already open; no local preflight result closes them. All block full production acceptance. Items explicitly required by the pilot installation contract also block a real remotely hosted pilot; they do not prevent a disposable loopback experiment once RR19-D01 is resolved.
+
+| Missing requirement | Classification / owner | Code readiness evidence | Blocks real pilot / production | Local verification possible |
+|---|---|---|---|---|
+| Approved hosted backend/PostgreSQL target, service wrapper, restart policy and install/remove procedure | BUSINESS_DECISION_REQUIRED / operations | Executable JAR works historically; wrapper-specific integration unverified | YES / YES | Manual process yes; selected service only after supplied |
+| Service account and log/media/receipt directory ACLs | DEPLOYMENT_CONFIGURATION_REQUIRED / operations-security | Configurable filesystem paths; selected identity/permissions unverified | YES / YES | Temporary paths possible; real identity still needed |
+| Managed datasource/JWT secret injection and optional property-file provenance policy | BUSINESS_DECISION_REQUIRED / operations-security | Required prod placeholders and prior synthetic injection PASS | YES / YES | Synthetic injection possible; real secret custody cannot be inferred |
+| TLS termination, certificate identity/paths, HTTPS target and domain/DNS | DEPLOYMENT_CONFIGURATION_REQUIRED / hosting-security | Remote-HTTPS desktop URL validation exists; real TLS not verified | YES / YES | Loopback HTTP cannot certify remote TLS |
+| Proxy choice, trusted forwarding policy and restricted ingress/firewall topology | BUSINESS_DECISION_REQUIRED / hosting-security | Separately managed HTTP backend; no supported proxy config selected | YES / YES | Selected configuration can later be validated; no technology invented |
+| Deployed JVM/PostgreSQL/API/audit timezone coherence and midnight acceptance | DEPLOYMENT_CONFIGURATION_REQUIRED / operations and domain owner | UTC clock/Instant plus Europe/Istanbul business zone | YES / YES | Synthetic timestamps possible; NOT_RUN |
+| Backup destinations, off-host media/archive copy, accounts, schedule and monitoring | DEPLOYMENT_CONFIGURATION_REQUIRED / operations | Documented topology and scripts; RR-10/RR-11 runtime unchanged | YES / YES | Topology inspection possible; production-script gates remain blocked |
+| Approved log directory/readers and deployed rotation/redaction acceptance | DEPLOYMENT_CONFIGURATION_REQUIRED / operations-security | Bounded rolling policy exists | YES / YES | Synthetic runtime sampling possible; NOT_RUN |
+| Organization signing identity/custody and approved distribution | DEPLOYMENT_CONFIGURATION_REQUIRED / release-security | Unsigned development package supported; production signing required | Pilot distribution decision / YES | Signature inspection yes; signing trust not verified |
+| Previous compatible installer/JAR and upgrade/rollback acceptance | DEPLOYMENT_CONFIGURATION_REQUIRED / release-operations | Versioned manual update contract exists | New install NO; pilot update YES / update YES | Requires previous compatible artifact; do not fabricate one |
+
+RR19-D01 additionally blocks the documented pilot Diagnostics/support acceptance: product/release owners must resolve the missing capability or explicitly adjudicate the current contract. No undocumented requirement was waived here. Installed GUI/security/UAC accessibility is **NOT_ASSESSED_AFTER_STOP**, not a demonstrated Windows limitation. Host preflight found no HAL ERP installed-program registration, default installation directory, shortcut, or running application, but the normal Electron `hal-erp-desktop` userData directory already existed; its contents were not read or changed. A clean pilot account was not established. Maven's sandbox path-resolution limitation was resolved by approved normal-host retries; it is not an outstanding application or environment blocker.
+
+### Commands, checks and cleanup
+
+Executed: clean status/branch/last-five log; Docker version/inventory; Java/Maven-wrapper/installed-Maven/Node/npm versions; scoped `rg` and `Get-Content` documentation/source/config inspections; normal installer-location existence/registration preflight without reading userData; artifact metadata, SHA-256 and Authenticode inspection; direct Node filesystem/ASAR inspection and `node backend/target/rr19-artifact-inspection.cjs`; `node scripts/tests/phase6ReleaseGate.test.cjs`; `mvn -Dtest=ProductionConfigurationSafetyTests test`; final Docker inventory and Git whitespace/stat/status checks. The Phase 6 contract passed and production configuration tests passed **3/3**, zero failures/errors/skips, without a database or Spring context startup. Maven initially failed inside the sandbox with an unwritable synthetic cache location, then passed on the approved normal-host retry. The temporary artifact helper used only filesystem/ASAR reads; initial PowerShell inline quoting, missing optional archive-tool path and ASAR native path-separator errors were **TEST_HARNESS**, corrected without production changes. The helper was removed afterward.
+
+Empty campaign directories were created under `.runtime/rr19-20261001`: config, logs, storage/product-media, storage/subscription-receipts, backup-temp and runtime. They held no files, credentials or application data and were removed after checking the resolved deletion target remained inside the repository. No campaign backend process, container, service, installation, populated config, synthetic credentials, or certificate was created. No uninstall was necessary. Existing userData was left untouched. Persistent host changes remaining **NONE**. Final Docker inventory **EMPTY**. Production backend/desktop/provider code unchanged; migrations **NONE**; only this readiness document and RR-19's CSV row/current status changed. No database calls of any kind, provider calls, live customer data, security-policy changes, commit or push occurred. RR-10/RR-11, RR-20, historical reconciliation, provider/regulatory certification and RR-18 are unchanged. **PRODUCTION_RELEASE_GATE = NOT_READY**.
+
+The preceding change-scope statement refers to this installation campaign. Final recovered workspace status additionally contains the five later desktop source/test changes listed above; they are not attributed to, reverted by, or certified by this campaign. Production desktop is therefore modified in the overall workspace, while campaign-authored production changes remain **NONE**. Production backend, provider code and migrations have no changes. Recovery checks repeated artifact hashes, Docker inventory, the Phase 6 document contract and Git whitespace/stat/status only.
+
 ## Final packaged synthetic business UAT evidence
 
 The 2026-10-01 run built the real executable JAR with `backend\mvnw.cmd clean package -DskipTests`, then used direct `java -jar` under prod against a fresh tmpfs PostgreSQL 17.11 container. Real HTTP APIs performed audited two-tenant provisioning, authentication/isolation checks, master data, consignment receipt, lot inventory, Sale, customer collection/cash, producer settlement, native reports, audit, negative paths, and restart. Business writes were committed service transactions, independently observed through read-only container-local PostgreSQL connections. No test profile, mocked domain success, external datasource/provider credentials, tax ID, or live data was used.
@@ -218,3 +320,86 @@ This is triage, not closure or accepted-risk approval.
 - Live credentials used: **NONE**; generated disposable test connection only
 
 HAL ERP is **not** declared production-ready or provider/regulatory certified by Phase 6A.
+
+## RR19-D01 remediation and resumed installation evidence — 2026-10-02
+
+This checkpoint supersedes the preflight status and unverified-source observations recorded above; those historical findings are retained. **RR19_D01 = CLOSED**. **RR19_INSTALLATION_VERIFICATION = DEPLOYMENT_CONFIGURATION_REQUIRED**. The CSV retains its established `DEFERRED_RUNTIME` vocabulary for the still-open RR-19 gate. **RR-20 remains unchanged and was not executed**. No additional product/deployment defect was demonstrated.
+
+### Remediation contract and data flow
+
+`INSTALLATION.md` describes authenticated Desktop Diagnostics; `SUPPORT.md` requires **Destek → Bağlantı ve Tanılama**, safe diagnostic fields and JSON export; `RELEASE.md` requires Diagnostics versions and support export. The confirmed cause was the absent renderer route/page and calls, while the backend endpoint and Electron bridges already existed.
+
+Only the renderer was changed: support now links to `/app/support/diagnostics`, registered under the existing authenticated tenant route. The new page follows the existing cards, detail grid, refresh button and toast conventions. Contact/email/FAQ functionality remains intact. It uses the existing authenticated `apiRequest` client for `/api/diagnostics`, including the selected branch identifier; the desktop version comes from the existing `app:version` preload bridge, ultimately `app.getVersion()`. The backend supplies its existing application version, database status, Flyway schema version, profile, server UTC timestamp, Java version, organization ID and branch label. No version was hardcoded and no inferred compatibility result was invented.
+
+The renderer converts successful responses into an explicit allow-list before retaining/displaying/exporting them. It includes desktop version, validated backend target/host, authenticated/platform state and the approved backend fields. Unknown fields, raw error bodies, runtime configuration paths, environment dumps, headers and tokens are excluded. Failure messages are fixed Turkish text; failed backend requests retain the local desktop version and show unavailable/failed status without fabricating database health. Previous branch/user responses are ignored after their effect is invalidated. Refresh is available; export cancellation preserves state, success uses the existing toast, and rejection uses a safe retry message.
+
+JSON saving uses only the existing `window.desktop.exportSupportInfo` bridge and `support:export` handler. That handler retains its main-process allow-list, normal save dialog, valid JSON serialization and exclusive file creation. No renderer filesystem/Node access, new IPC channel, token persistence, privilege, authentication semantics, backend logic or preload/main implementation was added. Existing isolation, sandbox, web security and navigation/CSP restrictions are unchanged.
+
+### Focused verification and current package
+
+| Check | Evidence |
+|---|---|
+| Focused desktop tests | `node --test tests/supportDiagnostics.test.cjs`: **11 passed**, zero failures/skips; real React static rendering and real API client with mocked fetch; existing main IPC handler evaluated with mocked dialog/filesystem |
+| Test scope | Support link/FAQ retention; authenticated branch query; authoritative versions/safe rendered fields; unknown-field exclusion; network/HTTP/malformed/version failures; safe targets; bridge success/cancel/rejection; valid main JSON and allow-list; cancellation writes nothing; actual write rejection handled; unchanged window security |
+| Typecheck | `npm.cmd run typecheck`: PASS |
+| Production build | `npm.cmd run build`: PASS; TypeScript, main, preload and renderer compiled |
+| Windows package | `npm.cmd run package:win`: PASS; supported x64 assisted NSIS path rebuilt and compiled again |
+| Package/installed archive | New page, diagnostics API reference, authoritative version call, export call and failure states present; six packaged files exactly match build output; installed `app.asar` exactly matches the package |
+| Artifact hygiene | No source/tests/dependencies, `.env`, key/certificate files, test secret sentinels or private-key material introduced into packaged application files; this is bounded package inspection, not a claim about every possible secret pattern |
+
+Current installer: `desktop/release/HAL ERP Setup 0.1.0.exe`, **111050398 bytes**, last write **2026-10-02 05:04:08 UTC**, SHA-256 `75a9a3ebc6e77c20fbcb67e3f41e760f40caa69b5684bcc8e2c1a9193c1d1a7e`; Authenticode **NotSigned**. Installed/packaged archive SHA-256 `14098e005d1bcbc8553a26f4719a6446bece90406a0830c2ca051108f8ab4c82`. Renderer `index-BJ6FU7oD.js` SHA-256 `ba8aaa3f47fc3bed2c12d965bce8a3a1a5aad88b4cddfd956d78033ed6e22e3e`.
+
+The unchanged backend JAR remains **62865229 bytes**, SHA-256 `3d213eeeec7622787cabebd174a7aef7d4993dba614a793c23817baf3fb1e352`. It was reused from the verified baseline, rather than rebuilding unchanged backend code or repeating the broad UAT suites. Esbuild initially could not resolve repository paths in the filesystem sandbox; approved normal-host test/build/package execution passed without a security-policy override. The final test-only strengthening of write-failure coverage does not change the packaged implementation.
+
+### Resumed disposable pilot runtime
+
+The campaign used only `.runtime/rr19-20261002` for config, logs, product media, subscription receipts, backup-temp and JVM/servlet temp files. Generated datasource/JWT/platform/tenant secrets were supplied through constructed child-process environments; Docker received synthetic credential variables by name, without embedding their values in command arguments. Existing environment values and credential-file contents were not read. Java's working directory had no developer `.env` to import; prod supplied both datasource and Flyway explicitly. E-document/HKS transport, HKS dispatch and scheduling were off; bootstrap/operator provisioning runners were off. Supported platform initialization and audited HTTP provisioning supplied one synthetic tenant. No real tax identity, customer/provider credentials or integration account was supplied.
+
+Container `halerp-rr19-3f50c563060d4f4cbcc309bbf2b0c211`, ID `aca1e8b67d6fb03882cc91ed72ff5ad212e23413783aa4e7686d99da21ac32c1`, image `postgres:17-alpine`, PostgreSQL **17.11**, database `rr19_3f50c563060d4f4cbcc309bbf2b0c211`: tmpfs database storage, zero mounts/volumes, host binding **127.0.0.1:62086**. Application HTTP bound **127.0.0.1:62087**. Optional internal-network attempts yielded no published port on this Docker host and were removed; the successful campaign used the previously supported loopback-published bridge topology. This is **INFRASTRUCTURE**, not a product defect or host security-policy bypass.
+
+| Surface | Result / concrete evidence | Scope limit / remaining requirement |
+|---|---|---|
+| Packaged prod startup | PASS_RUNTIME; JPA initialized/Hibernate validate; 59 successful migrations; schema 59 | Same current JAR; no broad migration suite rerun |
+| Health/info/protection/CORS | PASS_RUNTIME; health/liveness/readiness UP, info version 0.1.0; unauthenticated API 401; exact `halerp://app` preflight | No public listener/firewall rule; real ingress still required |
+| Tenant login/Diagnostics | PASS_RUNTIME through HTTP; one organization/company/branch/admin/platform user; prod/version 0.1.0/schema 59/database UP/Java 21.0.12/UTC instant | Does not substitute for installed desktop login/Diagnostics |
+| Product media/receipt storage | PASS_RUNTIME; both services wrote/read a synthetic 68-byte PNG; content hash `d230ce96e2222ceb8c12c5b39ad37a26fe7e16bc83dc32fceca9680735f04cd1`; product filename traversal returned 400 | Synthetic product/order and local fake bank destination only; no actual payment, provider or RR-20 commercial flow |
+| Application restart | PASS_RUNTIME; schema/history fingerprint `59:59:d7a0424a193907373271655aeadab0bd` unchanged; no migration necessary; identity counts remained 1:1:1:1:1; login and both files survived | Manual process restart only; service/desktop restart acceptance open |
+| Database outage/recovery | PASS_RUNTIME; Docker pause retained tmpfs; liveness 200/UP, readiness 503/DOWN, diagnostics 500; unpause restored readiness/login/storage/schema without recreating DB | Safe availability drill; JDBC socket/connect timeouts configured for bounded observation; not a restore test or packet capture |
+| Time representation | PASS_RUNTIME for sampled instants: JVM configured Europe/Istanbul, PostgreSQL UTC, Diagnostics and audit timestamps `Z` | No host timezone change; business-midnight/desktop acceptance and production policy still open |
+| Local permissions | PASS_RUNTIME for application writes; inspected inherited Windows ACLs for logs/media/receipts | Workspace/operator ACLs are not a production service-account standard; no ACL/account changed |
+| Logging/secrets | PASS_RUNTIME sample; rolling backend log and two console logs; zero matches for generated passwords/JWT/auth tokens; startup/outage diagnosable | Daily/20 MB/30 day/1 GB policy retained; rotation not forced; real directory/readers/retention acceptance open |
+| Network/providers | Owned Java listener was loopback; sampled established connections were only to the disposable loopback database | CONFIGURATION_DISABLED / OBSERVED_NONE; FULL_NETWORK_PROOF_NOT_PERFORMED; no firewall/Defender/policy changes |
+
+Synthetic organization `0d605b04-5ce1-4bac-9847-2eb50d2c221a`, branch `8e509988-4379-48fe-93bd-3c146020e6a7`. Independent PostgreSQL observations used container-local psql with read-only transactions. Business/domain writes used existing HTTP services. No database fixture inserts, test profile, provider call, real identifier or final RR-20 workflow was used.
+
+### Actual installer, installed files and normal uninstall
+
+The current installer was launched normally with supported per-user/directory switches into `.runtime/rr19-20261002/HAL ERP`. No SmartScreen or UAC prompt was observed in this launch; no signing/security warning was bypassed. Normal UI inspection reached the assisted directory page and the completion page reporting successful installation. UI Automation actions did not consistently advance immediately; a targeted normal button message was used on the recorded installer-owned control. These helper timing/encoding issues are **TEST_HARNESS**, not installer defects.
+
+Installed `HAL ERP.exe`, uninstaller, Electron resources, desktop and Start Menu shortcuts existed. The installed archive exactly matched the inspected rebuilt archive and contained the Diagnostics implementation and unchanged main/preload security. The per-user uninstall entry was `HAL ERP 0.1.0` with the campaign uninstaller. A separate machine-wide HAL ERP entry was subsequently observed and left untouched. The initial exact-name registry preflight omitted version-suffixed entries; no existing binary installation path or machine-wide entry was overwritten by the campaign's separate per-user directory.
+
+Installer completion launched the application before the helper could verify the run checkbox. A campaign-owned `HAL ERP.exe` process and window titled **HAL ERP** were observed and closed normally. No clean-account login, visible renderer/preload acceptance, Diagnostics navigation, export dialog, desktop restart or GUI outage/recovery success is claimed. The normal Electron `hal-erp-desktop` userData directory predated the campaign; its contents were not inspected, overwritten or manually removed. Automatic launch may have updated Electron caches in that existing profile; unchanged profile contents cannot be attested. **PACKAGED_RUNTIME_GUI = ENVIRONMENT_LIMITATION** for clean-profile interactive acceptance, while process/window launch is partial runtime evidence. No application/customer authentication was performed in that profile.
+
+The campaign binary's normal uninstaller was invoked. Afterward the campaign executable/uninstaller/directory, per-user registration and user shortcuts were absent. The separate machine-wide registration remained and the pre-existing userData directory remained, matching the retain-app-data contract. No unrelated application, registry entry or user data was deleted. Upgrade remains **NOT_TESTABLE_WITH_CURRENT_ARTIFACT_SET**: no prior compatible campaign release was fabricated.
+
+### Remaining RR-19 requirements and cleanup
+
+| Remaining item | Classification / provider | Local code evidence | Blocks actual pilot / production |
+|---|---|---|---|
+| Clean installed-profile login, Diagnostics/JSON export and desktop restart | ENVIRONMENT_LIMITATION / release operator with clean account | Renderer/tests/package and backend Diagnostics pass; interactive acceptance incomplete | YES / YES |
+| Approved service wrapper, supervision/restart and install/remove procedure | BUSINESS_DECISION_REQUIRED / operations | Separately managed JAR runtime passed; no wrapper selected or service installed | YES / YES |
+| Service identity and restricted persistent storage/log ACLs | DEPLOYMENT_CONFIGURATION_REQUIRED / operations-security | Paths configurable; local writes/ACL inspection passed | YES / YES |
+| Real datasource credentials and secret custody/injection/provenance | BUSINESS_DECISION_REQUIRED / hosting-security | Synthetic process-scoped injection passed; no production standard invented | YES / YES |
+| TLS termination/certificate and HTTPS domain/DNS | DEPLOYMENT_CONFIGURATION_REQUIRED / hosting-security | Remote desktop targets require HTTPS; no certificate/trust store touched | YES / YES |
+| Proxy/trusted-forwarding and restricted ingress/firewall topology | BUSINESS_DECISION_REQUIRED / hosting-security | Loopback HTTP/CORS/protection passed; no proxy product selected | YES / YES |
+| Deployment timezone/business-midnight acceptance | DEPLOYMENT_CONFIGURATION_REQUIRED / operations/domain owner | Sampled API/audit/DB instants coherent; midnight not tested | YES / YES |
+| Log directory/readers and deployed rotation/retention acceptance | DEPLOYMENT_CONFIGURATION_REQUIRED / operations | Bounded logging and secret sample passed | YES / YES |
+| Backup destinations/media copy/accounts/schedule/off-host topology | DEPLOYMENT_CONFIGURATION_REQUIRED / operations | Current runbook retained; RR-10/RR-11 unchanged | YES / YES |
+| Signing identity/custody and distribution approval | DEPLOYMENT_CONFIGURATION_REQUIRED / release-security | Installer remains unsigned; production signing required | Owner approval for unsigned pilot / YES |
+| Previous compatible artifacts and upgrade/rollback acceptance | DEPLOYMENT_CONFIGURATION_REQUIRED / release-operations | Manual versioned update contract retained | Update only / update only |
+
+Runtime helpers corrected only their own Docker executable path, port-inspection assumption, UI timing/encoding and an overly broad React sentinel scan. No product configuration defect was fabricated from those issues. No service wrapper/proxy/signing/TLS/backup decision was implemented. Normal-host tool approval did not change Windows security policy. All campaign backend processes, containers and optional internal networks were stopped/removed; normal uninstall handled installed resources. Campaign runtime/config/storage/log files and temporary helpers were removed after checking exact repository containment. Current release artifacts were retained. The pre-existing machine-wide registration and userData remain deliberately; no campaign installation/registration remains.
+
+Changed production files are limited to four renderer files; one focused desktop test file and these two release-evidence files changed. Backend business logic, Electron main/preload, providers, authentication semantics, migrations, deployment configuration and installer settings are unchanged. Final Phase 6 source contract and Git whitespace checks passed; Docker inventory was empty. No external DB/provider/live customer data, RR-20 execution, commit or push occurred. **7 PASS_RUNTIME / 14 unresolved production gates** remain. **PRODUCTION_RELEASE_GATE = NOT_READY**.
+
+Continuation revalidation confirmed `develop` at `f7e29fc` with only the intended renderer/test/release-evidence changes preserved. The 11 focused tests, desktop typecheck and Phase 6 contract passed again. Fresh archive inspection matched all built files, Diagnostics/export/security markers and the recorded installer/archive hashes; a helper-only Windows path-separator assumption was corrected. Completed production build, packaging and pilot evidence remain valid; no installer or database campaign was repeated. Approved normal-host cleanup removed the final JVM-owned temporary directory after sandbox access was denied, without ACL or security-policy changes. Cancellation of the earlier approval request is not failure evidence. No campaign runtime directory, helper, backend process or Docker container remains.
