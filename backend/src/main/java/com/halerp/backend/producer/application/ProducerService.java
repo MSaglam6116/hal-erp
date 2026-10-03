@@ -69,9 +69,17 @@ public class ProducerService {
 
     @Transactional
     public ProducerResponse updateActive(UUID id, boolean active) {
-        Producer producer = getProducer(id);
+        Producer producer = producerRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ProducerNotFoundException(id));
+        requireCurrentOrganization(producer.getOrganization().getId());
+        if (producer.isActive() == active) return toResponse(producer);
+        boolean before = producer.isActive();
         producer.setActive(active);
-        return toResponse(producerRepository.saveAndFlush(producer));
+        producerRepository.saveAndFlush(producer);
+        auditService.record(producer.getOrganization().getId(), null, AuditEntityType.PRODUCER, id,
+                active ? AuditAction.ACTIVATE : AuditAction.DEACTIVATE,
+                Map.of("fromActive", before, "toActive", active));
+        return toResponse(producer);
     }
     @Transactional
     public ProducerResponse update(UUID id, UpdateProducerRequest request) {

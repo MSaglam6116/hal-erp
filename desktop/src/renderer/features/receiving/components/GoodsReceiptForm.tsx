@@ -24,10 +24,11 @@ interface GoodsReceiptFormProps {
   onSubmit: (payload: UpdateGoodsReceiptRequest) => Promise<GoodsReceiptResponse>
   onSaved: (receipt: GoodsReceiptResponse) => void
   onReload?: () => void
+  isCurrent?: () => boolean
 }
 
 export function GoodsReceiptForm({ mode, organizationId, initialValues, persistedManualRules, loadingLookups,
-  onSubmit, onSaved, onReload }: GoodsReceiptFormProps): React.JSX.Element {
+  onSubmit, onSaved, onReload, isCurrent = () => true }: GoodsReceiptFormProps): React.JSX.Element {
   const [values, setValues] = useState(initialValues)
   const navigate = useNavigate()
   const formRef = useRef<HTMLFormElement>(null)
@@ -57,7 +58,7 @@ export function GoodsReceiptForm({ mode, organizationId, initialValues, persiste
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
-    if (submittingRef.current) return
+    if (submittingRef.current || !isCurrent()) return
     const validationErrors = validateForm(values, selectedProductIds)
     setErrors(validationErrors); setRequestError(null); setConflict(false)
     if (Object.keys(validationErrors).length > 0) return
@@ -73,10 +74,12 @@ export function GoodsReceiptForm({ mode, organizationId, initialValues, persiste
     setSubmitting(true)
     try {
       const saved = await onSubmit(payload)
+      if (!isCurrent()) return
       baseline.current = serialize(values)
       setDirty(false)
       onSaved(saved)
     } catch (caught) {
+      if (!isCurrent()) return
       if (caught instanceof ApiClientError && caught.details.status === 409) setConflict(true)
       setRequestError(requestErrorMessage(caught, mode))
     } finally { submittingRef.current = false; setSubmitting(false) }

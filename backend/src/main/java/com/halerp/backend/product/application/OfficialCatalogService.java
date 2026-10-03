@@ -74,7 +74,8 @@ public class OfficialCatalogService {
                 .orElseThrow(() -> new ProductCatalogException("Resmi katalog cinsi bulunamadı."));
         if (active && (!variant.isActive() || !variant.getProduct().isActive()))
             throw new ProductCatalogException("Resmi katalog kaydı kullanım dışı.");
-        Optional<Product> existing=products.findByOrganizationIdAndOfficialVariantId(organizationId,variantId);
+        // Lock before materializing the managed Product; a later lock cannot refresh an old snapshot.
+        Optional<Product> existing=products.findByOrganizationIdAndOfficialVariantIdForUpdate(organizationId,variantId);
         if (existing.isPresent()) return productService.updateActive(existing.get().getId(),active);
 
         String baseCode=variant.getSourceKey().replace("HKS_TEBLIG:","TBL-").replace(':','-');

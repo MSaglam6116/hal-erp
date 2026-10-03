@@ -18,6 +18,10 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @EntityGraph(attributePaths={"officialVariant","officialVariant.product"})
     List<Product> findAllByOrganizationIdAndOfficialVariantIsNotNull(UUID organizationId);
     Optional<Product> findByOrganizationIdAndOfficialVariantId(UUID organizationId, UUID officialVariantId);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select product from Product product where product.organization.id=:organizationId and product.officialVariant.id=:officialVariantId")
+    Optional<Product> findByOrganizationIdAndOfficialVariantIdForUpdate(
+            @Param("organizationId") UUID organizationId, @Param("officialVariantId") UUID officialVariantId);
     boolean existsByOrganizationIdAndCode(UUID organizationId, String code);
     Optional<Product> findByOrganizationIdAndCode(UUID organizationId, String code);
     List<Product> findAllByOrganizationIdAndCodeIn(UUID organizationId, Collection<String> codes);

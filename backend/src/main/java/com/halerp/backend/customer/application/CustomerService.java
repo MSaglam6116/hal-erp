@@ -69,9 +69,17 @@ public class CustomerService {
     public CustomerRiskResponse updateRisk(UUID id,UpdateCustomerRiskRequest request){return riskService.update(id,request);}
     @Transactional
     public CustomerResponse updateActive(UUID id, boolean active) {
-        Customer customer = getCustomer(id);
+        Customer customer = customerRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new CustomerNotFoundException(id));
+        requireCurrentOrganization(customer.getOrganization().getId());
+        if (customer.isActive() == active) return toResponse(customer);
+        boolean before = customer.isActive();
         customer.setActive(active);
-        return toResponse(customerRepository.saveAndFlush(customer));
+        customerRepository.saveAndFlush(customer);
+        auditService.record(customer.getOrganization().getId(), null, AuditEntityType.CUSTOMER, id,
+                active ? AuditAction.ACTIVATE : AuditAction.DEACTIVATE,
+                Map.of("fromActive", before, "toActive", active));
+        return toResponse(customer);
     }
     @Transactional
     public CustomerResponse update(UUID id, UpdateCustomerRequest request) {

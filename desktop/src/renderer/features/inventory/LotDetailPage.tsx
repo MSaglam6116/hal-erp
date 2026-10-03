@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { identityKey, RouteIdentityGuard, type RouteRequest } from '../definitions/routeIdentity'
 import { RefreshButton } from '../../shared/RefreshButton'
 import { InfoTip } from '../../shared/InfoTip'
 import { KeyFigures } from '../../shared/KeyFigures'
@@ -17,6 +18,9 @@ export function LotDetailPage(): React.JSX.Element {
   const requestedBranchId = searchParams.get('branchId')
   const linkedBranch = requestedBranchId ? currentUser?.accessibleBranches.find(item => item.id === requestedBranchId) ?? null : null
   const branch = requestedBranchId ? linkedBranch : selectedBranch
+  const routeKey = identityKey(lotId, branch?.id, currentUser?.organizationId)
+  const identity = useRef(new RouteIdentityGuard()).current; identity.routeTo(routeKey)
+  const [owner, setOwner] = useState<RouteRequest | null>(null)
   const navigate = useNavigate()
   const [lot, setLot] = useState<LotInventoryResponse | null>(null)
   const [product, setProduct] = useState<BranchInventoryResponse | null>(null)
@@ -25,20 +29,24 @@ export function LotDetailPage(): React.JSX.Element {
 
   const load = useCallback(async () => {
     if (!branch || !lotId) return
+    const request = identity.request(routeKey); setOwner(null)
     setLoading(true); setError(null); setLot(null); setProduct(null)
     try {
       const [lotResponse, inventoryRows] = await Promise.all([
         inventoryApi.getLotInventory(lotId), inventoryApi.getBranchInventory(branch.id)
       ])
+      if (!request.isCurrent() || lotResponse.lotId !== lotId) return
       if (lotResponse.branchId !== branch.id) { navigate('/app/inventory', { replace: true }); return }
       setLot(lotResponse)
+      setOwner(request)
       setProduct(inventoryRows.find(row => row.productId === lotResponse.productId && row.unit === lotResponse.unit) ?? null)
-    } catch (caught) { setError(errorMessage(caught, 'Lot bilgisi yüklenemedi.')) }
-    finally { setLoading(false) }
-  }, [branch, lotId, navigate])
+    } catch (caught) { if (request.isCurrent()) setError(errorMessage(caught, 'Lot bilgisi yüklenemedi.')) }
+    finally { if (request.isCurrent()) setLoading(false) }
+  }, [branch, lotId, navigate, identity, routeKey])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { identity.routeTo(routeKey); void load(); return () => identity.routeTo(undefined) }, [load, identity, routeKey])
   if (!branch) return <div className="feature-page"><div className="empty-state table-card"><strong>{requestedBranchId ? 'Bağlantıdaki şubeye erişim yetkiniz bulunmuyor.' : 'Stok için erişilebilir şube bulunmuyor.'}</strong></div></div>
+  if (lot && !owner?.isCurrent()) return <div className="loading-state page-loading">Lot bakiyesi yükleniyor…</div>
   return <div className="feature-page">
     <header className="page-header"><div><p className="eyebrow">Lot Detayı</p><div className="title-row"><h1>{lot?.lotNumber ?? 'Lot'}</h1><RefreshButton onClick={() => void load()} loading={loading} /><InfoTip align="start" text="Lot bakiyesi mal kabul, satış ve iade hareketlerine göre hesaplanır. Bu ekrandan miktar, durum veya FIFO sırası değiştirilemez." /></div><p>{branch.code} · {branch.name}</p></div>
       <div className="toolbar-actions"><Link className="secondary-link" to={product ? `/app/inventory/products/${product.productId}?unit=${product.unit}&branchId=${branch.id}` : '/app/inventory'}>{product ? 'Ürün Stoğuna Dön' : 'Stok Listesine Dön'}</Link></div></header>

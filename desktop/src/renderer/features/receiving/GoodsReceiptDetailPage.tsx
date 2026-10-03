@@ -2,7 +2,8 @@ import { useSubmissionLock } from '../../shared/useSubmissionLock'
 import { PrintSignatures } from '../../shared/PrintSignatures'
 import { ExportMenu } from '../../shared/ExportMenu'
 import { PrintLetterhead } from '../../shared/PrintLetterhead'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { identityKey, RouteIdentityGuard, type RouteRequest } from '../definitions/routeIdentity'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
@@ -22,6 +23,9 @@ type PendingAction = 'complete' | 'cancel' | 'reverse' | null
 export function GoodsReceiptDetailPage(): React.JSX.Element {
   const { receiptId } = useParams()
   const { currentUser, selectedBranch } = useAuth()
+  const routeKey = identityKey(receiptId, currentUser?.organizationId, selectedBranch?.id)
+  const identity = useRef(new RouteIdentityGuard()).current; identity.routeTo(routeKey)
+  const [owner, setOwner] = useState<RouteRequest | null>(null)
   const navigate = useNavigate()
   const [receipt, setReceipt] = useState<GoodsReceiptResponse | null>(null)
   const [producers, setProducers] = useState<ProducerResponse[]>([])
@@ -34,6 +38,8 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
 
   const load = useCallback(async () => {
     if (!receiptId || !currentUser) return
+    const request = identity.request(routeKey)
+    setReceipt(null); setOwner(null); setProducers([]); setProducts([]); setPendingAction(null); setActing(false)
     setLoading(true)
     setError(null)
     try {
@@ -42,20 +48,22 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
         receivingApi.listProducers(currentUser.organizationId),
         receivingApi.listProducts(currentUser.organizationId)
       ])
+      if (!request.isCurrent() || receiptData.id !== receiptId) return
       setReceipt(receiptData)
+      setOwner(request)
       setProducers(producerData)
       setProducts(productData)
     } catch (caught) {
-      setError(detailError(caught))
+      if (request.isCurrent()) setError(detailError(caught))
     } finally {
-      setLoading(false)
+      if (request.isCurrent()) setLoading(false)
     }
-  }, [receiptId, currentUser])
+  }, [receiptId, currentUser, identity, routeKey, setActing])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { identity.routeTo(routeKey); void load(); return () => identity.routeTo(undefined) }, [load, identity, routeKey])
   useEffect(() => {
-    if (receipt && selectedBranch && receipt.branchId !== selectedBranch.id) navigate('/app/receiving', { replace: true })
-  }, [receipt, selectedBranch, navigate])
+    if (owner?.isCurrent() && receipt && receipt.id === receiptId && selectedBranch && receipt.branchId !== selectedBranch.id) navigate('/app/receiving', { replace: true })
+  }, [receipt, receiptId, owner, selectedBranch, navigate])
 
   const producerName = useMemo(() => producers.find(producer => producer.id === receipt?.producerId)?.name, [producers, receipt])
   const productMap = useMemo(() => new Map(products.map(product => [product.id, product])), [products])
@@ -64,7 +72,8 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
   if (!receiptId) return <Navigate to="/app/receiving" replace />
 
   async function executeAction(): Promise<void> {
-    if (!receipt || !pendingAction || acting) return
+    if (!receiptId || receipt?.id !== receiptId || !owner?.isCurrent() || receipt.branchId !== selectedBranch?.id || !pendingAction || acting) return
+    const request = owner
     if (!setActing(true)) return
     setError(null)
     setSuccess(null)
@@ -72,6 +81,7 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
       if (pendingAction === 'complete') await receivingApi.completeReceipt(receipt.id)
       else if (pendingAction === 'cancel') await receivingApi.cancelReceipt(receipt.id)
       else await receivingApi.reverseReceipt(receipt.id)
+      if (!request.isCurrent()) return
       if (pendingAction === 'complete') notify.success('Mal kabul tamamlandı. Lotlar ve stok hareketleri oluşturuldu.')
       else if (pendingAction === 'cancel') notify.success('Mal kabul iptal edildi.')
       if (pendingAction === 'reverse') {
@@ -80,14 +90,13 @@ export function GoodsReceiptDetailPage(): React.JSX.Element {
       setPendingAction(null)
       await load()
     } catch (caught) {
-      setError(actionError(caught, pendingAction))
-      setPendingAction(null)
+      if (request.isCurrent()) { setError(actionError(caught, pendingAction)); setPendingAction(null) }
     } finally {
-      setActing(false)
+      if (request.isCurrent()) setActing(false)
     }
   }
 
-  if (loading && !receipt) return <div className="loading-state page-loading">Mal kabul yükleniyor…</div>
+  if ((loading && !receipt) || (receipt && (receipt.id !== receiptId || !owner?.isCurrent() || receipt.branchId !== selectedBranch.id))) return <div className="loading-state page-loading">Mal kabul yükleniyor…</div>
 
   return (
     <div className="feature-page">

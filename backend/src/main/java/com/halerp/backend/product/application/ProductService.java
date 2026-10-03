@@ -91,7 +91,8 @@ public class ProductService {
 
     @Transactional
     public ProductResponse updateActive(UUID id, boolean active) {
-        Product product = getProduct(id);
+        Product product = productRepository.findByIdForUpdate(id).orElseThrow(() -> new ProductNotFoundException(id));
+        requireCurrentOrganization(product.getOrganization().getId());
         if(product.isActive()==active)return toResponse(product);
         boolean before=product.isActive();
         product.setActive(active);

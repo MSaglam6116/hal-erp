@@ -20,14 +20,14 @@ class OperationalNotificationServiceAuthorizationTests {
             when(current.organizationId()).thenReturn(organizationId);
             when(current.userId()).thenReturn(userId);
             when(current.hasRole(role)).thenReturn(true);
-            when(repository.find(any(), any(), anyBoolean(), anyBoolean(), any(), any(), any())).thenReturn(Page.empty());
+            when(repository.find(any(), any(), anyBoolean(), anyBoolean(), any(), any(), any(), any())).thenReturn(Page.empty());
 
-            new OperationalNotificationService(repository, current).list(null, null, 0, 25);
+            new OperationalNotificationService(repository, current, new com.halerp.backend.customer.application.CustomerRiskBusinessDate(java.time.Clock.systemUTC())).list(null, null, 0, 25);
 
             boolean customerReadable = role == UserRole.ORG_ADMIN || role == UserRole.MANAGER
                     || role == UserRole.SALES || role == UserRole.CASHIER;
             verify(repository).find(eq(organizationId), eq(userId), eq(customerReadable),
-                    eq(role == UserRole.ORG_ADMIN), isNull(), isNull(), any());
+                    eq(role == UserRole.ORG_ADMIN), isNull(), isNull(), any(java.time.LocalDate.class), any());
         }
     }
 }

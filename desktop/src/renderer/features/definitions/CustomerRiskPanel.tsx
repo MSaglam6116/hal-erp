@@ -13,7 +13,7 @@ export function RiskBadge({ status }: { status: CustomerRiskStatus }): React.JSX
   return <span className={`risk-badge risk-${status.toLowerCase()}`}>{labels[status]}</span>
 }
 
-export function CustomerRiskPanel({ customer, mutable, onUpdated }: { customer: CustomerResponse; mutable: boolean; onUpdated: (risk: CustomerResponse['risk']) => void }): React.JSX.Element {
+export function CustomerRiskPanel({ customer, mutable, onUpdated, isCurrent }: { customer: CustomerResponse; mutable: boolean; onUpdated: (risk: CustomerResponse['risk']) => void; isCurrent: () => boolean }): React.JSX.Element {
   const [editing, setEditing] = useState(false)
   const [pending, setPending] = useState<'block' | 'unblock' | null>(null)
   const [busy, setBusy] = useState(false)
@@ -28,6 +28,7 @@ export function CustomerRiskPanel({ customer, mutable, onUpdated }: { customer: 
   function openEditor(): void { setForm(formFrom(customer.risk)); setError(null); setEditing(true) }
   function cancelEditor(): void { setForm(formFrom(customer.risk)); setPending(null); setError(null); setEditing(false) }
   async function save(confirmed = false): Promise<void> {
+    if (!isCurrent() || busy) return
     if (form.status !== 'NORMAL' && !form.reason?.trim()) { setError('Uyarı veya blok durumu için sebep zorunludur.'); return }
     if (form.validFrom && form.validTo && form.validFrom > form.validTo) { setError('Başlangıç tarihi bitiş tarihinden sonra olamaz.'); return }
     if (!confirmed) {
@@ -37,9 +38,10 @@ export function CustomerRiskPanel({ customer, mutable, onUpdated }: { customer: 
     setBusy(true); setError(null)
     try {
       const risk = await definitionsApi.updateCustomerRisk(customer.id, { ...form, reason: form.status === 'NORMAL' ? null : form.reason?.trim() || null, validFrom: form.status === 'NORMAL' ? null : form.validFrom, validTo: form.status === 'NORMAL' ? null : form.validTo })
+      if (!isCurrent()) return
       setForm(formFrom(risk)); onUpdated(risk); setEditing(false)
-    } catch (caught) { setError(errorMessage(caught, 'Risk durumu güncellenemedi.')) }
-    finally { setBusy(false) }
+    } catch (caught) { if (isCurrent()) setError(errorMessage(caught, 'Risk durumu güncellenemedi.')) }
+    finally { if (isCurrent()) setBusy(false) }
   }
 
   const risk = customer.risk

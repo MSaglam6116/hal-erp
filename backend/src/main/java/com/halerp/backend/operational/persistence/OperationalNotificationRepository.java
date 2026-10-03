@@ -12,7 +12,7 @@ public interface OperationalNotificationRepository extends Repository<Operationa
     c.name AS message,'CUSTOMER' AS source_type,c.id AS source_id,p.updated_at AS occurred_at
    FROM customer_risk_profiles p JOIN customers c ON c.id=p.customer_id
    WHERE :includeRisk AND p.organization_id=:organizationId AND p.status IN ('WARNING','BLOCKED')
-    AND (p.valid_from IS NULL OR p.valid_from<=CURRENT_DATE) AND (p.valid_to IS NULL OR p.valid_to>=CURRENT_DATE)
+    AND (p.valid_from IS NULL OR p.valid_from<=CAST(:businessDate AS date)) AND (p.valid_to IS NULL OR p.valid_to>=CAST(:businessDate AS date))
    UNION ALL
    SELECT 'OVERDUE_REMINDER','WARNING','Gecikmiş hatırlatma',r.title,'REMINDER',r.id,r.due_at
    FROM operational_reminders r WHERE r.organization_id=:organizationId AND r.assigned_to_user_id=:userId
@@ -26,7 +26,7 @@ public interface OperationalNotificationRepository extends Repository<Operationa
    SELECT CASE p.status WHEN 'BLOCKED' THEN 'CUSTOMER_BLOCKED' ELSE 'CUSTOMER_WARNING' END category,
     CASE p.status WHEN 'BLOCKED' THEN 'CRITICAL' ELSE 'WARNING' END severity
    FROM customer_risk_profiles p WHERE :includeRisk AND p.organization_id=:organizationId AND p.status IN ('WARNING','BLOCKED')
-    AND (p.valid_from IS NULL OR p.valid_from<=CURRENT_DATE) AND (p.valid_to IS NULL OR p.valid_to>=CURRENT_DATE)
+    AND (p.valid_from IS NULL OR p.valid_from<=CAST(:businessDate AS date)) AND (p.valid_to IS NULL OR p.valid_to>=CAST(:businessDate AS date))
    UNION ALL
    SELECT 'OVERDUE_REMINDER','WARNING' FROM operational_reminders r WHERE r.organization_id=:organizationId
     AND (:organizationAdmin OR r.branch_id IS NULL OR EXISTS (SELECT 1 FROM user_branch_access uba WHERE uba.user_id=:userId AND uba.branch_id=r.branch_id))
@@ -34,5 +34,5 @@ public interface OperationalNotificationRepository extends Repository<Operationa
   ) n WHERE (CAST(:category AS text) IS NULL OR n.category=CAST(:category AS text))
     AND (CAST(:severity AS text) IS NULL OR n.severity=CAST(:severity AS text))
   """,nativeQuery=true)
- Page<OperationalNotificationProjection> find(@Param("organizationId")UUID organizationId,@Param("userId")UUID userId,@Param("includeRisk")boolean includeRisk,@Param("organizationAdmin")boolean organizationAdmin,@Param("category")String category,@Param("severity")String severity,Pageable pageable);
+ Page<OperationalNotificationProjection> find(@Param("organizationId")UUID organizationId,@Param("userId")UUID userId,@Param("includeRisk")boolean includeRisk,@Param("organizationAdmin")boolean organizationAdmin,@Param("category")String category,@Param("severity")String severity,@Param("businessDate")java.time.LocalDate businessDate,Pageable pageable);
 }
