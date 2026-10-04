@@ -2,12 +2,20 @@ package com.halerp.backend.einvoice.integration.soap;
 
 import com.halerp.backend.einvoice.application.port.EInvoiceProviderPort;
 import com.halerp.backend.einvoice.integration.security.EInvoiceCredentials;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.function.Function;
 
+/**
+ * Izibiz is wired up but turned off by default while HAL ERP is still finalising the integrator
+ * selection. Activate with {@code halerp.einvoice.provider=izibiz}; the default {@code mock}
+ * adapter stays active otherwise so Sale -> e-document flows keep working end-to-end for the
+ * customer demo without touching GIB.
+ */
 @Component
+@ConditionalOnProperty(name = "halerp.einvoice.provider", havingValue = "izibiz")
 public class IzibizEInvoiceAdapter implements EInvoiceProviderPort {
     private final IzibizSoapClient client;
     private final IzibizSessionCache sessionCache;

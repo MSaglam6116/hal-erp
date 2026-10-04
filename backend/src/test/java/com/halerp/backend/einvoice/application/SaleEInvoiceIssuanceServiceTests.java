@@ -37,7 +37,8 @@ class SaleEInvoiceIssuanceServiceTests {
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final SaleEInvoiceIssuanceService service = new SaleEInvoiceIssuanceService(
             saleRepository, accountRepository, submissionRepository, taxpayerService, submissionService,
-            numberAllocator, currentUser);
+            numberAllocator, currentUser, new org.springframework.beans.factory.support.StaticListableBeanFactory()
+                    .getBeanProvider(com.halerp.backend.einvoice.application.MockEInvoiceAccountSeeder.class));
 
     private final UUID organizationId = UUID.randomUUID();
     private final UUID saleId = UUID.randomUUID();

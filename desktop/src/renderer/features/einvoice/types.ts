@@ -29,3 +29,52 @@ export interface EInvoiceRoutingDecision {
   saleId: string; customerVkn: string; documentType: EInvoiceDocumentType; taxpayerRegistered: boolean
   gibAlias: string | null; gibTitle: string | null
 }
+
+export interface InvoicePreviewParty {
+  name: string; taxNumber: string | null; taxOffice: string | null
+  tradeRegistryNumber: string | null; mersisNumber: string | null
+  address: string | null; district: string | null; city: string | null; country: string | null
+  phone: string | null; email: string | null; website: string | null
+}
+
+export interface InvoicePreviewLine {
+  rowNumber: number; productCode: string | null; productName: string
+  quantity: string; unit: string; unitPrice: string
+  grossAmount: string; vatRate: string; vatAmount: string
+  lineTotalInclVat: string; notes: string | null
+}
+
+export interface InvoicePreviewTaxBreakdown { vatRate: string; taxableAmount: string; taxAmount: string }
+
+export interface InvoicePreviewTotals {
+  lineExtensionAmount: string; commissionTotal: string; marketFeeTotal: string
+  serviceFeeTotal: string; otherChargeTotal: string; allowanceTotal: string
+  taxExclusiveAmount: string; taxTotal: string; taxInclusiveAmount: string; payableAmount: string
+}
+
+export interface InvoicePreviewCharge {
+  code: string; name: string; chargeType: string; calculationType: string; effect: string
+  rate: string | null; fixedAmount: string | null; baseAmount: string | null
+  amount: string; signedAmount: string
+}
+
+export interface SaleInvoicePreview {
+  saleId: string
+  invoiceNumber: string
+  ettn: string
+  issueDate: string
+  issueTime: string
+  documentType: EInvoiceDocumentType
+  scenario: string
+  invoiceTypeCode: string
+  currencyCode: string
+  seller: InvoicePreviewParty
+  buyer: InvoicePreviewParty
+  lines: InvoicePreviewLine[]
+  taxBreakdown: InvoicePreviewTaxBreakdown[]
+  totals: InvoicePreviewTotals
+  commissionAndFees: InvoicePreviewCharge[]
+  amountInWords: string
+  notes: string[]
+  mockProvider: boolean
+}

@@ -156,6 +156,9 @@ class PreHksRemediationPostgresTests {
         var flyway = Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).target("43").load();
         assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("38");
         assertThat(flyway.migrate().migrationsExecuted).isEqualTo(5);
+        // The real V54 migration is outside this test's target range; re-add the one column it
+        // introduces so the "no business row changed" snapshot comparison stays apples-to-apples.
+        jdbc.execute("alter table " + schema + ".products add column default_vat_rate numeric(5,2) not null default 20.00");
         upgradeAfter = snapshotBusinessTables();
         assertThat(upgradeAfter).isEqualTo(upgradeBefore);
         assertThat(jdbc.queryForObject("select count(*) from " + schema + ".create_submissions", Long.class)).isZero();
@@ -190,6 +193,9 @@ class PreHksRemediationPostgresTests {
         jdbc.execute("alter table " + schema + ".lots add column acquisition_type varchar(20) not null default 'PURCHASE'");
         jdbc.execute("alter table " + schema + ".lots add column consignment_receipt_id uuid");
         jdbc.execute("alter table " + schema + ".lots add column consignment_receipt_item_id uuid");
+        // V54 added products.default_vat_rate. Mirror that one column in advance so the
+        // current Product entity's INSERT/SELECT path still binds against this V38-pinned schema.
+        jdbc.execute("alter table " + schema + ".products add column default_vat_rate numeric(5,2) not null default 20.00");
     }
 
     private void removeV40CompatibilityColumnsBeforeMigration() {
@@ -199,6 +205,7 @@ class PreHksRemediationPostgresTests {
         jdbc.execute("alter table " + schema + ".branches drop column default_business_mode");
         jdbc.execute("alter table " + schema + ".branches drop column operating_mode_policy");
         jdbc.execute("alter table " + schema + ".goods_receipts drop column inbound_shipment_draft_id");
+        jdbc.execute("alter table " + schema + ".products drop column default_vat_rate");
     }
 
     @Test void populatedV38UpgradeToV43PreservesEveryExistingBusinessRow() {

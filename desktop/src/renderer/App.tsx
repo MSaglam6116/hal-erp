@@ -65,6 +65,7 @@ import { HksReadOnlyPage } from './features/hks/HksReadOnlyPage'
 import { HksNotificationQueuePage } from './features/hks/HksNotificationQueuePage'
 import { HksIncomingPage } from './features/hks/HksIncomingPage'
 import { EInvoiceTestPage } from './features/einvoice/EInvoiceTestPage'
+import { SaleInvoicePreviewPage } from './features/einvoice/SaleInvoicePreviewPage'
 
 export default function App(): React.JSX.Element {
   const { authenticated } = useAuth()
@@ -88,6 +89,7 @@ export default function App(): React.JSX.Element {
         <Route path="sales/new" element={<NewSalePage />} />
         <Route path="sales/:saleId" element={<SaleDetailPage />} />
         <Route path="sales/:saleId/edit" element={<EditSalePage />} />
+        <Route path="sales/:saleId/invoice-preview" element={<SaleInvoicePreviewPage />} />
         <Route path="inventory" element={<InventoryListPage />} />
         <Route path="inventory/summary" element={<InventoryOperationSummaryPage />} />
         <Route path="inventory/movements" element={<InventoryMovementsPage />} />

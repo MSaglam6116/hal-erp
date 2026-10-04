@@ -14,10 +14,12 @@ import com.halerp.backend.sale.domain.Sale;
 import com.halerp.backend.sale.domain.SaleStatus;
 import com.halerp.backend.sale.persistence.SaleRepository;
 import com.halerp.backend.shared.security.CurrentUser;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -37,17 +39,20 @@ public class SaleEInvoiceIssuanceService {
     private final EInvoiceSubmissionService submissionService;
     private final EInvoiceNumberAllocator numberAllocator;
     private final CurrentUser currentUser;
+    private final ObjectProvider<MockEInvoiceAccountSeeder> mockAccountSeeder;
 
     public SaleEInvoiceIssuanceService(SaleRepository saleRepository, EInvoiceAccountRepository accountRepository,
                                        EInvoiceSubmissionRepository submissionRepository,
                                        EInvoiceTaxpayerService taxpayerService,
                                        EInvoiceSubmissionService submissionService,
-                                       EInvoiceNumberAllocator numberAllocator, CurrentUser currentUser) {
+                                       EInvoiceNumberAllocator numberAllocator, CurrentUser currentUser,
+                                       ObjectProvider<MockEInvoiceAccountSeeder> mockAccountSeeder) {
         this.saleRepository = saleRepository;
         this.accountRepository = accountRepository;
         this.submissionRepository = submissionRepository;
         this.taxpayerService = taxpayerService;
         this.submissionService = submissionService;
+        this.mockAccountSeeder = mockAccountSeeder;
         this.numberAllocator = numberAllocator;
         this.currentUser = currentUser;
     }
@@ -55,7 +60,7 @@ public class SaleEInvoiceIssuanceService {
     /** Read-only preview: which path this sale's customer would route through, without sending anything. */
     public EInvoiceRoutingDecisionResponse decide(UUID saleId) {
         Sale sale = getSale(saleId);
-        EInvoiceAccount account = defaultAccount();
+        EInvoiceAccount account = defaultAccountFor(sale);
         String identifier = customerIdentifier(sale.getCustomer());
         EInvoiceTaxpayerCheck check = taxpayerService.check(account, identifier);
         return toRoutingResponse(saleId, identifier, check);
@@ -73,13 +78,20 @@ public class SaleEInvoiceIssuanceService {
                 .ifPresent(existing -> { throw new EInvoiceConfigurationConflictException(
                         "Bu satış için zaten bir e-belge gönderimi mevcut (" + existing.getInvoiceNumber() + ")"); });
 
+        // In mock-provider mode the caller does not supply UBL-TR content; a one-byte placeholder is
+        // enough to keep EInvoiceSubmission's non-null validation happy and the mock adapter never
+        // looks at it. A real integrator adapter requires a well-formed UBL-TR document instead.
         byte[] content;
-        try { content = Base64.getDecoder().decode(contentBase64); }
-        catch (IllegalArgumentException exception) {
-            throw new EInvoiceInvalidRequestException("Invoice content must be valid Base64");
+        if (contentBase64 == null || contentBase64.isBlank()) {
+            content = new byte[]{0};
+        } else {
+            try { content = Base64.getDecoder().decode(contentBase64); }
+            catch (IllegalArgumentException exception) {
+                throw new EInvoiceInvalidRequestException("Invoice content must be valid Base64");
+            }
         }
 
-        EInvoiceAccount account = defaultAccount();
+        EInvoiceAccount account = defaultAccountFor(sale);
         String identifier = customerIdentifier(sale.getCustomer());
         EInvoiceTaxpayerCheck check = taxpayerService.check(account, identifier);
         EInvoiceDocumentType documentType = check.isRegistered() ? EInvoiceDocumentType.EFATURA : EInvoiceDocumentType.EARSIV;
@@ -94,10 +106,20 @@ public class SaleEInvoiceIssuanceService {
                 receiverAlias, content);
     }
 
-    private EInvoiceAccount defaultAccount() {
-        return accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(currentUser.organizationId())
-                .orElseThrow(() -> new EInvoiceInvalidRequestException(
-                        "Etkin bir İzibiz hesabı yapılandırılmamış. Önce İzibiz hesabını oluşturup etkinleştirin."));
+    private EInvoiceAccount defaultAccountFor(Sale sale) {
+        Optional<EInvoiceAccount> existing = accountRepository
+                .findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(currentUser.organizationId());
+        if (existing.isPresent()) return existing.get();
+        MockEInvoiceAccountSeeder seeder = mockAccountSeeder.getIfAvailable();
+        if (seeder != null) {
+            // Mock-provider mode: lazily materialise a placeholder account so demos work without a
+            // separate "set up İzibiz account" step. A real integrator provider leaves the seeder bean
+            // disabled, so the operator still has to configure a live account first.
+            return seeder.ensureAccountFor(currentUser.organization(),
+                    sale == null ? null : sale.getCompany().getTaxNumber());
+        }
+        throw new EInvoiceInvalidRequestException(
+                "Etkin bir e-Fatura hesabı yapılandırılmamış. Önce hesabı oluşturup etkinleştirin.");
     }
 
     private Sale getSale(UUID saleId) {

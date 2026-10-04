@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { ConfirmDialog } from '../../shared/ConfirmDialog'
 import { InfoTip } from '../../shared/InfoTip'
@@ -18,10 +19,6 @@ const statusTone: Record<string, StatusTone> = {
 }
 const documentTypeLabel: Record<string, string> = { EFATURA: 'e-Fatura', EARSIV: 'e-Arşiv' }
 
-function toBase64(text: string): string {
-  return btoa(String.fromCharCode(...new TextEncoder().encode(text)))
-}
-
 /** Embedded in SaleDetailPage for a COMPLETED sale: detects e-Fatura vs e-Arşiv and issues it. */
 export function SaleEInvoiceSection({ saleId }: { saleId: string }): React.JSX.Element {
   const notify = useNotify()
@@ -31,7 +28,6 @@ export function SaleEInvoiceSection({ saleId }: { saleId: string }): React.JSX.E
   const [error, setError] = useState('')
   const [showIssue, setShowIssue] = useState(false)
   const [showCancel, setShowCancel] = useState(false)
-  const [contentXml, setContentXml] = useState('')
   const [cancelReason, setCancelReason] = useState('')
 
   useEffect(() => {
@@ -52,8 +48,11 @@ export function SaleEInvoiceSection({ saleId }: { saleId: string }): React.JSX.E
   async function issue(): Promise<void> {
     setBusy(true); setError('')
     try {
-      const saved = await einvoiceApi.issueForSale(saleId, toBase64(contentXml))
-      setSubmission(saved); setShowIssue(false); setContentXml('')
+      // Mock-provider mode: the backend fills in a placeholder content block. When a real
+      // integrator adapter is wired up, HAL ERP will have to generate the UBL-TR document from the
+      // Sale and pass it here instead.
+      const saved = await einvoiceApi.issueForSale(saleId, null)
+      setSubmission(saved); setShowIssue(false)
       notify[saved.status === 'FAILED' || saved.status === 'RETRY_WAIT' ? 'error' : 'success'](
         saved.status === 'RETRY_WAIT' ? `Gönderim başarısız: ${saved.lastErrorMessage ?? ''}`
           : `${documentTypeLabel[saved.documentType]} olarak kesildi (${saved.invoiceNumber}).`)
@@ -81,7 +80,7 @@ export function SaleEInvoiceSection({ saleId }: { saleId: string }): React.JSX.E
   if (submission === undefined) return <></>
   return (
     <section className="form-card detail-section">
-      <div className="section-heading"><div><h2>E-Belge<InfoTip text="Müşterinin VKN'si GİB e-Fatura mükellef kaydına göre sorgulanır; kayıtlıysa e-Fatura, değilse e-Arşiv olarak kesilir." /></h2></div></div>
+      <div className="section-heading"><div><h2>E-Belge<InfoTip text="Müşterinin VKN'si GİB e-Fatura mükellef kaydına göre sorgulanır; kayıtlıysa e-Fatura, değilse e-Arşiv olarak kesilir. Şimdilik entegratör bağlı değil; önizleme gerçek veriden üretilir." /></h2></div></div>
       {error && <p className="field-error">{error}</p>}
       {!submission && <>
         {decision && <p>Bu satış müşterisi ({decision.customerVkn}) → <strong>{documentTypeLabel[decision.documentType]}</strong> olarak kesilecek
@@ -97,17 +96,17 @@ export function SaleEInvoiceSection({ saleId }: { saleId: string }): React.JSX.E
         {submission.gibStatusDescription && <p>{submission.gibStatusCode ? `${submission.gibStatusCode} · ` : ''}{submission.gibStatusDescription}</p>}
         {submission.sentAt && <p>Gönderildi: {formatDateTime(submission.sentAt)}</p>}
         <div className="form-actions" style={{ justifyContent: 'flex-start' }}>
+          <Link className="secondary-button" to={`/app/sales/${saleId}/invoice-preview`}>Faturayı Görüntüle / PDF</Link>
           <button className="secondary-button" type="button" disabled={busy} onClick={() => void refreshStatus()}>Durumu Doğrula</button>
           {submission.documentType === 'EARSIV' && submission.status === 'SUCCESS' &&
             <button className="danger-button" type="button" disabled={busy} onClick={() => setShowCancel(true)}>Faturayı İptal Et</button>}
         </div>
       </>}
 
-      {showIssue && <ConfirmDialog title="Fatura Kes" confirmLabel="Kes ve Gönder" busy={busy}
+      {showIssue && <ConfirmDialog title="Fatura Kes" confirmLabel="Kes" busy={busy}
         onClose={() => setShowIssue(false)} onConfirm={() => void issue()}>
         <p>Fatura tipi (e-Fatura/e-Arşiv) müşterinin GİB kaydına göre otomatik seçilir.</p>
-        <label className="field">Fatura içeriği (UBL-TR XML)<textarea rows={8} value={contentXml} onChange={event => setContentXml(event.target.value)} /></label>
-        <p>HAL ERP henüz UBL-TR içeriğini satış verisinden otomatik üretmiyor; içeriği buraya yapıştırın.</p>
+        <p>Entegratör henüz bağlı değil — mock sağlayıcı başarılı yanıt dönecek ve fatura önizlemesi satış verisinden oluşturulacak. İmzalama ve GİB'e gönderim yapılmayacak.</p>
       </ConfirmDialog>}
 
       {showCancel && <ConfirmDialog title="e-Arşiv faturayı iptal et" confirmLabel="İptal Et" danger busy={busy}

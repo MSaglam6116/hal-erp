@@ -1,5 +1,5 @@
 import { apiRequest } from '../../api/client'
-import type { EInvoiceAccount, EInvoiceConnectionTest, EInvoiceInvoiceRecord, EInvoiceRoutingDecision, EInvoiceSubmission } from './types'
+import type { EInvoiceAccount, EInvoiceConnectionTest, EInvoiceInvoiceRecord, EInvoiceRoutingDecision, EInvoiceSubmission, SaleInvoicePreview } from './types'
 
 interface Credentials { username: string; password: string }
 
@@ -25,7 +25,8 @@ export const einvoiceApi = {
     method: 'POST', body: JSON.stringify({ reason })
   }),
   routingDecision: (saleId: string) => apiRequest<EInvoiceRoutingDecision>(`/api/einvoice/sales/${saleId}/routing-decision`),
-  issueForSale: (saleId: string, contentBase64: string) => apiRequest<EInvoiceSubmission>(`/api/einvoice/sales/${saleId}/issue`, {
+  issueForSale: (saleId: string, contentBase64: string | null) => apiRequest<EInvoiceSubmission>(`/api/einvoice/sales/${saleId}/issue`, {
     method: 'POST', body: JSON.stringify({ contentBase64 })
-  })
+  }),
+  invoicePreview: (saleId: string) => apiRequest<SaleInvoicePreview>(`/api/einvoice/sales/${saleId}/invoice-preview`)
 }
