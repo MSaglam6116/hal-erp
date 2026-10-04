@@ -65,14 +65,24 @@ public class ImportRowValidator {
             String email = empty(d.get("email")); if (email != null && !InputRules.isValidEmail(email)) throw invalid("email geçersiz.");
             String phone = empty(d.get("phone")); if (phone != null && !InputRules.isValidPhone(phone)) throw invalid("phone geçersiz.");
             for (String key : List.of("name", "tax_office", "city", "district", "address")) if (!InputRules.isSafeText(d.get(key))) throw invalid(key + " geçersiz karakterler içeriyor.");
-            if (customer) CustomerType.valueOf(required(d.get("type"), "type").toUpperCase(Locale.ROOT));
-            else ProducerType.valueOf(required(d.get("type"), "type").toUpperCase(Locale.ROOT));
+            validatePartyType(d.get("type"), customer);
         }
         List<UUID> matches = lookup==null?(customer ? customerMatches(org, nationalId, taxNumber, opening ? null : d.get("name"))
                 : producerMatches(org, nationalId, taxNumber, opening ? null : d.get("name"))):lookup.matches(customer,nationalId,taxNumber,opening?null:d.get("name"));
         if (matches.size() > 1) return Validation.invalid("Kimlik bilgileri birden fazla kayıtla eşleşiyor.");
         if (opening) return matches.isEmpty() ? Validation.invalid("Hesap sahibi bulunamadı.") : Validation.valid(matches.getFirst());
         return matches.isEmpty() ? Validation.valid(null) : Validation.matched(matches.getFirst(), "Aynı kimlik veya adla kayıt bulundu; eşleştir, atla veya açıkça yeni oluştur kararı verin.");
+    }
+
+    private static void validatePartyType(String value, boolean customer) {
+        String type = required(value, "type").toUpperCase(Locale.ROOT);
+        try {
+            if (customer) CustomerType.valueOf(type);
+            else ProducerType.valueOf(type);
+        } catch (IllegalArgumentException exception) {
+            String shownValue = type.length() <= 40 ? type : type.substring(0, 40) + "…";
+            throw invalid("type alanındaki '" + shownValue + "' değeri geçersiz. Bireysel için INDIVIDUAL, şirket için COMPANY kullanın.");
+        }
     }
 
     private Validation product(UUID org, Map<String, String> d,Lookup lookup) {

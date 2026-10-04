@@ -238,6 +238,7 @@ export function EInvoiceTestPage(): React.JSX.Element {
 
       {showCreateAccount && <ConfirmDialog title="Yeni İzibiz test hesabı" confirmLabel="Oluştur" busy={busy}
         onClose={() => setShowCreateAccount(false)} onConfirm={() => void createAccount()}>
+        {error && <div className="page-error" role="alert">{error}</div>}
         <div className="form-grid">
           <label className="field">Etiket<input autoFocus value={label} onChange={event => setLabel(event.target.value)} /></label>
           <label className="field">Ortam notu<input value={profile} onChange={event => setProfile(event.target.value)} placeholder="TEST" /></label>
@@ -251,6 +252,7 @@ export function EInvoiceTestPage(): React.JSX.Element {
 
       {showRotate && selectedAccount && <ConfirmDialog title={`${selectedAccount.label} · kimlik bilgilerini güncelle`}
         confirmLabel="Güncelle" busy={busy} onClose={() => setShowRotate(false)} onConfirm={() => void rotate()}>
+        {error && <div className="page-error" role="alert">{error}</div>}
         <label className="field">İzibiz kullanıcı adı<input autoFocus value={username} onChange={event => setUsername(event.target.value)} /></label>
         <label className="field">İzibiz şifresi<PasswordInput value={password} onChange={event => setPassword(event.target.value)} /></label>
       </ConfirmDialog>}

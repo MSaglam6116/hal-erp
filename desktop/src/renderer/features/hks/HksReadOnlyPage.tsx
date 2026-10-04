@@ -188,9 +188,11 @@ export function HksReadOnlyPage(): React.JSX.Element {
     </>}
 
     {showCreate && <ConfirmDialog title="Yeni HKS hesabı" confirmLabel="Güvenli Kaydet" busy={busy} onClose={() => { clearSecrets(); setLabel(''); setProfile(''); setShowCreate(false) }} onConfirm={() => void create()}>
+      {error && <div className="page-error" role="alert">{error}</div>}
       <SecretFields label={label} setLabel={setLabel} profile={profile} setProfile={setProfile} username={username} setUsername={setUsername} password={password} setPassword={setPassword} servicePassword={servicePassword} setServicePassword={setServicePassword} />
     </ConfirmDialog>}
     {showRotate && selected && <ConfirmDialog title={`${selected.label} · kimlik bilgilerini güncelle`} confirmLabel="Güvenli Kaydet" busy={busy} onClose={() => { clearSecrets(); setShowRotate(false) }} onConfirm={() => void rotate()}>
+      {error && <div className="page-error" role="alert">{error}</div>}
       <SecretFields username={username} setUsername={setUsername} password={password} setPassword={setPassword} servicePassword={servicePassword} setServicePassword={setServicePassword} />
     </ConfirmDialog>}
     {showForceReadOnly && selected && <ConfirmDialog title="Hesap salt-okumaya alınsın mı?" confirmLabel="Salt-Okumaya Al" busy={busy} onClose={() => setShowForceReadOnly(false)} onConfirm={() => void forceReadOnly()}>

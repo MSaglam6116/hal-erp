@@ -16,6 +16,7 @@ import { useShortcutActions } from '../../shortcuts/KeyboardShortcutsContext'
 import { ProfitabilityChart } from './components/ProfitabilityChart'
 import { ReportSummaryStrip } from './components/ReportSummaryStrip'
 import type { ReportKind } from './presentation'
+import { reportEnumLabel, reportPaymentLabels, reportRiskLabels, reportStatusLabels } from './presentation'
 import { RouteIdentityGuard, identityKey, type RouteRequest } from '../definitions/routeIdentity'
 import { reportPermissionContext } from './permissionContext'
 
@@ -27,11 +28,11 @@ interface Config{title:string;note:string;columns:[string,string][];roles:Role[]
 const dateFilters:Filter[]=[{key:'from',label:'Başlangıç',type:'date'},{key:'to',label:'Bitiş',type:'date'},{key:'branchId',label:'Şube',type:'select',source:'branch'}]
 const search=(label:string):Filter=>({key:'search',label,type:'text',placeholder:`${label} ara`})
 const entity=(key:string,label:string,source:OptionSource):Filter=>({key,label,type:'select',source})
-const statuses:[string,string][]=[['DRAFT','Taslak'],['COMPLETED','Tamamlandı'],['CANCELLED','İptal']]
-const receiptStatuses:[string,string][]=[...statuses,['REVERSED','Ters Kayıt']]
-const transactionStatuses:[string,string][]=[['COMPLETED','Tamamlandı'],['CANCELLED','İptal']]
-const paymentMethods:[string,string][]=[['CASH','Nakit'],['BANK_TRANSFER','Havale / EFT'],['CREDIT_CARD','Kredi Kartı'],['OTHER','Diğer']]
-const riskStatuses:[string,string][]=[['NORMAL','Normal'],['WARNING','Uyarı'],['BLOCKED','Bloke']]
+const statuses:[string,string][]=['DRAFT','COMPLETED','CANCELLED'].map(value=>[value,reportEnumLabel('status',value)!])
+const receiptStatuses:[string,string][]=Object.entries(reportStatusLabels)
+const transactionStatuses:[string,string][]=statuses.filter(([value])=>value!=='DRAFT')
+const paymentMethods:[string,string][]=Object.entries(reportPaymentLabels)
+const riskStatuses:[string,string][]=Object.entries(reportRiskLabels)
 const completeness:[string,string][]=[['true','Maliyet Tam'],['false','Maliyet Eksik']]
 const configs:Record<ReportKind,Config>={
  sales:cfg('Satış Detay Raporu','Taslak, tamamlanan ve iptal satışlar durumlarıyla gösterilir.','ORG_ADMIN,MANAGER,SALES',[...dateFilters,{key:'status',label:'Durum',type:'select',options:statuses},entity('customerId','Müşteri','customer'),{key:'saleNumber',label:'Satış No',type:'text'},entity('productId','Ürün','product')],'saleNumber:Satış No,saleDate:Tarih,branchCode:Şube,customerName:Müşteri,status:Durum,itemCount:Kalem,subtotal:Ara Toplam,chargeTotal:Düzeltme,totalAmount:Toplam'),
@@ -159,4 +160,4 @@ function source(row:Record<string,unknown>,key:string):string|null{if(key==='sal
 function cell(row:Record<string,unknown>,key:string){const value=display(row[key],key),to=source(row,key);return to?<Link to={to}>{value}</Link>:value}
 function money(key:string){return/amount|total|subtotal|balance|revenue|payable|cost|profit/i.test(key)&&!key.toLowerCase().includes('quantity')&&!key.toLowerCase().includes('count')}
 function numeric(key:string){return money(key)||/quantity|count|percent|margin/i.test(key)}
-function display(value:unknown,key:string){if(value==null)return'—';if(key==='costComplete')return value?'Maliyet Tam':'Maliyet Eksik';if(typeof value==='boolean')return value?'Evet':'Hayır';return money(key)?formatMoney(String(value)):String(value)}
+function display(value:unknown,key:string){if(value==null)return'—';const label=reportEnumLabel(key,value);if(label!==null)return label;if(key==='costComplete')return value?'Maliyet Tam':'Maliyet Eksik';if(typeof value==='boolean')return value?'Evet':'Hayır';return money(key)?formatMoney(String(value)):String(value)}

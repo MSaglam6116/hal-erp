@@ -159,6 +159,21 @@ scenarios.push(['rule clone clears stale form and ignores obsolete save navigati
   await mount('clone'); await finish('A'); f.mutation = deferred(); await submit(); await navigate('B'); check(!document.querySelector('form'), 'stale clone form retained'); await finish('B')
   await act(async () => f.mutation.resolve(row('obsolete-clone'))); check(f.location === '/clones/B', 'obsolete clone completion navigated away from B')
 }])
+for (const page of ['partyDetail', 'producerDetail']) {
+  for (const active of [true, false]) scenarios.push([page + ' availability explanation matches ' + (active ? 'ACTIVE' : 'INACTIVE'), async () => {
+    await mount(page)
+    if (!active) await navigate('B')
+    await finish(active ? 'A' : 'B')
+    const explanation = document.querySelector('.info-panel')
+    check(active ? !explanation : explanation?.textContent?.includes('kullanılamaz'), 'availability copy contradicts entity state')
+  }])
+}
+scenarios.push(['reactivated NORMAL customer has no unavailability warning and retains separate risk messaging', async () => {
+  await mount('partyDetail'); await navigate('B'); await finish('B'); await click('Aktif Et')
+  check(f.writes[0]?.id === 'B' && f.writes[0].value === true, 'reactivation request failed')
+  check(!document.querySelector('.info-panel'), 'reactivated customer still described as unavailable')
+  check(document.querySelector('.risk-panel')?.textContent?.includes('Normal'), 'NORMAL risk projection was lost')
+}])
 ;(window as any).runZipScenarios = async () => {
   const results = []
   for (const [name, run] of scenarios) { try { await run(); results.push({ name, ok: true }) } catch (e: any) { results.push({ name, ok: false, error: e.stack }) } }

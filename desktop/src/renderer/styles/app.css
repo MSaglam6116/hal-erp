@@ -100,7 +100,7 @@ input::placeholder, textarea::placeholder { color: #8a948f; opacity: 1; }
 .content-area > p:last-child { max-width: 620px; color: #6d7872; line-height: 1.65; }
 .placeholder-page { padding: 20px; }
 
-.feature-page { display: grid; gap: 16px; max-width: 1500px; margin: 0 auto; }
+.feature-page { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 16px; max-width: 1500px; margin: 0 auto; }
 .page-header, .page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; min-width: 0; }
 .page-header > div:first-child, .page-heading > div:first-child { min-width: 0; }
 .page-header h1, .page-heading h1 { margin-bottom: 4px; overflow-wrap: anywhere; }
@@ -1698,6 +1698,8 @@ h2 .info-tip, h3 .info-tip { font-weight: 400; }
   .eyebrow { display: none !important; }
   .table-card, .form-card, .detail-card, .commercial-card, .dashboard-panel { border: 1px solid #cfd6d1 !important; box-shadow: none !important; break-inside: avoid; }
   .table-scroll, .table-card { overflow: visible !important; }
+  .report-summary { overflow: visible !important; flex-wrap: wrap; }
+  .report-kpi { break-inside: avoid; }
   table { width: 100% !important; font-size: 10px !important; border-collapse: collapse; }
   thead { display: table-header-group; }
   tr { break-inside: avoid; }

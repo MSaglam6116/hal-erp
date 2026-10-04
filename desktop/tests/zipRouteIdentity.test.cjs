@@ -56,7 +56,7 @@ if (process.argv.includes('--zip-child')) {
         child.on('error', e => { clearTimeout(timeout); reject(e) })
         child.on('exit', () => { clearTimeout(timeout); const line = stdout.split(/\r?\n/).find(x => x.startsWith('ZIP_RESULTS=')); if (!line) reject(Error(stderr)); else resolve(JSON.parse(line.slice(12))) })
       })
-      assert.equal(results.length, 53)
+      assert.equal(results.length, 58)
       for (const result of results) await t.test(result.name, () => assert.equal(result.ok, true, result.error))
     } finally {
       assert.ok(path.resolve(runtime).startsWith(path.join(root, 'out') + path.sep))

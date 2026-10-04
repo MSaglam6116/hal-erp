@@ -3,6 +3,21 @@ export type SummaryValueKind='money'|'count'|'percent'|'number'
 export interface ReportSummaryEntry { key:string; label:string; value:unknown; kind:SummaryValueKind }
 export interface ProfitabilityBar { key:'revenue'|'knownCost'|'grossProfit';label:string;value:number;tone:'brand'|'neutral'|'positive'|'negative' }
 
+export const reportStatusLabels = { DRAFT: 'Taslak', COMPLETED: 'Tamamlandı', CANCELLED: 'İptal', REVERSED: 'Tersine Alındı' }
+export const reportPaymentLabels = { CASH: 'Nakit', BANK_TRANSFER: 'Banka Havalesi', CREDIT_CARD: 'Kredi Kartı', OTHER: 'Diğer' }
+export const reportRiskLabels = { NORMAL: 'Normal', WARNING: 'Uyarı', BLOCKED: 'Satış Bloklu' }
+const enumColumns: Record<string, Record<string, string>> = {
+ status: reportStatusLabels, paymentMethod: reportPaymentLabels,
+ configuredStatus: reportRiskLabels, effectiveStatus: reportRiskLabels
+}
+
+/** Presentation only: filters, sorting and response rows retain their canonical values. */
+export function reportEnumLabel(key: string, value: unknown): string | null {
+ const mapping = enumColumns[key]
+ if (!mapping || value == null) return null
+ return Object.hasOwn(mapping, String(value)) ? mapping[String(value)] : 'Bilinmeyen değer'
+}
+
 const labels:Record<string,string>={saleCount:'Satış Sayısı',completedSaleCount:'Tamamlanan Satış',completeCostSaleCount:'Maliyeti Tam Satış',incompleteCostSaleCount:'Maliyeti Eksik Satış',completeCostGroupCount:'Maliyeti Tam Grup',incompleteCostGroupCount:'Maliyeti Eksik Grup',productUnitCount:'Ürün/Birim Sayısı',knownCost:'Bilinen Maliyet',grossProfit:'Brüt Kâr',marginPercent:'Marj',receiptCount:'Mal Kabul Sayısı',customerCount:'Müşteri Sayısı',producerCount:'Müstahsil Sayısı',partyCount:'Cari Sayısı',transactionCount:'İşlem Sayısı',subtotal:'Ara Toplam',purchaseSubtotal:'Alım Toplamı',chargeTotal:'Ticari Düzeltme',totalAmount:'Toplam Tutar',producerPayableAmount:'Müstahsil Borcu',totalBalance:'Toplam Bakiye',rowCount:'Satır Sayısı',lineRevenue:'Satır Geliri',revenue:'Gelir',amount:'Tutar',warningCount:'Uyarı',blockedCount:'Bloke',receivableTotal:'Toplam Alacak'}
 const order:Record<ReportKind,string[]>={
  sales:['saleCount','subtotal','chargeTotal','totalAmount'],

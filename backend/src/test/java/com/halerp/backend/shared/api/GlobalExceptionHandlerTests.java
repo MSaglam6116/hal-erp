@@ -49,6 +49,30 @@ class GlobalExceptionHandlerTests {
         assertConflictContract(new DuplicateBranchCodeException(UUID.randomUUID(), "MAIN"));
     }
 
+    @Test
+    void unavailableProviderEncryptionIsLocalizedWithoutChangingFailClosedStatus() throws Exception {
+        for (RuntimeException exception : java.util.List.of(
+                new com.halerp.backend.hks.integration.security.HksKeyUnavailableException(),
+                new com.halerp.backend.einvoice.integration.security.EInvoiceKeyUnavailableException())) {
+            var mvc = standaloneSetup(new ThrowingController(exception))
+                    .setControllerAdvice(new GlobalExceptionHandler()).build();
+            String module = exception instanceof com.halerp.backend.hks.integration.security.HksKeyUnavailableException ? "HKS" : "E-belge";
+            mvc.perform(get("/test/conflict"))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.message").value(module + " hesabı kaydedilemedi. Yöneticinizin güvenli kimlik bilgisi saklama yapılandırmasını tamamlaması gerekiyor."));
+        }
+    }
+
+    @Test
+    void branchPolicyRejectionRetainsConflictContractWithActionableBusinessWording() throws Exception {
+        var exception = new com.halerp.backend.organization.application.OperatingModeViolationException(
+                com.halerp.backend.organization.domain.BusinessMode.COMMISSION_AGENT,
+                com.halerp.backend.organization.domain.OperatingModePolicy.TRADER_ONLY);
+        assertThat(exception.getMessage()).contains("komisyon / emanet", "yöneticinizden")
+                .doesNotContain("COMMISSION_AGENT", "TRADER_ONLY");
+        assertConflictContract(exception);
+    }
+
     private void assertConflictContract(RuntimeException exception) throws Exception {
         var mvc = standaloneSetup(new ThrowingController(exception))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();

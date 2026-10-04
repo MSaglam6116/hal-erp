@@ -191,7 +191,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleHksKeyUnavailable(RuntimeException exception,
                                                                      HttpServletRequest request) {
         return response(HttpStatus.SERVICE_UNAVAILABLE,
-                "HKS credential encryption is not configured for this deployment", request, Map.of());
+                "HKS hesabı kaydedilemedi. Yöneticinizin güvenli kimlik bilgisi saklama yapılandırmasını tamamlaması gerekiyor.", request, Map.of());
     }
 
     @ExceptionHandler(com.halerp.backend.hks.integration.soap.HksIntegrationException.class)
@@ -227,7 +227,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleEInvoiceKeyUnavailable(RuntimeException exception,
                                                                           HttpServletRequest request) {
         return response(HttpStatus.SERVICE_UNAVAILABLE,
-                "E-Invoice credential encryption is not configured for this deployment", request, Map.of());
+                "E-belge hesabı kaydedilemedi. Yöneticinizin güvenli kimlik bilgisi saklama yapılandırmasını tamamlaması gerekiyor.", request, Map.of());
     }
 
     @ExceptionHandler(com.halerp.backend.einvoice.application.port.EInvoiceProviderException.class)

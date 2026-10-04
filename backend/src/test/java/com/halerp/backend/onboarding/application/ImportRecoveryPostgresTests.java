@@ -104,6 +104,28 @@ class ImportRecoveryPostgresTests {
         recoverSameBatch(ImportBatchStatus.IMPORTING);
     }
 
+    @Test
+    void invalidCustomerTypePersistsSafeRowValidationAndCannotCreateAnyCustomer() {
+        var uploaded = batches.upload(ImportType.CUSTOMER, null, new MockMultipartFile(
+                "file", "synthetic-invalid-type.csv", "text/csv",
+                "type;name\nPERSON;Synthetic invalid person\n".getBytes(StandardCharsets.UTF_8)));
+        assertThat(uploaded.validRowCount()).isZero();
+        assertThat(uploaded.invalidRowCount()).isEqualTo(1);
+        var row = batches.rows(uploaded.id(), 0, 25).content().getFirst();
+        assertThat(row.result()).isEqualTo(com.halerp.backend.onboarding.domain.ImportRowResult.INVALID);
+        assertThat(row.message()).contains("type", "PERSON", "Bireysel", "COMPANY")
+                .doesNotContain("No enum constant", "com.halerp", "CustomerType");
+        assertThat(row.importedEntityId()).isNull();
+        assertThatThrownBy(() -> coordinator.confirm(uploaded.id())).isInstanceOf(OnboardingImportException.class);
+        try (var connection = dataSource.getConnection()) {
+            var fresh = new JdbcTemplate(new SingleConnectionDataSource(connection, true));
+            assertThat(fresh.queryForObject("select count(*) from customers where organization_id=?",
+                    Integer.class, actor.organizationId())).isZero();
+            assertThat(fresh.queryForObject("select count(*) from import_rows where batch_id=? and imported_entity_id is not null",
+                    Integer.class, uploaded.id())).isZero();
+        } catch (SQLException exception) { throw new AssertionError(exception); }
+    }
+
     private void recoverSameBatch(ImportBatchStatus resumableState) {
         String prefix = "Synthetic-" + UUID.randomUUID() + "-";
         StringBuilder csv = new StringBuilder("type;name\n");

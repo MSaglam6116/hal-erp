@@ -31,7 +31,7 @@ if (process.argv.includes('--wave2-child')) {
       const pdf = await win.webContents.printToPDF({ landscape: true, pageSize: 'A4', printBackground: true })
       assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
       assert.ok(pdf.length > 1000)
-      const evidenceDir = path.join(root, 'out', 'report-date-evidence')
+      const evidenceDir = path.join(root, '..', 'backend', 'target', 'report-date-evidence', 'desktop-print')
       fs.mkdirSync(evidenceDir, { recursive: true }); fs.writeFileSync(path.join(evidenceDir, 'report.pdf'), pdf)
       results.push({ name: 'real PDF from mounted report preserves the print-source calendar date', ok: true,
         evidence: { desktopTimezone: 'Europe/Istanbul', printedDate: date, pdfBytes: pdf.length,
@@ -80,6 +80,22 @@ if (process.argv.includes('--wave2-child')) {
     const exportMenu=async label=>{await click('.export-button');await click(Array.from(document.querySelectorAll('.export-panel button')).find(button=>button.querySelector('strong')?.textContent===label))};
     const flushPdf=async()=>act(async()=>{const callback=fixture.timers.shift();check(callback,'PDF capture timer missing');callback()});
     const scenarios=[
+      ...[['sales',{status:'COMPLETED'},['Tamamlandı']],['goods-receipts',{status:'COMPLETED'},['Tamamlandı']],
+        ['customer-collections',{status:'COMPLETED',paymentMethod:'CASH'},['Tamamlandı','Nakit']],
+        ['customer-risk',{configuredStatus:'NORMAL',effectiveStatus:'WARNING'},['Normal','Uyarı']]].map(([kind,fields,labels])=>[
+        kind+' mounted report displays business labels while request filters remain canonical',async()=>{
+          await mount();if(kind!=='sales')await act(async()=>fixture.kind(kind));
+          await act(async()=>fixture.requests.at(-1).resolve({...page('Synthetic'),content:[{...page('Synthetic').content[0],...fields}]}));
+          const cells=document.querySelector('tbody').textContent;
+          for(const label of labels)check(cells.includes(label),'missing localized label '+label);
+          for(const value of Object.values(fields))check(!cells.includes(value),'raw enum visible '+value);
+          if(kind==='sales'){
+            await filter('Durum','COMPLETED');check(fixture.requests.at(-1).url.includes('status=COMPLETED'),'localized filter changed canonical request');
+            await act(async()=>fixture.requests.at(-1).resolve({...page('Synthetic'),content:[{...page('Synthetic').content[0],...fields}]}));
+            await exportMenu('CSV olarak kaydet');await act(async()=>fixture.blobs[0].resolve({text:async()=> '\\uFEFF"Durum"\\r\\n"Tamamlandı"\\r\\n'}));
+            check(fixture.csv[0].content.includes('Tamamlandı')&&!fixture.csv[0].content.includes('COMPLETED'),'export lost localized backend CSV');
+          }
+        }]),
       ['SQL DATE API strings display unchanged for all five business boundary dates',async()=>{
         await mount();const dates=['2026-10-01','2026-01-01','2026-03-29','2026-10-25','2026-12-31'];
         const rows=dates.map((date,index)=>({...page('DATE').content[0],saleId:'DATE-'+index,saleDate:date}));
@@ -252,7 +268,7 @@ if (process.argv.includes('--wave2-child')) {
         child.on('exit', () => { clearTimeout(timeout); const line = stdout.split(/\r?\n/).find(value => value.startsWith('WAVE2_RESULTS='));
           if (!line) reject(Error('No mounted results: ' + stderr)); else resolve(JSON.parse(line.slice('WAVE2_RESULTS='.length))) })
       })
-      assert.equal(results.length, 35)
+      assert.equal(results.length, 39)
       for (const result of results) {
         if (result.evidence) console.log('F09_EVIDENCE=' + JSON.stringify(result.evidence))
         await t.test(result.name, () => assert.equal(result.ok, true, result.error))

@@ -143,6 +143,12 @@ class ReportBusinessDatePostgresTests {
         var sale=create("/api/branches/"+branch+"/sales",Map.of("customerId",customer,"saleDate",date,
                 "items",List.of(Map.of("productId",product,"quantity","1","unit","KG","unitPrice","2.00"))));
         action("/api/sales/"+id(sale)+"/complete");
+        for (String kind : List.of("sales", "goods-receipts")) {
+            String query = "?branchId="+branch+"&from="+date+"&to="+date;
+            assertThat(readJson("/api/reports/"+kind+query).path("content").get(0).path("status").asText()).isEqualTo("COMPLETED");
+            assertThat(read("/api/reports/"+kind+"/export"+query).andReturn().getResponse().getContentAsString())
+                    .contains("Tamamlandı").doesNotContain("COMPLETED");
+        }
         assertThat(readJson("/api/reports/profitability/sales?branchId="+branch+"&from="+date+"&to="+date)
                 .path("content").get(0).path("saleDate").asText()).isEqualTo(date);
         var account=create("/api/treasury/accounts",Map.of("name","Synthetic cash","accountType","CASH","branchId",branch));
@@ -153,7 +159,12 @@ class ReportBusinessDatePostgresTests {
         for(String path:List.of("customer-collections","producer-payments")) {
             assertThat(readJson("/api/reports/"+path+"?branchId="+branch+"&from="+date+"&to="+date)
                     .path("content").get(0).path("transactionDate").asText()).isEqualTo(date);
+            assertThat(readJson("/api/reports/"+path+"?branchId="+branch).path("content").get(0).path("paymentMethod").asText()).isEqualTo("CASH");
+            assertThat(read("/api/reports/"+path+"/export?branchId="+branch).andReturn().getResponse().getContentAsString())
+                    .contains("Tamamlandı", "Nakit").doesNotContain("COMPLETED", "CASH");
         }
+        assertThat(read("/api/reports/customer-risk/export").andReturn().getResponse().getContentAsString())
+                .contains("Normal").doesNotContain("NORMAL");
         mvc.perform(put("/api/customers/"+customer+"/risk").header("Authorization","Bearer "+token)
                 .contentType("application/json").content(json.writeValueAsBytes(Map.of("status","WARNING",
                         "reason","Synthetic date evidence","validFrom",date,"validTo","2026-12-31"))))
@@ -161,6 +172,8 @@ class ReportBusinessDatePostgresTests {
         JsonNode risk=readJson("/api/reports/customer-risk").path("content").get(0);
         assertThat(risk.path("validFrom").asText()).isEqualTo(date);
         assertThat(risk.path("validTo").asText()).isEqualTo("2026-12-31");
+        assertThat(read("/api/reports/customer-risk/export").andReturn().getResponse().getContentAsString())
+                .contains("Uyarı", "2026-10-01", "2026-12-31").doesNotContain("WARNING");
     }
 
     private void action(String path)throws Exception {

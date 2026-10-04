@@ -47,5 +47,20 @@ class ImportRowValidatorTests {
         assertThat(validator.validate(org,ImportType.CUSTOMER,customer("12345678901","")).result()).isEqualTo(ImportRowResult.INVALID);
         assertThat(ImportRowValidator.validVkn("1234567890")).isTrue();assertThat(ImportRowValidator.validVkn("1234567891")).isFalse();
     }
+    @Test void invalidCustomerTypeIsActionableAndCannotBecomeAnImportCandidate(){
+        Map<String,String> row=customer("","");row.put("type","PERSON");
+        var result=validator.validate(org,ImportType.CUSTOMER,row);
+        assertThat(result.result()).isEqualTo(ImportRowResult.INVALID);
+        assertThat(result.decision()).isNull();assertThat(result.matchedId()).isNull();
+        assertThat(result.message()).contains("type", "PERSON", "geçersiz", "Bireysel", "INDIVIDUAL", "şirket", "COMPANY")
+                .doesNotContain("No enum constant", "com.halerp", "CustomerType");
+        verifyNoInteractions(customers,producers,products,branches);
+    }
+    @Test void producerTypeUsesTheSameSafeBoundaryAndValidCompanyRemainsAccepted(){
+        Map<String,String> row=customer("","");row.put("type","PERSON");
+        assertThat(validator.validate(org,ImportType.PRODUCER,row).message()).contains("type alanındaki 'PERSON' değeri geçersiz").doesNotContain("ProducerType");
+        row.put("type","COMPANY");
+        assertThat(validator.validate(org,ImportType.CUSTOMER,row).result()).isEqualTo(ImportRowResult.VALID);
+    }
     private static Map<String,String> customer(String national,String tax){Map<String,String>d=new HashMap<>();d.put("type","INDIVIDUAL");d.put("name","Ali Veli");d.put("national_id",national);d.put("tax_number",tax);return d;}
 }

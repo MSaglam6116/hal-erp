@@ -13,7 +13,9 @@ class BranchOperatingModeTests {
         assertThat(branch.getDefaultBusinessMode()).isEqualTo(BusinessMode.TRADER);
         branch.requireAllowed(BusinessMode.TRADER);
         assertThatThrownBy(() -> branch.requireAllowed(BusinessMode.COMMISSION_AGENT))
-                .isInstanceOf(OperatingModeViolationException.class);
+                .isInstanceOf(OperatingModeViolationException.class)
+                .hasMessageContaining("komisyon / emanet").hasMessageContaining("Uygun bir şube seçin")
+                .hasMessageNotContaining("COMMISSION_AGENT").hasMessageNotContaining("TRADER_ONLY");
     }
 
     @Test void commissionOnlyAndMixedPoliciesEnforceAllowedModesAndDefaults() {
@@ -21,7 +23,8 @@ class BranchOperatingModeTests {
         branch.configureOperatingMode(OperatingModePolicy.COMMISSION_AGENT_ONLY, BusinessMode.COMMISSION_AGENT);
         branch.requireAllowed(BusinessMode.COMMISSION_AGENT);
         assertThatThrownBy(() -> branch.requireAllowed(BusinessMode.TRADER))
-                .isInstanceOf(OperatingModeViolationException.class);
+                .isInstanceOf(OperatingModeViolationException.class)
+                .hasMessageContaining("satın alma / tüccar").hasMessageNotContaining("COMMISSION_AGENT_ONLY");
         branch.configureOperatingMode(OperatingModePolicy.MIXED, BusinessMode.TRADER);
         assertThat(branch.allows(BusinessMode.TRADER)).isTrue();
         assertThat(branch.allows(BusinessMode.COMMISSION_AGENT)).isTrue();
