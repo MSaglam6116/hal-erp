@@ -1,6 +1,12 @@
 # HTTP cache semantics HIGH advisory triage
 
-## Current result: official 4.3.0 verification, 2026-10-04
+## Human-approved policy exception, 2026-10-04
+
+The operator explicitly approved the narrowly scoped temporary exception after technical revalidation. Current policy decision is recorded in [SECURITY_EXCEPTION_GHSA_CH52_4W7C_C8XP.md](../release/SECURITY_EXCEPTION_GHSA_CH52_4W7C_C8XP.md): SECURITY_EXCEPTION_DECISION = APPROVED; BUILD_DEPENDENCY_ADVISORY_GATE = ACCEPTED_TEMPORARY_EXCEPTION; DEPENDENCY_SECURITY_GATE = PASS_WITH_APPROVED_TEMPORARY_EXCEPTION. Owner is HAL ERP Technical Owner; approver is HAL ERP Release Owner. Approval date is 2026-10-04, review due 2026-11-03, maximum expiration 2027-01-02 or earlier upon invalidation.
+
+Technical findings are unchanged: full audit HIGH = 1, production audit total = 0, OPEN_HIGH_DEPENDENCY_ADVISORIES = 1, CONFIRMED_PRODUCT_VULNERABILITIES = 0, runtime NOT_REACHABLE, residual build-chain risk YES and DEPENDENCY_REMEDIATION = NO_SAFE_UPSTREAM_FIX. npm audit remains unsuppressed and failing on the installed advisory. The verification snapshots below predate human approval; their pending/failed policy status is historical, superseded only by this conditional exception decision. No vulnerability was fixed and PRODUCTION_RELEASE_GATE remains NOT_READY.
+
+## Technical verification: official 4.3.0, 2026-10-04
 
 Baseline HEAD `ad6f5f48b90b6b35a724630c54959236f9715c0a`, branch develop, clean worktree, HEAD = origin/develop after `git fetch origin --prune`; `git diff --check` passed. This verification is limited to the existing advisory and its packaging dependency path.
 

@@ -4,6 +4,7 @@
 
 - **OFFLINE_SYNTHETIC_UAT = PASS**
 - **PRODUCTION_RELEASE_GATE = NOT_READY**
+- **BUILD_DEPENDENCY_ADVISORY_GATE = ACCEPTED_TEMPORARY_EXCEPTION** — [GHSA-ch52-4w7c-c8xp approved exception](../release/SECURITY_EXCEPTION_GHSA_CH52_4W7C_C8XP.md), explicitly approved under HAL ERP Release Owner on 2026-10-04; review due 2026-11-03; maximum expiration 2027-01-02 or earlier upon invalidation. One HIGH advisory remains open. This accepts only the documented packaging-dependency policy blocker; production readiness and the existing RR gate inventory are unchanged.
 - **PHASE6A = PASS_LOCAL / FINAL EXTERNAL GATES DEFERRED**
 - **DOCKER_RUNTIME_MEGA_VALIDATION = PASS** (2026-10-01; 16/16 tests)
 - **BROADER_IMPORT_RECOVERY_RUNTIME = PASS** (2026-10-01; 3/3 focused PostgreSQL tests)
