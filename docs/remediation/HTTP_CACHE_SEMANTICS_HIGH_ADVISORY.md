@@ -1,5 +1,81 @@
 # HTTP cache semantics HIGH advisory triage
 
+## Current result: official 4.3.0 verification, 2026-10-04
+
+Baseline HEAD `ad6f5f48b90b6b35a724630c54959236f9715c0a`, branch develop, clean worktree, HEAD = origin/develop after `git fetch origin --prune`; `git diff --check` passed. This verification is limited to the existing advisory and its packaging dependency path.
+
+**4.3.0 is an official npm release, but it does not change the advisory-implicated max-stale behavior. No dependency change was made.** The candidate failed two security-remediation acceptance scenarios. npm's affected-version interpretation and verified source/runtime behavior disagree; a green audit from selecting a version outside its range would not establish remediation.
+
+### Official registry and package identity
+
+- Configured registry: `https://registry.npmjs.org/`.
+- Registry latest/version list and explicit version query confirm 4.3.0 exists.
+- Tarball: `https://registry.npmjs.org/http-cache-semantics/-/http-cache-semantics-4.3.0.tgz`.
+- Published: `2026-10-04T02:56:05.593Z`.
+- Integrity: `sha512-M5t5LlJpS1UHMjvwRQVdFHvPISGeLAxNcrWuJkeGh0KxsqCHZ1O3NXZU/8x7cD0BDcGW8kapxMKTvwlqrNkHkA==`.
+- Published gitHead: `b1d4bd682fbab0252985de45219f4e7497c0067c`; official repository remains kornelski/http-cache-semantics.
+
+Downloaded only the official package using `npm pack http-cache-semantics@4.3.0 --ignore-scripts --pack-destination <ignored evidence directory> --json`. Its bytes independently match the registry SHA-512 integrity and npm pack metadata. Inspected the archive's four entries before extracting inside the repository evidence directory. This tarball was inspected as evidence, never added as a dependency; installed node_modules was not patched.
+
+Sources: [official npm metadata](https://registry.npmjs.org/http-cache-semantics), [official published commit](https://github.com/kornelski/http-cache-semantics/commit/b1d4bd682fbab0252985de45219f4e7497c0067c), [advisory](https://github.com/advisories/GHSA-ch52-4w7c-c8xp). The advisory page still lists affected versions <=4.2.0 and no patched version at this check.
+
+### Security content and deterministic reproduction
+
+Compared installed 4.2.0/index.js with the integrity-verified official 4.3.0/index.js. `evaluateRequest()`, `maxAge()`, `satisfiesWithoutRevalidation()`, `storable()`, `_useStaleIfError()` and `useStaleWhileRevalidate()` are identical. The source diff changes Vary matching, response status reporting and related comments. It adds no guard preventing max-stale from reusing the two responses reproduced by the previous triage.
+
+Ran synthetic policy cases against both real implementations with explicit fixed response time, response Date, resident age and request headers; no sleeps or external requests. Tested valued `max-stale=999999`, bare `max-stale`, and `toObject()/fromObject()` policy restoration.
+
+| Scenario | 4.2.0 | Official 4.3.0 | 4.3.0 acceptance |
+| --- | --- | --- | --- |
+| Shared Set-Cookie response, max-age=3600 | storable; maxAge=0; normal reuse rejected; max-stale accepted with cookie retained | Same, including serialized policy and bare directive | FAIL: implicated reuse still occurs |
+| Shared proxy-revalidate response, max-age=3600 | storable; maxAge=0; normal reuse rejected; max-stale accepted | Same, including serialized policy and bare directive | FAIL: implicated reuse still occurs |
+| must-revalidate control | max-stale rejected | Rejected | PASS |
+| Explicit private response control | Not storable in shared cache | Not storable in shared cache | PASS |
+
+Eight version/scenario evaluations: baseline 4.2.0 four passed their reproduction/control expectations; 4.3.0 two controls passed and two remediation expectations failed. Helper exit 2 denotes the failed security acceptance, not a tooling crash. An initial helper method-name typo was corrected to `_useStaleIfError` before this completed run; no installed source edits were involved.
+
+The real nested @electron/get@3.1.0 GotDownloader was also exercised with the extracted 4.3.0 injected into its cacheable-request import through a temporary test-only in-memory module seam. Both loopback synthetic downloads succeeded, loaded the candidate and reached the origin; policy evaluation count remained zero because default HTTP caching is disabled. The seam was restored and synthetic download state removed. This proves limited downloader compatibility, not remediation or a fully rebuilt dependency graph.
+
+Current npm advisory JSON reports range `<=4.2.0` and `fixAvailable: true`. Consequently its metadata excludes 4.3.0 from that range. This is recorded separately from `GHSA_FIX_PRESENT_IN_4_3_0 = NO`; no HAL ERP audit with an updated lockfile was generated or represented as PASS. There is no demonstrated HAL ERP product exploit: product runtime remains NOT_REACHABLE. These probes establish continued advisory-implicated library behavior, not exploitation of HAL ERP or every shared-cache integration.
+
+### Resolution decision, audits and packaging boundary
+
+cacheable-request@7.0.4 declares http-cache-semantics `^4.0.0`, which permits 4.3.0. Normal targeted resolution would be the preferred method if a genuine fix were verified. Security verification failed before that step, so no lockfile refresh, npm update/fix, parent upgrade, override, fork or audit suppression was applied. Installed/locked version remains 4.2.0; package.json and package-lock.json changes = 0; unrelated graph churn = 0.
+
+Both simple paths and the previously documented peer cycles are unchanged: desktop -> electron-builder@26.15.3 -> app-builder-lib@26.15.3 -> @electron/get@3.1.0 -> got@11.8.6 -> cacheable-request@7.0.4 -> http-cache-semantics@4.2.0; the second path inserts dmg-builder@26.15.3 before app-builder-lib. There is one executable vulnerable copy. Fresh npm ls/explain and lockfile graph output agree.
+
+| Audit of unchanged HAL ERP graph | Total | Critical | High | Moderate | Low |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Before full | 1 | 0 | 1 | 0 | 0 |
+| After candidate rejection, full | 1 | 0 | 1 | 0 | 0 |
+| Before production-only | 0 | 0 | 0 | 0 | 0 |
+| After candidate rejection, production-only | 0 | 0 | 0 | 0 | 0 |
+
+Freshly reinspected the retained packaged artifact: expected six-file ASAR inventory, current compiled byte equivalence, no affected package/parent import, no runtime node_modules or unpacked ASAR tree; 73 packaged files scanned. ASAR SHA-256 remains `42e9afe852488976a066294b95ab2bd4c6b25ea5a748eb37601154f92f7b940a`. PACKAGED_HTTP_CACHE_SEMANTICS_PRESENT = NO. This is a static check of the retained candidate, not a new 4.3.0 package or installed acceptance.
+
+Follow-on npm ci, typecheck/build, existing security/navigation/diagnostics suites and NSIS packaging were not run in this verification: the prerequisite security fix failed and there is no remediated graph to certify. Earlier compatibility/security results below remain historical evidence, not fresh 4.3.0 results. No clean release candidate was generated or declared. The temporary exception remains PENDING_APPROVAL, was never approved, and is not NOT_REQUIRED_REMEDIATED.
+
+Local evidence: ignored `desktop/release/http-cache-4.3.0-ad6f5f4-20261004/`, including registry/publication responses, tarball/integrity metadata, source diff, `verify-official-release.cjs`, `security-verification.json`, complete graph, package proof and before/after audit JSON. Preserve the historical evidence directory separately.
+
+```text
+OFFICIAL_4_3_0_RELEASE_VERIFIED = YES
+GHSA_FIX_PRESENT_IN_4_3_0 = NO
+OPEN_HIGH_DEPENDENCY_ADVISORIES = 1
+CONFIRMED_PRODUCT_VULNERABILITIES = 0
+PRODUCT_RUNTIME_EXPLOITABILITY = NOT_REACHABLE
+BUILD_CHAIN_EXPOSURE = YES
+DEPENDENCY_REMEDIATION = NO_SAFE_UPSTREAM_FIX
+DEPENDENCY_SECURITY_GATE = FAIL
+BUILD_DEPENDENCY_ADVISORY_GATE = PENDING_EXCEPTION_APPROVAL
+SECURITY_EXCEPTION_DECISION = PENDING_APPROVAL
+CLEAN_RELEASE_CANDIDATE = FAIL
+PRODUCTION_RELEASE_GATE = NOT_READY
+```
+
+Only the two advisory/exception documents change. Backend/application source, migrations and dependency files change: 0. External DB/provider/live-data accesses: 0. No commit or push. ZIP-F01-F04 remain CLOSED. Final git diff/check/stat/status are required after documentation edits.
+
+## Historical 2026-10-03 triage
+
 Verified on 2026-10-03. Scope: GHSA-ch52-4w7c-c8xp and its introducing desktop dependency paths only.
 
 ## Baseline and outcome
