@@ -38,6 +38,8 @@ public class Product {
     @Enumerated(EnumType.STRING)
     @Column(name = "default_unit", nullable = false, length = 20)
     private UnitOfMeasure defaultUnit;
+    @Column(name = "default_vat_rate", nullable = false, precision = 5, scale = 2)
+    private java.math.BigDecimal defaultVatRate = new java.math.BigDecimal("20.00");
     @Column(nullable = false)
     private boolean active;
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -72,6 +74,12 @@ public class Product {
         this.searchText=officialVariant==null?searchText:com.halerp.backend.product.application.ProductTextNormalizer.search(
                 officialVariant.getProduct().getName(),officialVariant.getName(),searchText);
     }
+    public void setDefaultVatRate(java.math.BigDecimal rate) {
+        if (rate == null || rate.signum() < 0 || rate.compareTo(new java.math.BigDecimal("100")) > 0) {
+            throw new IllegalArgumentException("KDV oranı 0 ile 100 arasında olmalıdır");
+        }
+        this.defaultVatRate = rate.setScale(2, java.math.RoundingMode.HALF_UP);
+    }
     public void attachImage(String fileName,String contentType,long size){imageFileName=fileName;imageContentType=contentType;imageSizeBytes=size;imageUpdatedAt=Instant.now();}
     public void removeImage(){imageFileName=null;imageContentType=null;imageSizeBytes=null;imageUpdatedAt=null;}
     public UUID getId() { return id; }
@@ -83,6 +91,7 @@ public class Product {
     public String getCategory(){return category==null?null:category.getName();}
     public String getSearchText(){return searchText;}
     public UnitOfMeasure getDefaultUnit() { return defaultUnit; }
+    public java.math.BigDecimal getDefaultVatRate() { return defaultVatRate; }
     public boolean isActive() { return active; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

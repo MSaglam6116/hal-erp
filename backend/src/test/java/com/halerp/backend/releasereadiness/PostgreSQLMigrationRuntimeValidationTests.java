@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.fail;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class PostgreSQLMigrationRuntimeValidationTests {
     private static final String IMAGE = "postgres:17-alpine";
-    private static final String LATEST = "59";
+    private static final String LATEST = "60";
 
     private PostgreSQLContainer<?> cleanContainer;
     private Flyway cleanFlyway;
@@ -55,14 +55,14 @@ class PostgreSQLMigrationRuntimeValidationTests {
 
     @Test
     @Order(1)
-    void cleanInstallAppliesEveryResolvedMigrationThroughV59AndValidates() throws Exception {
+    void cleanInstallAppliesEveryResolvedMigrationThroughV60AndValidates() throws Exception {
         assertMigrationChain(cleanFlyway, cleanContainer, LATEST);
         assertThat(queryString(cleanContainer, "show server_version")).startsWith("17.");
     }
 
     @Test
     @Order(2)
-    void upgradeFromV53AppliesExactlyV54ThroughV59AndPreservesLegacyUnknowns() throws Exception {
+    void upgradeFromV53AppliesExactlyV54ThroughV60AndPreservesLegacyUnknowns() throws Exception {
         try (PostgreSQLContainer<?> upgrade = newContainer("upgrade")) {
             upgrade.start();
             assertIsolatedContainer(upgrade);
@@ -79,9 +79,9 @@ class PostgreSQLMigrationRuntimeValidationTests {
             assertMigrationChain(current, upgrade, LATEST);
             assertThat(queryStrings(upgrade, """
                     select version from public.flyway_schema_history
-                    where success and version::integer between 54 and 59
+                    where success and version::integer between 54 and 60
                     order by installed_rank
-                    """)).containsExactly("54", "55", "56", "57", "58", "59");
+                    """)).containsExactly("54", "55", "56", "57", "58", "59", "60");
 
             assertThat(queryInt(upgrade, "select count(*) from lots where id='" + legacyLot + "' and producer_id is null"))
                     .as("V57 must not fabricate ownership for a historical ambiguous transferred lot")

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ApiClientError } from '../../api/client'
 import { ConfirmDialog } from '../../shared/ConfirmDialog'
 import { InfoTip } from '../../shared/InfoTip'
@@ -36,7 +37,7 @@ export function SaleEInvoiceSection({ saleId }: { saleId: string }): React.JSX.E
   const [cancelReason, setCancelReason] = useState('')
 
   const load=useCallback(async()=>{
-      const request=identity.current.request(saleId);setSubmission(undefined);setDecision(null);setShowIssue(false);setShowCancel(false);setContentXml('');setCancelReason('');setError('')
+      const request=identity.current.request(saleId);setSubmission(undefined);setDecision(null);setShowIssue(false);setShowCancel(false);setContentXml('');setCancelReason('');setError('');setBusy(false)
       if(!canManage){setSubmission(null);return}
       try {
         const rows = await einvoiceApi.submissions()
@@ -54,7 +55,7 @@ export function SaleEInvoiceSection({ saleId }: { saleId: string }): React.JSX.E
   async function issue(): Promise<void> {
     if(!canManage)return;const request=identity.current.request(saleId);setBusy(true); setError('')
     try {
-      const saved = await einvoiceApi.issueForSale(saleId, toBase64(contentXml))
+      const saved = await einvoiceApi.issueForSale(saleId, contentXml.trim() ? toBase64(contentXml) : null)
       if(!request.isCurrent()||saved.saleId!==saleId)return
       setSubmission(saved); setShowIssue(false); setContentXml('')
       notify[saved.status === 'FAILED' || saved.status === 'RETRY_WAIT' ? 'error' : 'success'](
@@ -101,17 +102,18 @@ export function SaleEInvoiceSection({ saleId }: { saleId: string }): React.JSX.E
         {submission.gibStatusDescription && <p>{submission.gibStatusCode ? `${submission.gibStatusCode} · ` : ''}{submission.gibStatusDescription}</p>}
         {submission.sentAt && <p>Gönderildi: {formatDateTime(submission.sentAt)}</p>}
         <div className="form-actions" style={{ justifyContent: 'flex-start' }}>
+          <Link className="secondary-button" to={`/app/sales/${saleId}/invoice-preview`}>Faturayı Görüntüle / PDF</Link>
           <button className="secondary-button" type="button" disabled={busy} onClick={() => void refreshStatus()}>Durumu Doğrula</button>
           {submission.documentType === 'EARSIV' && submission.status === 'SUCCESS' &&
             <button className="danger-button" type="button" disabled={busy} onClick={() => setShowCancel(true)}>Faturayı İptal Et</button>}
         </div>
       </>}
 
-      {showIssue && <ConfirmDialog title="Fatura Kes" confirmLabel="Kes ve Gönder" busy={busy}
+      {showIssue && <ConfirmDialog title="Fatura Kes" confirmLabel="Kes" busy={busy}
         onClose={() => setShowIssue(false)} onConfirm={() => void issue()}>
         <p>Fatura tipi (e-Fatura/e-Arşiv) müşterinin GİB kaydına göre otomatik seçilir.</p>
         <label className="field">Fatura içeriği (UBL-TR XML)<textarea rows={8} value={contentXml} onChange={event => setContentXml(event.target.value)} /></label>
-        <p>HAL ERP henüz UBL-TR içeriğini satış verisinden otomatik üretmiyor; içeriği buraya yapıştırın.</p>
+        <p>Mock sağlayıcı seçiliyse içerik boş bırakılabilir; yalnız demo kaydı oluşturulur, imzalama ve GİB'e gönderim yapılmaz. Gerçek sağlayıcı için geçerli UBL-TR XML içeriği gereklidir.</p>
       </ConfirmDialog>}
 
       {showCancel && <ConfirmDialog title="e-Arşiv faturayı iptal et" confirmLabel="İptal Et" danger busy={busy}

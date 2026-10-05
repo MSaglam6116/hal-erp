@@ -26,6 +26,9 @@ public interface EInvoiceSubmissionRepository extends JpaRepository<EInvoiceSubm
     Optional<SubmissionSaleIdentity> findSaleIdentityByIdAndOrganizationId(@Param("id") UUID id,
                                                                            @Param("organizationId") UUID organizationId);
     List<EInvoiceSubmission> findAllByOrganizationIdOrderByCreatedAtDesc(UUID organizationId);
+    /** Read-only preview history; issuance eligibility uses the separate nonterminal query below. */
+    Optional<EInvoiceSubmission> findFirstByOrganizationIdAndSaleIdOrderByCreatedAtDesc(
+            UUID organizationId, UUID saleId);
     Optional<EInvoiceSubmission> findFirstByOrganizationIdAndSaleIdAndStatusNotInOrderByCreatedAtDesc(
             UUID organizationId, UUID saleId, List<EInvoiceSubmissionStatus> terminalStatuses);
     long countByOrganizationIdAndSaleIdAndStatusNotIn(

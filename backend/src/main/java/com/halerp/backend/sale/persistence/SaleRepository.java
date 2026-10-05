@@ -12,8 +12,8 @@ import java.time.LocalDate;
 import com.halerp.backend.report.persistence.TransactionReportProjection;
 
 public interface SaleRepository extends JpaRepository<Sale, UUID>, JpaSpecificationExecutor<Sale> {
-    /** Materialize customer identity before the e-document provider boundary (OSIV is disabled). */
-    @EntityGraph(attributePaths = "customer")
+    /** Materialize customer and mock sender identity before the provider boundary (OSIV is disabled). */
+    @EntityGraph(attributePaths = {"customer", "company"})
     @Query("select sale from Sale sale where sale.id=:id and sale.organization.id=:organizationId")
     Optional<Sale> findForEInvoice(@Param("id") UUID id, @Param("organizationId") UUID organizationId);
     boolean existsByBranchIdAndSaleNumber(UUID branchId, String saleNumber);

@@ -7,7 +7,9 @@ import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.domain.EInvoiceDocumentType;
 import com.halerp.backend.einvoice.domain.EInvoiceTaxpayerCheck;
 import com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository;
+import com.halerp.backend.einvoice.persistence.EInvoiceNumberAllocator;
 import com.halerp.backend.organization.domain.Organization;
+import com.halerp.backend.organization.domain.Company;
 import com.halerp.backend.sale.domain.Sale;
 import com.halerp.backend.sale.persistence.SaleRepository;
 import com.halerp.backend.shared.security.CurrentUser;
@@ -15,6 +17,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,9 +36,13 @@ class SaleEInvoiceIssuanceServiceTests {
     private final EInvoiceTaxpayerService taxpayerService = mock(EInvoiceTaxpayerService.class);
     private final EInvoiceSubmissionService submissionService = mock(EInvoiceSubmissionService.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
+    private final EInvoiceNumberAllocator numberAllocator = mock(EInvoiceNumberAllocator.class);
+    private final Clock clock = Clock.fixed(Instant.parse("2026-12-31T21:30:00Z"), ZoneOffset.UTC);
+    private final org.springframework.beans.factory.support.StaticListableBeanFactory mockBeans =
+            new org.springframework.beans.factory.support.StaticListableBeanFactory();
     private final SaleEInvoiceIssuanceService service = new SaleEInvoiceIssuanceService(
             saleRepository, accountRepository, reservationService, taxpayerService, submissionService,
-            currentUser);
+            numberAllocator, currentUser, mockBeans.getBeanProvider(MockEInvoiceAccountSeeder.class), clock);
 
     private final UUID organizationId = UUID.randomUUID();
     private final UUID saleId = UUID.randomUUID();
@@ -183,6 +192,121 @@ class SaleEInvoiceIssuanceServiceTests {
     }
 
     private EInvoiceAccount enabledAccount() { return mock(EInvoiceAccount.class); }
+    @Test void missingContentIsRejectedOutsideExplicitMockModeBeforeAnySideEffect() {
+        for (String missing : new String[]{null, "", "  "}) {
+            assertThatThrownBy(() -> service.issue(saleId, missing))
+                    .isInstanceOf(EInvoiceInvalidRequestException.class).hasMessageContaining("UBL-TR");
+        }
+        verifyNoInteractions(accountRepository, saleRepository, reservationService, taxpayerService,
+                submissionService, numberAllocator);
+    }
+
+    @Test void malformedBase64NeverAcquiresAnIssuanceReservation() {
+        assertThatThrownBy(() -> service.issue(saleId, "not-base64!"))
+                .isInstanceOf(EInvoiceInvalidRequestException.class);
+        verifyNoInteractions(reservationService, taxpayerService, submissionService, numberAllocator);
+    }
+
+    @Test void explicitMockModeLazilySeedsAnAccountUsingTheScopedSalesCompany() {
+        MockEInvoiceAccountSeeder seeder = mock(MockEInvoiceAccountSeeder.class);
+        mockBeans.addBean("mockSeeder", seeder);
+        when(currentUser.organizationId()).thenReturn(organizationId);
+        Organization organization = mock(Organization.class);
+        when(currentUser.organization()).thenReturn(organization);
+        Sale sale = saleWithCustomer("1234567890", null);
+        Company company = mock(Company.class);
+        when(company.getTaxNumber()).thenReturn("4840847211");
+        when(sale.getCompany()).thenReturn(company);
+        when(saleRepository.findForEInvoice(saleId, organizationId)).thenReturn(Optional.of(sale));
+        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
+                .thenReturn(Optional.empty());
+        EInvoiceAccount account = enabledAccount();
+        when(seeder.ensureAccountFor(organization, "4840847211")).thenReturn(account);
+        when(taxpayerService.check(account, "1234567890")).thenReturn(mock(EInvoiceTaxpayerCheck.class));
+
+        assertThat(service.decide(saleId).documentType()).isEqualTo(EInvoiceDocumentType.EARSIV);
+        verify(seeder).ensureAccountFor(organization, "4840847211");
+        verifyNoInteractions(reservationService, submissionService, numberAllocator);
+    }
+
+    @Test void realModeNeverSeedsAnAccount() {
+        when(currentUser.organizationId()).thenReturn(organizationId);
+        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
+                .thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.issue(saleId, content()))
+                .isInstanceOf(EInvoiceInvalidRequestException.class).hasMessageContaining("hesabı");
+        verifyNoInteractions(reservationService, taxpayerService, submissionService, numberAllocator);
+    }
+
+    @Test void suppliedDocumentRemainsUnchangedEvenInMockMode() {
+        mockBeans.addBean("mockSeeder", mock(MockEInvoiceAccountSeeder.class));
+        issuingDelegatesTheExternalDocumentToTheOwnedReservedLifecycle();
+        verifyNoInteractions(numberAllocator);
+        verify(submissionService).issueReserved(any(), eq(EInvoiceDocumentType.EFATURA), eq(saleId), any(),
+                eq("1234567890"), any(), eq("<Invoice/>".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test void mockEfaturaUsesValidatedServerOwnedIdentityAndTheIstanbulYear() {
+        verifyMockDocument(EInvoiceDocumentType.EFATURA, "1234567890", "urn:mail:mock&test@halerp.local");
+    }
+
+    @Test void mockEarsivUsesValidatedTcknAndAnOwnedReservation() {
+        verifyMockDocument(EInvoiceDocumentType.EARSIV, "33333333333", null);
+    }
+
+    @Test void mockAllocationFailureReleasesOnlyTheOwnedReservation() {
+        mockBeans.addBean("mockSeeder", mock(MockEInvoiceAccountSeeder.class));
+        when(currentUser.organizationId()).thenReturn(organizationId);
+        EInvoiceAccount account = enabledAccount();
+        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
+                .thenReturn(Optional.of(account));
+        UUID token = UUID.randomUUID();
+        when(reservationService.reserve(saleId)).thenReturn(
+                new EInvoiceSaleIssuanceReservationService.Reservation(saleId, token, "1234567890"));
+        when(taxpayerService.check(account, "1234567890")).thenReturn(mock(EInvoiceTaxpayerCheck.class));
+        when(numberAllocator.next(organizationId, "EAR", 2027)).thenThrow(new IllegalStateException("allocation"));
+
+        assertThatThrownBy(() -> service.issue(saleId, null)).isInstanceOf(IllegalStateException.class);
+        verify(reservationService).release(saleId, token);
+        verifyNoInteractions(submissionService);
+    }
+
+    private void verifyMockDocument(EInvoiceDocumentType type, String receiver, String alias) {
+        mockBeans.addBean("mockSeeder", mock(MockEInvoiceAccountSeeder.class));
+        when(currentUser.organizationId()).thenReturn(organizationId);
+        EInvoiceAccount account = enabledAccount();
+        when(account.getSenderVkn()).thenReturn("4840847211");
+        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
+                .thenReturn(Optional.of(account));
+        UUID token = UUID.randomUUID();
+        when(reservationService.reserve(saleId)).thenReturn(
+                new EInvoiceSaleIssuanceReservationService.Reservation(saleId, token, receiver));
+        EInvoiceTaxpayerCheck check = mock(EInvoiceTaxpayerCheck.class);
+        when(check.isRegistered()).thenReturn(type == EInvoiceDocumentType.EFATURA);
+        when(check.getGibAlias()).thenReturn(alias);
+        when(taxpayerService.check(account, receiver)).thenReturn(check);
+        String series = type == EInvoiceDocumentType.EFATURA ? "EFT" : "EAR";
+        String number = series + "2027000000001";
+        when(numberAllocator.next(organizationId, series, 2027)).thenReturn(number);
+        EInvoiceSubmissionResponse expected = mock(EInvoiceSubmissionResponse.class);
+        when(submissionService.issueReserved(eq(account), eq(type), eq(saleId), eq(token), eq(receiver),
+                nullable(String.class), any())).thenReturn(expected);
+
+        assertThat(service.issue(saleId, null)).isSameAs(expected);
+        var content = org.mockito.ArgumentCaptor.forClass(byte[].class);
+        InOrder order = inOrder(reservationService, taxpayerService, numberAllocator, submissionService);
+        order.verify(reservationService).reserve(saleId);
+        order.verify(taxpayerService).check(account, receiver);
+        order.verify(numberAllocator).next(organizationId, series, 2027);
+        order.verify(submissionService).issueReserved(eq(account), eq(type), eq(saleId), eq(token),
+                eq(receiver), nullable(String.class), content.capture());
+        var validated = new EInvoiceDocumentIdentityValidator().validate(content.getValue(),
+                new EInvoiceDocumentIdentityValidator.ExpectedIdentity(type, "4840847211", receiver, alias, null, null));
+        assertThat(validated.invoiceNumber()).isEqualTo(number);
+        assertThat(UUID.fromString(validated.invoiceUuid())).isNotNull();
+        verify(reservationService, never()).release(any(), any());
+    }
+
     private Sale saleWithCustomer(String vkn, String nationalId) {
         Sale sale = mock(Sale.class);
         Organization organization = mock(Organization.class);

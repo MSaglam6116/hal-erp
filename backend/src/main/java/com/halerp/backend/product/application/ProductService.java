@@ -62,6 +62,7 @@ public class ProductService {
         ProductCatalogOption grade=catalog.resolve(organization,ProductCatalogOptionType.GRADE,request.grade());
         Product product = new Product(organization,code,name,category,variety,grade,request.defaultUnit(),
                 searchText(code,name,category,variety,grade));
+        if (request.defaultVatRate() != null) product.setDefaultVatRate(request.defaultVatRate());
         try {
             productRepository.saveAndFlush(product);
             auditService.record(organizationId,null,AuditEntityType.PRODUCT,product.getId(),AuditAction.CREATE,Map.of("code",code));
@@ -115,6 +116,11 @@ public class ProductService {
             if(hasOperationalHistory(id)) throw new ProductUnitChangeConflictException();
             changed.add("defaultUnit");
         }
+        java.math.BigDecimal nextVatRate = request.defaultVatRate();
+        if (nextVatRate != null && product.getDefaultVatRate().compareTo(nextVatRate) != 0) {
+            product.setDefaultVatRate(nextVatRate);
+            changed.add("defaultVatRate");
+        }
         if(changed.isEmpty()) return toResponse(product);
         product.updateDetails(name,category,variety,grade,request.defaultUnit(),searchText(product.getCode(),name,category,variety,grade)); productRepository.saveAndFlush(product);
         auditService.record(product.getOrganization().getId(),null,AuditEntityType.PRODUCT,product.getId(),AuditAction.UPDATE,Map.of("changedFields",changed));
@@ -136,7 +142,7 @@ public class ProductService {
         return new ProductResponse(product.getId(),product.getOrganization().getId(),product.getCode(),product.getName(),display,
                 product.getCategoryOption()==null?null:product.getCategoryOption().getId(),product.getCategory(),
                 product.getVariety()==null?null:product.getVariety().getId(),variety,product.getGrade()==null?null:product.getGrade().getId(),grade,
-                product.getDefaultUnit(),product.isActive(),product.getImageFileName()==null?null:"/api/products/"+product.getId()+"/image?v="+product.getImageUpdatedAt().toEpochMilli(),product.getImageUpdatedAt(),product.getCreatedAt(),product.getUpdatedAt(),
+                product.getDefaultUnit(),product.getDefaultVatRate(),product.isActive(),product.getImageFileName()==null?null:"/api/products/"+product.getId()+"/image?v="+product.getImageUpdatedAt().toEpochMilli(),product.getImageUpdatedAt(),product.getCreatedAt(),product.getUpdatedAt(),
                 official==null?"CUSTOM":official.getProduct().getSource(),official==null?null:official.getId(),
                 official==null?null:official.getProduct().getName(),official==null?null:official.getName(),
                 official==null?null:official.getNotificationUnit());
