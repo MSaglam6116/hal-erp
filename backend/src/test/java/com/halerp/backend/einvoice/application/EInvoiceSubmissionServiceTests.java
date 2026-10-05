@@ -158,7 +158,7 @@ class EInvoiceSubmissionServiceTests {
         when(writer.createPendingReserved(account,
                 com.halerp.backend.einvoice.domain.EInvoiceDocumentType.EFATURA, saleId, token,
                 "EFT2026000000001", "b3f1c2f0-1111-2222-3333-444455556666",
-                "2222222222", "urn:mail:receiver"))
+                "2222222222", "urn:mail:receiver", efaturaContent()))
                 .thenReturn(submission);
         EInvoiceSubmissionResponse expected = mock(EInvoiceSubmissionResponse.class);
         when(writer.recordSendAttempt(submissionId, true, null, null, null)).thenReturn(expected);
@@ -172,7 +172,7 @@ class EInvoiceSubmissionServiceTests {
         order.verify(writer).createPendingReserved(account,
                 com.halerp.backend.einvoice.domain.EInvoiceDocumentType.EFATURA, saleId, token,
                 "EFT2026000000001", "b3f1c2f0-1111-2222-3333-444455556666",
-                "2222222222", "urn:mail:receiver");
+                "2222222222", "urn:mail:receiver", efaturaContent());
         order.verify(provider).sendInvoice(any(), any());
     }
 
@@ -186,7 +186,7 @@ class EInvoiceSubmissionServiceTests {
         when(writer.createPendingReserved(account,
                 com.halerp.backend.einvoice.domain.EInvoiceDocumentType.EARSIV, saleId, token,
                 "EAR2026000000001", "b3f1c2f0-1111-2222-3333-444455556666",
-                "2222222222", null)).thenReturn(submission);
+                "2222222222", null, earsivContent())).thenReturn(submission);
         when(provider.sendArchiveInvoice(any(), any())).thenReturn(
                 new EInvoiceProviderPort.ArchiveSendResult("EAR2026000000001", "web-key"));
         EInvoiceSubmissionResponse expected = mock(EInvoiceSubmissionResponse.class);
@@ -203,7 +203,7 @@ class EInvoiceSubmissionServiceTests {
         UUID saleId = UUID.randomUUID();
         UUID token = UUID.randomUUID();
         when(vault.open(any())).thenReturn(new EInvoiceCredentials("user", "pass"));
-        when(writer.createPendingReserved(eq(account), any(), eq(saleId), eq(token), any(), any(), any(), any()))
+        when(writer.createPendingReserved(eq(account), any(), eq(saleId), eq(token), any(), any(), any(), any(), any()))
                 .thenThrow(new EInvoiceConfigurationConflictException("not owner"));
 
         assertThatThrownBy(() -> service.issueReserved(account,
@@ -229,7 +229,7 @@ class EInvoiceSubmissionServiceTests {
 
         verify(reservationService).release(saleId, token);
         verifyNoInteractions(provider);
-        verify(writer, never()).createPendingReserved(any(), any(), any(), any(), any(), any(), any(), any());
+        verify(writer, never()).createPendingReserved(any(), any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test void uncertainProviderFailureAfterPendingFinalizationDoesNotReleaseTheLifecycle() {
@@ -239,7 +239,7 @@ class EInvoiceSubmissionServiceTests {
         EInvoiceSubmission submission = mock(EInvoiceSubmission.class);
         when(submission.getId()).thenReturn(submissionId);
         when(vault.open(any())).thenReturn(new EInvoiceCredentials("user", "pass"));
-        when(writer.createPendingReserved(eq(account), any(), eq(saleId), eq(token), any(), any(), any(), any()))
+        when(writer.createPendingReserved(eq(account), any(), eq(saleId), eq(token), any(), any(), any(), any(), any()))
                 .thenReturn(submission);
         doThrow(new IllegalStateException("synthetic unknown outcome")).when(provider).sendInvoice(any(), any());
 
@@ -268,7 +268,7 @@ class EInvoiceSubmissionServiceTests {
 
         verify(reservationService).release(saleId, token);
         verifyNoInteractions(provider);
-        verify(writer, never()).createPendingReserved(any(), any(), any(), any(), any(), any(), any(), any());
+        verify(writer, never()).createPendingReserved(any(), any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test void mismatchedReceiverAliasIsRejectedBeforePendingPersistenceOrProviderSend() {
@@ -298,7 +298,7 @@ class EInvoiceSubmissionServiceTests {
         when(vault.open(any())).thenReturn(new EInvoiceCredentials("user", "pass"));
         when(writer.createPendingReserved(account,
                 com.halerp.backend.einvoice.domain.EInvoiceDocumentType.EARSIV, saleId, token,
-                "EAR2026000000001", "b3f1c2f0-1111-2222-3333-444455556666", "2222222222", null))
+                "EAR2026000000001", "b3f1c2f0-1111-2222-3333-444455556666", "2222222222", null, earsivContent()))
                 .thenReturn(submission);
         when(provider.sendArchiveInvoice(any(), any())).thenReturn(
                 new EInvoiceProviderPort.ArchiveSendResult("EAR2026000000999", "web-key"));

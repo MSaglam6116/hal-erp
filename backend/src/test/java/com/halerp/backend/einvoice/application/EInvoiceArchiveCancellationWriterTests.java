@@ -33,8 +33,10 @@ class EInvoiceArchiveCancellationWriterTests {
     private final SaleRepository sales = mock(SaleRepository.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final AuditService audit = mock(AuditService.class);
+    private final com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository accounts =
+            mock(com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository.class);
     private final EInvoiceSubmissionWriter writer = new EInvoiceSubmissionWriter(
-            submissions, issuanceReservations, sales, currentUser, audit);
+            submissions, issuanceReservations, sales, currentUser, audit, mock(SaleInvoicePreviewService.class), accounts, mock(com.halerp.backend.organization.persistence.CompanyRepository.class));
     private final UUID organizationId = UUID.randomUUID();
     private final UUID submissionId = UUID.randomUUID();
     private final UUID saleId = UUID.randomUUID();
@@ -51,6 +53,7 @@ class EInvoiceArchiveCancellationWriterTests {
         when(account.getOrganization()).thenReturn(organization);
         when(sale.getOrganization()).thenReturn(organization);
         when(sales.findByIdForUpdate(saleId)).thenReturn(Optional.of(sale));
+        when(accounts.belongsToSaleCompany(any(), eq(saleId), eq(organizationId))).thenReturn(true);
     }
 
     @Test void validPreflightUsesSaleThenSubmissionLockAndPersistsOwnedClaim() {
@@ -122,6 +125,15 @@ class EInvoiceArchiveCancellationWriterTests {
         verify(submissions, never()).saveAndFlush(any());
     }
 
+    @Test void anotherCompanySenderCannotAcquireCancellationOwnership() {
+        var submission=successfulArchive();arrangeLocks(submission);
+        when(accounts.belongsToSaleCompany(any(),eq(saleId),eq(organizationId))).thenReturn(false);
+        assertThatThrownBy(()->writer.reserveCancellation(submissionId,"reason"))
+                .isInstanceOf(EInvoiceInvalidRequestException.class);
+        assertThat(submission.getStatus()).isEqualTo(EInvoiceSubmissionStatus.SUCCESS);
+        assertThat(submission.getCancellationToken()).isNull();
+        verify(audit,never()).record(any(),any(),any(),any(),any(),any());
+    }
     @Test void competingClaimCannotReserveOrReachAnotherLifecycle() {
         EInvoiceSubmission submission = successfulArchive();
         arrangeLocks(submission);

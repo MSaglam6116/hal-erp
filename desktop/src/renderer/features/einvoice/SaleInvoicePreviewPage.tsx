@@ -66,7 +66,7 @@ export function SaleInvoicePreviewPage(): React.JSX.Element {
         <button type="button" className="primary-button compact" onClick={() => window.print()}>PDF olarak indir / Yazdır</button>
       </div>
       {p.mockProvider && <div className="invoice-mock-banner no-print">
-        <strong>Mock sağlayıcı aktif.</strong> Bu önizleme gerçek verilerden üretildi, ancak GİB'e gönderilmedi ve imzalanmadı. Gerçek entegratör bağlandığında bu uyarı otomatik kaybolur.
+        <strong>Mock sağlayıcıyla oluşturulan belge.</strong> Bu önizleme GİB'e gönderilmedi ve imzalanmadı. Sağlayıcı değişse de bu belgenin mock niteliği korunur.
       </div>}
 
       <article className="invoice-sheet">

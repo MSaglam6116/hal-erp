@@ -101,17 +101,23 @@ public class SaleEInvoiceIssuanceService {
     }
 
     private EInvoiceAccount defaultAccountFor(UUID saleId) {
-        Optional<EInvoiceAccount> existing = accountRepository
-                .findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(currentUser.organizationId());
-        if (existing.isPresent()) return existing.get();
+        Sale sale = getSale(saleId);
         MockEInvoiceAccountSeeder seeder = mockAccountSeeder.getIfAvailable();
+        var existing = accountRepository.findEligibleForCompany(currentUser.organizationId(),
+                sale.getCompany().getId(), seeder != null);
+        if (existing.size() > 1) {
+            throw new EInvoiceConfigurationConflictException("Şirket için birden fazla etkin gönderici hesabı var.");
+        }
+        if (existing.size() == 1) return existing.getFirst();
         if (seeder != null) {
             // Mock-provider mode: lazily materialise a placeholder account so demos work without a
             // separate "set up İzibiz account" step. A real integrator provider leaves the seeder bean
             // disabled, so the operator still has to configure a live account first.
-            Sale sale = getSale(saleId);
-            return seeder.ensureAccountFor(currentUser.organization(),
-                    sale.getCompany().getTaxNumber());
+            seeder.ensureAccountFor(currentUser.organization(), sale.getCompany().getTaxNumber());
+            var seeded = accountRepository.findEligibleForCompany(currentUser.organizationId(),
+                    sale.getCompany().getId(), true);
+            if (seeded.size() == 1) return seeded.getFirst();
+            throw new EInvoiceInvalidRequestException("Şirketin gönderici kimliği doğrulanamadı veya başka bir şirketle çakışıyor.");
         }
         throw new EInvoiceInvalidRequestException(
                 "Etkin bir e-Fatura hesabı yapılandırılmamış. Önce hesabı oluşturup etkinleştirin.");

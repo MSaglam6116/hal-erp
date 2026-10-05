@@ -62,7 +62,7 @@ class EInvoiceSaleIssuanceReservationPostgresTests {
         Organization organization = organizations.saveAndFlush(
                 new Organization("E-document reservation organization", "EDR-" + suffix));
         Company company = companies.saveAndFlush(
-                new Company(organization, "E-document reservation company", null, null, null, null, null));
+                new Company(organization, "E-document reservation company", null, "1234567890", null, null, null));
         Branch branch = branches.saveAndFlush(
                 new Branch(company, "E-document reservation branch", "EDR-" + suffix, "Test city",
                         null, null, null));
@@ -91,13 +91,16 @@ class EInvoiceSaleIssuanceReservationPostgresTests {
                     .filter(java.util.Objects::nonNull)
                     .findFirst()
                     .orElseThrow();
-            EInvoiceAccount account = accounts.saveAndFlush(new EInvoiceAccount(organization,
+            EInvoiceAccount account = new EInvoiceAccount(organization,
                     "Issuance reservation account " + suffix, "test", "1234567890",
                     "urn:mail:issuance-test", new EncryptedEInvoiceCredentials(
-                    new byte[17], new byte[12], (short) 1, 1), Instant.now()));
+                    new byte[17], new byte[12], (short) 1, 1), Instant.now());
+            account.setEnabled(true);
+            account = accounts.saveAndFlush(account);
+            String invoiceUuid = UUID.randomUUID().toString();
             EInvoiceSubmission pending = submissionWriter.createPendingReserved(account,
                     EInvoiceDocumentType.EARSIV, saleId, winner.token(), "EAR2026000000001",
-                    UUID.randomUUID().toString(), "1234567890", null);
+                    invoiceUuid, "1234567890", null, EInvoiceTestDocumentFactory.invoice("EAR2026000000001", invoiceUuid, "EARSIVFATURA", "1234567890", "1234567890", null));
 
             assertThat(pending.getStatus()).isEqualTo(EInvoiceSubmissionStatus.PENDING);
         }

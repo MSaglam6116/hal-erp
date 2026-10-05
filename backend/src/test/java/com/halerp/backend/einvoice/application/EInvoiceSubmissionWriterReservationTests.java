@@ -30,8 +30,11 @@ class EInvoiceSubmissionWriterReservationTests {
     private final SaleRepository sales = mock(SaleRepository.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final AuditService audit = mock(AuditService.class);
+    private final SaleInvoicePreviewService preview = mock(SaleInvoicePreviewService.class);
+    private final com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository accounts = mock(com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository.class);
+    private final com.halerp.backend.organization.persistence.CompanyRepository companies=mock(com.halerp.backend.organization.persistence.CompanyRepository.class);
     private final EInvoiceSubmissionWriter writer =
-            new EInvoiceSubmissionWriter(submissions, reservations, sales, currentUser, audit);
+            new EInvoiceSubmissionWriter(submissions, reservations, sales, currentUser, audit, preview, accounts, companies);
     private final UUID organizationId = UUID.randomUUID();
     private final UUID saleId = UUID.randomUUID();
     private final UUID token = UUID.randomUUID();
@@ -48,6 +51,18 @@ class EInvoiceSubmissionWriterReservationTests {
         when(account.getOrganization()).thenReturn(organization);
         when(sale.getOrganization()).thenReturn(organization);
         when(sale.getStatus()).thenReturn(SaleStatus.COMPLETED);
+        var company=mock(com.halerp.backend.organization.domain.Company.class);
+        when(company.getId()).thenReturn(UUID.randomUUID());
+        when(company.getTaxNumber()).thenReturn("1234567890");
+        when(sale.getCompany()).thenReturn(company);
+        when(account.getId()).thenReturn(UUID.randomUUID());
+        when(account.getSenderVkn()).thenReturn("1234567890");
+        when(companies.findByIdForUpdate(company.getId())).thenReturn(Optional.of(company));
+        when(accounts.findByIdForUpdate(account.getId(),organizationId)).thenReturn(Optional.of(account));
+        when(preview.isMockMode()).thenReturn(true);
+        when(preview.capture(eq(sale),any(),any(),any())).thenAnswer(call -> EInvoiceTestDocumentFactory.preview(
+                saleId,call.getArgument(1),call.getArgument(2),call.getArgument(3)));
+        when(accounts.findEligibleForCompany(organizationId,company.getId(),true)).thenReturn(java.util.List.of(account));
         when(sales.findByIdForUpdate(saleId)).thenReturn(Optional.of(sale));
         when(reservations.findBySaleIdAndOrganizationIdAndReservationToken(saleId, organizationId, token))
                 .thenReturn(Optional.of(reservation));
@@ -63,8 +78,8 @@ class EInvoiceSubmissionWriterReservationTests {
 
     @Test void owningReservationIsRequiredAndAtomicallyReplacedByThePendingSubmission() {
         EInvoiceSubmission submission = writer.createPendingReserved(account, EInvoiceDocumentType.EFATURA,
-                saleId, token, "EFT2026000000001", UUID.randomUUID().toString(), "1234567890",
-                "urn:mail:receiver@izibiz.com.tr");
+                saleId, token, "EFT2026000000001", "b3f1c2f0-1111-2222-3333-444455556666", "1234567890",
+                "urn:mail:receiver@izibiz.com.tr", EInvoiceTestDocumentFactory.invoice("EFT2026000000001","b3f1c2f0-1111-2222-3333-444455556666","TEMELFATURA","1234567890","1234567890","urn:mail:receiver@izibiz.com.tr"));
 
         assertThat(submission.getSaleId()).isEqualTo(saleId);
         assertThat(submission.getStatus().name()).isEqualTo("PENDING");
@@ -77,8 +92,8 @@ class EInvoiceSubmissionWriterReservationTests {
         UUID otherToken = UUID.randomUUID();
 
         assertThatThrownBy(() -> writer.createPendingReserved(account, EInvoiceDocumentType.EFATURA,
-                saleId, otherToken, "EFT2026000000001", UUID.randomUUID().toString(), "1234567890",
-                "urn:mail:receiver@izibiz.com.tr"))
+                saleId, otherToken, "EFT2026000000001", "b3f1c2f0-1111-2222-3333-444455556666", "1234567890",
+                "urn:mail:receiver@izibiz.com.tr", EInvoiceTestDocumentFactory.invoice("EFT2026000000001","b3f1c2f0-1111-2222-3333-444455556666","TEMELFATURA","1234567890","1234567890","urn:mail:receiver@izibiz.com.tr")))
                 .isInstanceOf(EInvoiceConfigurationConflictException.class);
 
         verify(submissions, never()).saveAndFlush(any());
@@ -92,8 +107,8 @@ class EInvoiceSubmissionWriterReservationTests {
         when(account.getOrganization()).thenReturn(other);
 
         assertThatThrownBy(() -> writer.createPendingReserved(account, EInvoiceDocumentType.EFATURA,
-                saleId, token, "EFT2026000000001", UUID.randomUUID().toString(), "1234567890",
-                "urn:mail:receiver@izibiz.com.tr"))
+                saleId, token, "EFT2026000000001", "b3f1c2f0-1111-2222-3333-444455556666", "1234567890",
+                "urn:mail:receiver@izibiz.com.tr", EInvoiceTestDocumentFactory.invoice("EFT2026000000001","b3f1c2f0-1111-2222-3333-444455556666","TEMELFATURA","1234567890","1234567890","urn:mail:receiver@izibiz.com.tr")))
                 .isInstanceOf(EInvoiceResourceNotFoundException.class);
 
         verifyNoInteractions(sales, reservations, submissions, audit);

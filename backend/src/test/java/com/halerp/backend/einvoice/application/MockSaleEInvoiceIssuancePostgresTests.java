@@ -58,7 +58,7 @@ class MockSaleEInvoiceIssuancePostgresTests {
         Fixture fixture = new TransactionTemplate(manager).execute(status -> {
             String suffix = UUID.randomUUID().toString();
             Organization org = organizations.saveAndFlush(new Organization("Synthetic mock merge", "MOCK-" + suffix));
-            Company company = companies.saveAndFlush(new Company(org, "Synthetic company", "1111111111", null, null, null, null));
+            Company company = companies.saveAndFlush(new Company(org, "Synthetic company", null, "1111111111", null, null, null));
             Branch branch = branches.saveAndFlush(new Branch(company, "Synthetic branch", "MAIN", "Synthetic city", null, null, null));
             Customer customer = customers.saveAndFlush(new Customer(org, registered ? CustomerType.COMPANY : CustomerType.INDIVIDUAL,
                     "Synthetic customer", registered ? null : "11111111111", registered ? "2222222222" : null,

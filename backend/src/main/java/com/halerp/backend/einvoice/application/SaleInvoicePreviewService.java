@@ -71,13 +71,30 @@ public class SaleInvoicePreviewService {
         if (!sale.getOrganization().getId().equals(currentUser.organizationId())) {
             throw new EInvoiceResourceNotFoundException();
         }
+        Optional<EInvoiceSubmission> submission = submissionRepository.findFirstByOrganizationIdAndSaleIdOrderByCreatedAtDesc(
+                currentUser.organizationId(), saleId);
+        if (submission.isPresent()) {
+            EInvoiceSubmission document = submission.get();
+            if (document.getIssuedPreview() != null) return document.getIssuedPreview();
+            if (document.getPreviewIntent() != null) return document.getPreviewIntent();
+            throw new EInvoiceConfigurationConflictException(
+                    "Bu e-belgenin tarihsel fatura görüntüsü mevcut değil. Güncel ürün KDV değerleriyle yeniden oluşturulamaz.");
+        }
+        return capture(sale, deriveDocumentTypeFromCustomer(sale.getCustomer()), "(önizleme)", UUID.randomUUID().toString());
+    }
+
+    /** Called inside the owned pending-submission transaction, before any provider send. */
+    public SaleInvoicePreviewResponse capture(Sale sale, EInvoiceDocumentType documentType,
+                                              String invoiceNumber, String ettn) {
+        UUID saleId = sale.getId();
+        if (!sale.getOrganization().getId().equals(currentUser.organizationId())) {
+            throw new EInvoiceResourceNotFoundException();
+        }
         List<SaleItem> items = saleItemRepository.findAllBySaleIdOrderById(saleId);
         List<SaleCharge> charges = saleChargeRepository.findAllBySaleIdInOrderByCreatedAtAscIdAsc(List.of(saleId));
         Map<UUID, Product> productLookup = productRepository.findAllById(
                 items.stream().map(item -> item.getProduct().getId()).collect(Collectors.toSet())).stream()
                 .collect(Collectors.toMap(Product::getId, product -> product));
-        Optional<EInvoiceSubmission> submission = submissionRepository.findFirstByOrganizationIdAndSaleIdOrderByCreatedAtDesc(
-                currentUser.organizationId(), saleId);
 
         List<SaleInvoicePreviewResponse.Line> lines = buildLines(items, productLookup);
         BigDecimal commissionTotal = sumBySignedAmount(charges, CommercialChargeType.COMMISSION);
@@ -97,13 +114,9 @@ public class SaleInvoicePreviewService {
         BigDecimal taxInclusive = taxExclusive.add(taxTotal);
         BigDecimal payable = taxInclusive;
 
-        EInvoiceDocumentType documentType = submission.map(EInvoiceSubmission::getDocumentType).orElseGet(() ->
-                deriveDocumentTypeFromCustomer(sale.getCustomer()));
         String scenario = documentType == EInvoiceDocumentType.EFATURA ? "TEMELFATURA" : "EARSIVFATURA";
-        String invoiceNumber = submission.map(EInvoiceSubmission::getInvoiceNumber).orElse("(önizleme)");
-        String ettn = submission.map(EInvoiceSubmission::getInvoiceUuid).orElseGet(() -> UUID.randomUUID().toString());
         LocalDate issueDate = sale.getSaleDate();
-        LocalTime issueTime = sale.getCreatedAt().atZone(ZoneId.systemDefault()).toLocalTime().withNano(0);
+        LocalTime issueTime = sale.getCreatedAt().atZone(ZoneId.of("Europe/Istanbul")).toLocalTime().withNano(0);
 
         return new SaleInvoicePreviewResponse(saleId, invoiceNumber, ettn.toUpperCase(Locale.ROOT), issueDate, issueTime,
                 documentType, scenario, "SATIS", "TRY",
@@ -208,4 +221,5 @@ public class SaleInvoicePreviewService {
     }
 
     private static String blankToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
+    public boolean isMockMode() { return "mock".equalsIgnoreCase(providerMode); }
 }

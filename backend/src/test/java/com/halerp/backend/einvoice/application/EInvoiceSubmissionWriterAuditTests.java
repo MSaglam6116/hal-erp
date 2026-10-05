@@ -44,7 +44,7 @@ class EInvoiceSubmissionWriterAuditTests {
     private final UUID actorId = UUID.randomUUID();
     private final UUID submissionId = UUID.randomUUID();
     private final EInvoiceSubmissionWriter writer = new EInvoiceSubmissionWriter(submissions, reservations, sales,
-            currentUser, new AuditService(events, currentUser, entityManager));
+            currentUser, new AuditService(events, currentUser, entityManager), mock(SaleInvoicePreviewService.class), mock(com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository.class), mock(com.halerp.backend.organization.persistence.CompanyRepository.class));
 
     @BeforeEach void setUp() {
         when(currentUser.organizationId()).thenReturn(organizationId);

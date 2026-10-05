@@ -14,6 +14,7 @@ import com.halerp.backend.sale.domain.Sale;
 import com.halerp.backend.sale.persistence.SaleRepository;
 import com.halerp.backend.shared.security.CurrentUser;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.mockito.InOrder;
 
 import java.nio.charset.StandardCharsets;
@@ -52,8 +53,8 @@ class SaleEInvoiceIssuanceServiceTests {
         Sale sale = saleWithCustomer("1234567890", null);
         when(saleRepository.findForEInvoice(saleId, organizationId)).thenReturn(Optional.of(sale));
         EInvoiceAccount account = enabledAccount();
-        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
-                .thenReturn(Optional.of(account));
+        when(accountRepository.findEligibleForCompany(eq(organizationId), any(), anyBoolean()))
+                .thenReturn(java.util.List.of(account));
         EInvoiceTaxpayerCheck registered = mock(EInvoiceTaxpayerCheck.class);
         when(registered.isRegistered()).thenReturn(true);
         when(registered.getGibAlias()).thenReturn("urn:mail:mukellef@izibiz.com.tr");
@@ -71,8 +72,8 @@ class SaleEInvoiceIssuanceServiceTests {
         Sale sale = saleWithCustomer("1234567890", null);
         when(saleRepository.findForEInvoice(saleId, organizationId)).thenReturn(Optional.of(sale));
         EInvoiceAccount account = enabledAccount();
-        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
-                .thenReturn(Optional.of(account));
+        when(accountRepository.findEligibleForCompany(eq(organizationId), any(), anyBoolean()))
+                .thenReturn(java.util.List.of(account));
         EInvoiceTaxpayerCheck unregistered = mock(EInvoiceTaxpayerCheck.class);
         when(unregistered.isRegistered()).thenReturn(false);
         when(taxpayerService.check(account, "1234567890")).thenReturn(unregistered);
@@ -85,8 +86,8 @@ class SaleEInvoiceIssuanceServiceTests {
         Sale sale = saleWithCustomer(null, "33333333333");
         when(saleRepository.findForEInvoice(saleId, organizationId)).thenReturn(Optional.of(sale));
         EInvoiceAccount account = enabledAccount();
-        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
-                .thenReturn(Optional.of(account));
+        when(accountRepository.findEligibleForCompany(eq(organizationId), any(), anyBoolean()))
+                .thenReturn(java.util.List.of(account));
         EInvoiceTaxpayerCheck unregistered = mock(EInvoiceTaxpayerCheck.class);
         when(taxpayerService.check(account, "33333333333")).thenReturn(unregistered);
 
@@ -113,8 +114,8 @@ class SaleEInvoiceIssuanceServiceTests {
 
     @Test void refusesIssuingAgainstAnIncompleteSale() {
         when(currentUser.organizationId()).thenReturn(organizationId);
-        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
-                .thenReturn(Optional.of(enabledAccount()));
+        when(accountRepository.findEligibleForCompany(eq(organizationId), any(), anyBoolean()))
+                .thenReturn(java.util.List.of(enabledAccount()));
         when(reservationService.reserve(saleId)).thenThrow(new EInvoiceInvalidRequestException("incomplete"));
         assertThatThrownBy(() -> service.issue(saleId, content()))
                 .isInstanceOf(EInvoiceInvalidRequestException.class);
@@ -123,8 +124,8 @@ class SaleEInvoiceIssuanceServiceTests {
 
     @Test void refusesIssuingASecondInvoiceWhileAnActiveOneAlreadyExists() {
         when(currentUser.organizationId()).thenReturn(organizationId);
-        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
-                .thenReturn(Optional.of(enabledAccount()));
+        when(accountRepository.findEligibleForCompany(eq(organizationId), any(), anyBoolean()))
+                .thenReturn(java.util.List.of(enabledAccount()));
         when(reservationService.reserve(saleId)).thenThrow(
                 new EInvoiceConfigurationConflictException("already current"));
 
@@ -136,8 +137,8 @@ class SaleEInvoiceIssuanceServiceTests {
     @Test void issuingDelegatesTheExternalDocumentToTheOwnedReservedLifecycle() {
         when(currentUser.organizationId()).thenReturn(organizationId);
         EInvoiceAccount account = enabledAccount();
-        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
-                .thenReturn(Optional.of(account));
+        when(accountRepository.findEligibleForCompany(eq(organizationId), any(), anyBoolean()))
+                .thenReturn(java.util.List.of(account));
         UUID token = UUID.randomUUID();
         when(reservationService.reserve(saleId)).thenReturn(
                 new EInvoiceSaleIssuanceReservationService.Reservation(saleId, token, "1234567890"));
@@ -161,8 +162,8 @@ class SaleEInvoiceIssuanceServiceTests {
     @Test void earsivUsesTheSameReservationBeforeItsProviderPath() {
         when(currentUser.organizationId()).thenReturn(organizationId);
         EInvoiceAccount account = enabledAccount();
-        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
-                .thenReturn(Optional.of(account));
+        when(accountRepository.findEligibleForCompany(eq(organizationId), any(), anyBoolean()))
+                .thenReturn(java.util.List.of(account));
         UUID token = UUID.randomUUID();
         when(reservationService.reserve(saleId)).thenReturn(
                 new EInvoiceSaleIssuanceReservationService.Reservation(saleId, token, "1234567890"));
@@ -179,8 +180,8 @@ class SaleEInvoiceIssuanceServiceTests {
     @Test void preparationFailureReleasesOnlyTheOwnedReservationAndNeverStartsSubmissionSend() {
         when(currentUser.organizationId()).thenReturn(organizationId);
         EInvoiceAccount account = enabledAccount();
-        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
-                .thenReturn(Optional.of(account));
+        when(accountRepository.findEligibleForCompany(eq(organizationId), any(), anyBoolean()))
+                .thenReturn(java.util.List.of(account));
         UUID token = UUID.randomUUID();
         when(reservationService.reserve(saleId)).thenReturn(
                 new EInvoiceSaleIssuanceReservationService.Reservation(saleId, token, "1234567890"));
@@ -192,6 +193,11 @@ class SaleEInvoiceIssuanceServiceTests {
     }
 
     private EInvoiceAccount enabledAccount() { return mock(EInvoiceAccount.class); }
+    @BeforeEach void scopedSaleFixture() {
+        Sale fixture = saleWithCustomer("1234567890", null);
+        when(saleRepository.findForEInvoice(saleId, organizationId)).thenReturn(Optional.of(fixture));
+        clearInvocations(saleRepository);
+    }
     @Test void missingContentIsRejectedOutsideExplicitMockModeBeforeAnySideEffect() {
         for (String missing : new String[]{null, "", "  "}) {
             assertThatThrownBy(() -> service.issue(saleId, missing))
@@ -218,9 +224,9 @@ class SaleEInvoiceIssuanceServiceTests {
         when(company.getTaxNumber()).thenReturn("4840847211");
         when(sale.getCompany()).thenReturn(company);
         when(saleRepository.findForEInvoice(saleId, organizationId)).thenReturn(Optional.of(sale));
-        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
-                .thenReturn(Optional.empty());
+
         EInvoiceAccount account = enabledAccount();
+        when(accountRepository.findEligibleForCompany(eq(organizationId), any(), anyBoolean())).thenReturn(java.util.List.of(), java.util.List.of(account));
         when(seeder.ensureAccountFor(organization, "4840847211")).thenReturn(account);
         when(taxpayerService.check(account, "1234567890")).thenReturn(mock(EInvoiceTaxpayerCheck.class));
 
@@ -231,8 +237,9 @@ class SaleEInvoiceIssuanceServiceTests {
 
     @Test void realModeNeverSeedsAnAccount() {
         when(currentUser.organizationId()).thenReturn(organizationId);
-        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
-                .thenReturn(Optional.empty());
+
+        when(accountRepository.findEligibleForCompany(eq(organizationId), any(), anyBoolean()))
+                .thenReturn(java.util.List.of());
         assertThatThrownBy(() -> service.issue(saleId, content()))
                 .isInstanceOf(EInvoiceInvalidRequestException.class).hasMessageContaining("hesabı");
         verifyNoInteractions(reservationService, taxpayerService, submissionService, numberAllocator);
@@ -258,8 +265,8 @@ class SaleEInvoiceIssuanceServiceTests {
         mockBeans.addBean("mockSeeder", mock(MockEInvoiceAccountSeeder.class));
         when(currentUser.organizationId()).thenReturn(organizationId);
         EInvoiceAccount account = enabledAccount();
-        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
-                .thenReturn(Optional.of(account));
+        when(accountRepository.findEligibleForCompany(eq(organizationId), any(), anyBoolean()))
+                .thenReturn(java.util.List.of(account));
         UUID token = UUID.randomUUID();
         when(reservationService.reserve(saleId)).thenReturn(
                 new EInvoiceSaleIssuanceReservationService.Reservation(saleId, token, "1234567890"));
@@ -276,8 +283,8 @@ class SaleEInvoiceIssuanceServiceTests {
         when(currentUser.organizationId()).thenReturn(organizationId);
         EInvoiceAccount account = enabledAccount();
         when(account.getSenderVkn()).thenReturn("4840847211");
-        when(accountRepository.findFirstByOrganizationIdAndEnabledTrueOrderByLabelAsc(organizationId))
-                .thenReturn(Optional.of(account));
+        when(accountRepository.findEligibleForCompany(eq(organizationId), any(), anyBoolean()))
+                .thenReturn(java.util.List.of(account));
         UUID token = UUID.randomUUID();
         when(reservationService.reserve(saleId)).thenReturn(
                 new EInvoiceSaleIssuanceReservationService.Reservation(saleId, token, receiver));
@@ -316,6 +323,7 @@ class SaleEInvoiceIssuanceServiceTests {
         when(customer.getTaxNumber()).thenReturn(vkn);
         when(customer.getNationalId()).thenReturn(nationalId);
         when(sale.getCustomer()).thenReturn(customer);
+        Company company=mock(Company.class);when(company.getId()).thenReturn(UUID.randomUUID());when(sale.getCompany()).thenReturn(company);
         return sale;
     }
     private String content() { return Base64.getEncoder().encodeToString("<Invoice/>".getBytes(StandardCharsets.UTF_8)); }

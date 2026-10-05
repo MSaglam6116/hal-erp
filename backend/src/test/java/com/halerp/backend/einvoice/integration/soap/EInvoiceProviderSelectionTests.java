@@ -27,6 +27,8 @@ class EInvoiceProviderSelectionTests {
                 .withBean(IzibizSoapClient.class, () -> mock(IzibizSoapClient.class))
                 .withBean(IzibizSessionCache.class, () -> new IzibizSessionCache(new IzibizTransportProperties()))
                 .withBean(EInvoiceAccountRepository.class, () -> mock(EInvoiceAccountRepository.class))
+                .withBean(com.halerp.backend.organization.persistence.OrganizationRepository.class,
+                        () -> mock(com.halerp.backend.organization.persistence.OrganizationRepository.class))
                 .withBean(EInvoiceCredentialVault.class, () -> mock(EInvoiceCredentialVault.class))
                 .withBean(SaleRepository.class, () -> mock(SaleRepository.class))
                 .withBean(SaleItemRepository.class, () -> mock(SaleItemRepository.class))

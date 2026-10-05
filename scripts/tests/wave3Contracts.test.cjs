@@ -12,8 +12,8 @@ const support=read('docs/production/SUPPORT.md');
 const workflow=yaml.load(read('.github/workflows/critical-verification.yml'));
 test('production runbooks use the current migration contract and preserve restore expectations',()=>{
   const latest=Math.max(...fs.readdirSync(path.join(root,'backend/src/main/resources/db/migration')).map(file=>Number(/^V(\d+)__/.exec(file)?.[1]??0)));
-  assert.equal(latest,59);
-  for(const doc of [installation,release,support]){assert.doesNotMatch(doc,/\bV24\b/);assert.match(doc,/V59/);}
+  assert.equal(latest,61);
+  for(const doc of [installation,release,support]){assert.doesNotMatch(doc,/\bV24\b/);assert.match(doc,/V61/);}
   assert.match(support,/ExpectedSchemaVersion/);assert.match(support,/PowerShell runtime gate/);
 });
 test('provisioning instructions match platform authorization and opt-in source switches',()=>{

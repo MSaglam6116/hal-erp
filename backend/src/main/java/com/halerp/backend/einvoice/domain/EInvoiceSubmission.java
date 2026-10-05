@@ -2,6 +2,9 @@ package com.halerp.backend.einvoice.domain;
 
 import com.halerp.backend.organization.domain.Organization;
 import jakarta.persistence.*;
+import com.halerp.backend.einvoice.api.dto.SaleInvoicePreviewResponse;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -40,6 +43,11 @@ public class EInvoiceSubmission {
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
     @Column(name = "updated_at", nullable = false) private Instant updatedAt;
     @Version @Column(nullable = false) private long version;
+    @JdbcTypeCode(SqlTypes.JSON) @Column(name = "preview_intent", columnDefinition = "jsonb")
+    private SaleInvoicePreviewResponse previewIntent;
+    @JdbcTypeCode(SqlTypes.JSON) @Column(name = "issued_preview", columnDefinition = "jsonb")
+    private SaleInvoicePreviewResponse issuedPreview;
+    @Column(name = "preview_version") private Short previewVersion;
 
     protected EInvoiceSubmission() {}
     public EInvoiceSubmission(Organization organization, EInvoiceAccount account, EInvoiceDocumentType documentType,
@@ -85,6 +93,7 @@ public class EInvoiceSubmission {
             lastErrorCategory = errorCategory;
             lastErrorMessage = errorMessage;
         }
+        promoteAcceptedPreview();
     }
     public void recordStatus(Instant now, String statusCode, String statusDescription, String webKey) {
         this.lastCheckedAt = now;
@@ -94,6 +103,8 @@ public class EInvoiceSubmission {
         if (documentType == EInvoiceDocumentType.EFATURA) {
             this.status = deriveEfaturaStatus(statusCode, this.status);
         }
+        promoteAcceptedPreview();
+        if (status == EInvoiceSubmissionStatus.FAILED) previewIntent = null;
         // EARSIV: recordSendAttempt already set the final status; a later status query only refreshes
         // the descriptive fields above (Izibiz's e-Arşiv status text is not a documented, stable code
         // table the way GİB's e-Fatura codes are - see AGENTS.md docs/domain/REGULATORY_ASSUMPTIONS.md
@@ -172,6 +183,28 @@ public class EInvoiceSubmission {
         return value.trim();
     }
     private static String blankToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
+    public void capturePreviewIntent(SaleInvoicePreviewResponse preview) {
+        if (status != EInvoiceSubmissionStatus.PENDING || previewIntent != null || issuedPreview != null) {
+            throw new IllegalStateException("Invoice preview intent is already owned");
+        }
+        if (preview == null || !java.util.Objects.equals(saleId, preview.saleId())
+                || !invoiceNumber.equals(preview.invoiceNumber()) || !invoiceUuid.equalsIgnoreCase(preview.ettn())) {
+            throw new IllegalArgumentException("Invoice preview identity does not match the submission");
+        }
+        previewIntent = preview;
+        previewVersion = 1;
+    }
+    private void promoteAcceptedPreview() {
+        if (status == EInvoiceSubmissionStatus.SUCCESS && issuedPreview == null && previewIntent != null) {
+            issuedPreview = previewIntent;
+            previewIntent = null;
+        }
+        if (status == EInvoiceSubmissionStatus.SUCCESS && previewVersion != null && issuedPreview == null) {
+            throw new IllegalStateException("Accepted invoice requires its owned preview");
+        }
+    }
+    public SaleInvoicePreviewResponse getIssuedPreview() { return issuedPreview; }
+    public SaleInvoicePreviewResponse getPreviewIntent() { return previewIntent; }
     public UUID getId() { return id; }
     public Organization getOrganization() { return organization; }
     public EInvoiceAccount getAccount() { return account; }

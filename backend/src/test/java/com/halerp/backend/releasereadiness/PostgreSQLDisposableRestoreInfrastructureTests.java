@@ -25,7 +25,7 @@ class PostgreSQLDisposableRestoreInfrastructureTests {
     private static final String PROBE = "00000000-0000-0000-0000-000000000005";
 
     @Test
-    void rawDumpMutationReplacementAndRestorePreserveV59AndSyntheticRelationalFingerprint() throws Exception {
+    void rawDumpMutationReplacementAndRestorePreserveV61AndSyntheticRelationalFingerprint() throws Exception {
         String run = UUID.randomUUID().toString().replace("-", "");
         String database = "halerp_restore_drill_" + run;
         String name = "halerp-restore-drill-" + run;
@@ -81,7 +81,7 @@ class PostgreSQLDisposableRestoreInfrastructureTests {
             assertThat(hash).matches("[a-f0-9]{64}");
             // A separately labelled raw manifest, not a claim about Backup-HalErp.ps1 JSON metadata.
             String metadata = "{\"scope\":\"RAW_INFRASTRUCTURE_ONLY\",\"database\":\"" + database
-                    + "\",\"schemaVersion\":\"59\",\"bytes\":" + bytes + ",\"sha256\":\"" + hash
+                    + "\",\"schemaVersion\":\"61\",\"bytes\":" + bytes + ",\"sha256\":\"" + hash
                     + "\",\"dataFingerprint\":" + before + "}";
             postgres.copyFileToContainer(Transferable.of(metadata.getBytes(StandardCharsets.UTF_8)), manifest);
             assertThat(tool(postgres, "cat", manifest)).isEqualTo(metadata);
@@ -151,9 +151,9 @@ class PostgreSQLDisposableRestoreInfrastructureTests {
 
     private void verifySchema(PostgreSQLContainer<?> postgres, Flyway flyway) throws Exception {
         flyway.validate();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("59");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("61");
         assertThat(flyway.info().pending()).isEmpty();
-        assertThat(query(postgres, "select count(*) from public.flyway_schema_history where success")).isEqualTo("59");
+        assertThat(query(postgres, "select count(*) from public.flyway_schema_history where success")).isEqualTo("61");
         assertThat(query(postgres, "select count(*) from public.flyway_schema_history where not success")).isEqualTo("0");
         assertThat(query(postgres, "select current_database()")).isEqualTo(postgres.getDatabaseName());
         assertThat(query(postgres, "show session_replication_role")).isEqualTo("origin");

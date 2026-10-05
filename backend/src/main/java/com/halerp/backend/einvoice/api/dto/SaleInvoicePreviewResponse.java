@@ -34,6 +34,12 @@ public record SaleInvoicePreviewResponse(
         List<String> notes,
         boolean mockProvider
 ) {
+    public SaleInvoicePreviewResponse {
+        lines = List.copyOf(lines);
+        taxBreakdown = List.copyOf(taxBreakdown);
+        commissionAndFees = List.copyOf(commissionAndFees);
+        notes = List.copyOf(notes);
+    }
     public record Party(
             String name,
             String taxNumber,

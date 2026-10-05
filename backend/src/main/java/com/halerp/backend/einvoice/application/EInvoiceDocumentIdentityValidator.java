@@ -83,6 +83,9 @@ public class EInvoiceDocumentIdentityValidator {
         return new ValidatedIdentity(invoiceNumber, invoiceUuid);
     }
 
+    /** Reuses the same bounded ZIP extraction and XXE-safe parser for financial snapshot reading. */
+    static Document readContent(byte[] content) { return parseDocument(extractXml(content)); }
+
     private static void validateLegalIdentity(Element partyContainer, String expectedIdentifier, String label) {
         Element party = requiredDirect(partyContainer, CAC_NS, "Party", label + " Party");
         List<String> identifiers = new ArrayList<>();

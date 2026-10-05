@@ -12,7 +12,7 @@ Prerequisites are Java 21, network access to PostgreSQL 17, and a dedicated OS s
 
 Configure the service account using the contract in `production.env.example`; do not store secrets in the repository, desktop bundle, command line, or installer. Start the backend with `java -jar backend-0.1.0.jar` while `SPRING_PROFILES_ACTIVE=prod` is present in the service environment. Use the hosting platform's normal service manager and restart policy. On Windows, run the JAR under an approved Java-aware service wrapper; do not point Windows SCM directly at `java.exe` because it does not implement the Windows service protocol. Store the wrapper configuration and credentials in the deployment system, not this repository.
 
-Startup validates production configuration, connects HikariCP to PostgreSQL, validates/applies the migrations packaged with the release (currently V1-V59), validates the mapped schema with Hibernate, initializes security and runs explicitly enabled provisioning/bootstrap initializers. Require successful startup and readiness before serving traffic. Shutdown is graceful with a 30-second phase timeout.
+Startup validates production configuration, connects HikariCP to PostgreSQL, validates/applies the migrations packaged with the release (currently V1-V61), validates the mapped schema with Hibernate, initializes security and runs explicitly enabled provisioning/bootstrap initializers. Require successful startup and readiness before serving traffic. Shutdown is graceful with a 30-second phase timeout.
 
 Verify:
 

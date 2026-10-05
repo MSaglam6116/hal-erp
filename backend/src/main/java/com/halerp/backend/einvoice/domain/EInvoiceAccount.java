@@ -51,6 +51,9 @@ public class EInvoiceAccount {
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
     @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
     public void updateMetadata(String label, String environmentProfile, String senderVkn, String senderAlias) {
+        if ("DEMO".equals(this.environmentProfile) != "DEMO".equals(trimToNull(environmentProfile))) {
+            throw new IllegalArgumentException("Mock ve gerçek sağlayıcı hesapları birbirine dönüştürülemez.");
+        }
         this.label = requireLabel(label);
         this.environmentProfile = trimToNull(environmentProfile);
         this.senderVkn = requireToken(senderVkn, "Sender VKN");

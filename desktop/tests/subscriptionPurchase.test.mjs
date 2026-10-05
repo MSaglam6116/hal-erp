@@ -104,8 +104,8 @@ test('purchase, payment and review mutations retain duplicate-submit busy guards
     'finally { setBusy(false) }'
   ])
   includesEvery(platformOrdersSource, [
-    'if (!selected || busy) return',
-    'if (!selected || !reason.trim() || busy) return',
+    'if (!selected || selectedContext !== contextKey || mutationOwners.current.has(selected.id)) return',
+    'if (!selected || selectedContext !== contextKey || !reason.trim() || mutationOwners.current.has(selected.id)) return',
     'disabled={busy}',
     'disabled={busy || !reason.trim()}'
   ])
@@ -132,8 +132,8 @@ test('SUPER_ADMIN order review is routed to approve and reasoned reject endpoint
   includesEvery(platformOrdersSource, [
     "useState<SubscriptionOrderStatus | ''>('PAYMENT_REPORTED')",
     'if (!platformUser) return <Navigate to="/app" replace />',
-    'platformApi.approveSubscriptionOrder(selected.id)',
-    'platformApi.rejectSubscriptionOrder(selected.id, reason.trim())',
+    'platformApi.approveSubscriptionOrder(targetId)',
+    'platformApi.rejectSubscriptionOrder(targetId, rejectionReason)',
     "selected.status === 'PAYMENT_REPORTED'",
     'onClick={() => void approve()}',
     'onClick={() => void reject()}'

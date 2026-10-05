@@ -72,7 +72,7 @@ class HistoricalReconciliationPostgresTests {
 
     @AfterAll void cleanup() { historical.stop(); clean.stop(); }
 
-    @TestFactory Stream<DynamicTest> all28SectionsExecuteOnFreshV59WithSelectOnlyRole() {
+    @TestFactory Stream<DynamicTest> all28SectionsExecuteOnFreshV61WithSelectOnlyRole() {
         return sections.entrySet().stream().map(section -> DynamicTest.dynamicTest(section.getKey(), () -> {
             try (Connection c = reader(clean)) {
                 assertThat(rows(c, section.getValue())).isNotNull();
@@ -272,7 +272,7 @@ class HistoricalReconciliationPostgresTests {
         var config=Flyway.configure().dataSource(db.getJdbcUrl(),db.getUsername(),db.getPassword())
                 .locations("classpath:db/migration").cleanDisabled(true).validateOnMigrate(true);
         Flyway flyway=(target==null?config:config.target(target)).load();flyway.migrate();flyway.validate();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo(target==null?"59":target);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo(target==null?"61":target);
     }
     private static Map<String,String> snapshot(PostgreSQLContainer<?> db) throws Exception {
         Map<String,String> snapshot=new TreeMap<>();

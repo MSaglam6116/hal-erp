@@ -63,6 +63,9 @@ public class EInvoiceAccountService {
     @Transactional
     public EInvoiceAccountResponse update(UUID id, UpdateEInvoiceAccountRequest request) {
         EInvoiceAccount account = getForUpdate(id);
+        if ("DEMO".equals(account.getEnvironmentProfile()) != "DEMO".equals(request.environmentProfile() == null ? null : request.environmentProfile().trim())) {
+            throw new EInvoiceInvalidRequestException("Mock ve gerçek sağlayıcı hesapları birbirine dönüştürülemez.");
+        }
         account.updateMetadata(request.label(), request.environmentProfile(), request.senderVkn(), request.senderAlias());
         try { account = repository.saveAndFlush(account); }
         catch (DataIntegrityViolationException exception) {

@@ -4,65 +4,63 @@ import com.halerp.backend.einvoice.application.port.EInvoiceProviderPort;
 import com.halerp.backend.einvoice.application.port.EInvoiceProviderAuthentication;
 import com.halerp.backend.einvoice.domain.EInvoiceAccount;
 import com.halerp.backend.einvoice.domain.EInvoiceTaxpayerCheck;
+import com.halerp.backend.einvoice.integration.mock.MockEInvoiceAdapter;
 import com.halerp.backend.einvoice.integration.security.EInvoiceCredentialVault;
-import com.halerp.backend.einvoice.persistence.EInvoiceTaxpayerCheckRepository;
-import com.halerp.backend.organization.domain.Organization;
 import com.halerp.backend.shared.security.CurrentUser;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * Decides e-Fatura vs e-Arşiv routing for a customer's VKN, per GİB's e-Fatura mükellef registry
- * (queried through Izibiz's CheckUser). Results are cached per organization+VKN so a repeat customer
- * does not trigger a CheckUser call on every sale.
+ * Provider-instance-owned, bounded registry evidence. Legacy persisted organization/VKN rows
+ * have no provenance and are deliberately neither reused, overwritten nor deleted. A restart
+ * or provider change requires a new lookup; unavailable real transport therefore fails closed.
  */
 @Service
 public class EInvoiceTaxpayerService {
     private static final Duration CACHE_TTL = Duration.ofHours(24);
-
-    private final EInvoiceTaxpayerCheckRepository repository;
+    private record Scope(UUID organization, UUID account, long credentialVersion, String provider,
+                         String environment, String sender, String alias, String vkn) {}
+    private final Map<Scope, EInvoiceTaxpayerCheck> evidence = new LinkedHashMap<>();
     private final EInvoiceCredentialVault vault;
     private final EInvoiceProviderPort provider;
     private final CurrentUser currentUser;
-    public EInvoiceTaxpayerService(EInvoiceTaxpayerCheckRepository repository, EInvoiceCredentialVault vault,
-                                   EInvoiceProviderPort provider, CurrentUser currentUser) {
-        this.repository = repository;
+
+    public EInvoiceTaxpayerService(EInvoiceCredentialVault vault, EInvoiceProviderPort provider, CurrentUser currentUser) {
         this.vault = vault;
         this.provider = provider;
         this.currentUser = currentUser;
     }
 
-    /** Looks up (and refreshes if stale) whether {@code vkn} is e-Fatura registered. */
     public EInvoiceTaxpayerCheck check(EInvoiceAccount account, String vkn) {
         UUID organizationId = currentUser.organizationId();
+        if (!organizationId.equals(account.getOrganization().getId()) || !account.isEnabled()) {
+            throw new EInvoiceResourceNotFoundException();
+        }
+        boolean mock = provider instanceof MockEInvoiceAdapter;
+        if (mock != "DEMO".equals(account.getEnvironmentProfile())) {
+            throw new EInvoiceInvalidRequestException("Gönderici hesabı seçili sağlayıcıyla uyumlu değil.");
+        }
         Instant now = Instant.now();
-        var cached = repository.findByOrganizationIdAndVkn(organizationId, vkn);
-        if (cached.isPresent() && !cached.get().isStale(CACHE_TTL, now)) return cached.get();
-        EInvoiceProviderAuthentication authentication = EInvoiceProviderAuthentication.forAccount(account,
-                vault.open(account.encryptedCredentials()));
-        EInvoiceProviderPort.TaxpayerLookup lookup = provider.checkUser(authentication, vkn);
-        return upsert(currentUser.organization(), organizationId, vkn, lookup, now, cached.orElse(null));
-    }
-
-    @Transactional
-    EInvoiceTaxpayerCheck upsert(Organization organization, UUID organizationId, String vkn,
-                                 EInvoiceProviderPort.TaxpayerLookup lookup, Instant now, EInvoiceTaxpayerCheck existing) {
-        if (existing != null) {
-            existing.applyResult(lookup.registered(), lookup.alias(), lookup.title(), now);
-            return repository.save(existing);
+        Scope scope = new Scope(organizationId, account.getId(), account.getCredentialVersion(),
+                provider.getClass().getName(), account.getEnvironmentProfile(), account.getSenderVkn(), account.getSenderAlias(), vkn);
+        synchronized (evidence) {
+            var cached = evidence.get(scope);
+            if (cached != null && !cached.isStale(CACHE_TTL, now)) return cached;
         }
-        try {
-            return repository.saveAndFlush(new EInvoiceTaxpayerCheck(organization, vkn, lookup.registered(),
-                    lookup.alias(), lookup.title(), now));
-        } catch (DataIntegrityViolationException exception) {
-            // Two concurrent first-time checks for the same VKN both missed the cache; the loser just
-            // reads back what the winner wrote instead of failing the caller's invoice routing.
-            return repository.findByOrganizationIdAndVkn(organizationId, vkn).orElseThrow(() -> exception);
+        var authentication = EInvoiceProviderAuthentication.forAccount(account, vault.open(account.encryptedCredentials()));
+        var lookup = provider.checkUser(authentication, vkn);
+        if (lookup == null) throw new EInvoiceInvalidRequestException("Mükellef bilgisi doğrulanamadı.");
+        var result = new EInvoiceTaxpayerCheck(currentUser.organization(), vkn, lookup.registered(), lookup.alias(), lookup.title(), now);
+        synchronized (evidence) {
+            evidence.entrySet().removeIf(entry -> entry.getValue().isStale(CACHE_TTL, now));
+            if (evidence.size() >= 2048) evidence.remove(evidence.keySet().iterator().next());
+            evidence.put(scope, result);
         }
+        return result;
     }
 }

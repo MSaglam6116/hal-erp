@@ -44,6 +44,9 @@ class EInvoiceDetachedEntryPointsPostgresTests {
     @Autowired EInvoiceSubmissionRepository submissions;
     @Autowired SaleEInvoiceIssuanceService issuance;
     @Autowired EInvoiceSubmissionService service;
+    @Autowired SaleInvoicePreviewService preview;
+    @Autowired com.halerp.backend.product.persistence.ProductRepository products;
+    @Autowired com.halerp.backend.sale.persistence.SaleItemRepository items;
     @MockitoBean CurrentUser current;
     @MockitoBean AuditService audit;
     @MockitoBean EInvoiceCredentialVault vault;
@@ -62,7 +65,7 @@ class EInvoiceDetachedEntryPointsPostgresTests {
         Fixture fixture=transactions.execute(status->{
             String suffix=UUID.randomUUID().toString();
             Organization org=organizations.saveAndFlush(new Organization("Synthetic detached fixture","DET-"+suffix));
-            Company company=companies.saveAndFlush(new Company(org,"Synthetic company",null,null,null,null,null));
+            Company company=companies.saveAndFlush(new Company(org,"Synthetic company",null,"1111111111",null,null,null));
             Branch branch=branches.saveAndFlush(new Branch(company,"Synthetic branch","MAIN","Synthetic city",null,null,null));
             Customer customer=customers.saveAndFlush(new Customer(org,CustomerType.COMPANY,"Synthetic customer",null,
                     identity?"2222222222":null,null,null,null,null,null,null));
@@ -170,5 +173,36 @@ class EInvoiceDetachedEntryPointsPostgresTests {
         assertThat(service.cancelArchiveInvoice(f.archive(),"Synthetic cancellation").status()).isEqualTo(EInvoiceSubmissionStatus.CANCELLED);
         assertThat(submissions.findById(f.archive()).orElseThrow().getCancellationToken()).isNull();
         verify(provider,times(1)).cancelArchiveInvoice(any(),anyString(),anyString(),eq("Synthetic cancellation"));verifyNoMoreInteractions(provider);
+    }
+    @Test void realProviderDoublePersistsUblVatRatherThanProductDefaultsAcrossReload() {
+        Fixture f=fixture(true);
+        UUID productId=transactions.execute(tx -> {
+            var product=new com.halerp.backend.product.domain.Product(current.organization(),"UBL","İğde",
+                    (String)null,com.halerp.backend.shared.domain.UnitOfMeasure.KG);
+            product.setDefaultVatRate(new BigDecimal("1.00"));product=products.saveAndFlush(product);
+            items.saveAndFlush(new com.halerp.backend.sale.domain.SaleItem(sales.findById(f.sale()).orElseThrow(),product,
+                    new BigDecimal("10.000"),com.halerp.backend.shared.domain.UnitOfMeasure.KG,
+                    new BigDecimal("10.0000"),new BigDecimal("100.00"),null));
+            return product.getId();
+        });
+        when(provider.checkUser(any(),any())).thenAnswer(call -> {
+            outsideTransaction(call.getArgument(0),f);
+            return new EInvoiceProviderPort.TaxpayerLookup(true,"urn:mail:synthetic-receiver","Synthetic");
+        });
+        doAnswer(call -> {outsideTransaction(call.getArgument(0),f);return null;}).when(provider).sendInvoice(any(),any());
+        String uuid=UUID.randomUUID().toString();String number="EFT2026000000002";
+        var sent=issuance.issue(f.sale(),Base64.getEncoder().encodeToString(EInvoiceTestDocumentFactory.invoice(
+                number,uuid,"TEMELFATURA","1111111111","2222222222","urn:mail:synthetic-receiver")));
+        when(provider.getInvoiceStatus(any(),eq(number),eq(uuid))).thenAnswer(call -> {
+            outsideTransaction(call.getArgument(0),f);
+            return new EInvoiceProviderPort.InvoiceStatus(number,uuid,"SUCCESS","Synthetic","1300","Synthetic","OUT");
+        });
+        service.refreshStatus(sent.id());var historical=preview.preview(f.sale());
+        assertThat(historical.totals().payableAmount()).isEqualByComparingTo("120.00");
+        assertThat(historical.lines().getFirst().vatRate()).isEqualByComparingTo("20.00");
+        jdbc.update("update products set default_vat_rate=99.00,name='Changed' where id=?",productId);
+        assertThat(preview.preview(f.sale())).isEqualTo(historical);
+        assertThat(submissions.findById(sent.id()).orElseThrow().getIssuedPreview()).isEqualTo(historical);
+        verify(provider,times(1)).sendInvoice(any(),any());
     }
 }

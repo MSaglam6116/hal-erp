@@ -63,9 +63,10 @@ public class EInvoiceSubmissionService {
                 new EInvoiceDocumentIdentityValidator.ExpectedIdentity(EInvoiceDocumentType.EFATURA,
                         account.getSenderVkn(), request.receiverVkn(), request.receiverAlias(),
                         request.invoiceNumber(), request.invoiceUuid()));
+        EInvoiceProviderAuthentication authentication = authentication(account);
         EInvoiceSubmission submission = writer.createPending(account, EInvoiceDocumentType.EFATURA,
                 identity.invoiceNumber(), identity.invoiceUuid(), request.receiverVkn(), request.receiverAlias());
-        return send(authentication(account), account, submission, EInvoiceDocumentType.EFATURA,
+        return send(authentication, account, submission, EInvoiceDocumentType.EFATURA,
                 identity.invoiceNumber(), identity.invoiceUuid(), request.receiverVkn(), request.receiverAlias(), content);
     }
 
@@ -85,7 +86,7 @@ public class EInvoiceSubmissionService {
                             receiverVkn, receiverAlias, null, null));
             authentication = authentication(account);
             submission = writer.createPendingReserved(account, documentType, saleId,
-                    reservationToken, identity.invoiceNumber(), identity.invoiceUuid(), receiverVkn, receiverAlias);
+                    reservationToken, identity.invoiceNumber(), identity.invoiceUuid(), receiverVkn, receiverAlias, content);
         } catch (RuntimeException exception) {
             reservationService.release(saleId, reservationToken);
             throw exception;
@@ -189,11 +190,20 @@ public class EInvoiceSubmissionService {
     public EInvoiceSubmissionResponse findById(UUID id) { return EInvoiceSubmissionWriter.toResponse(get(id)); }
 
     private EInvoiceSubmission get(UUID id) {
-        return submissionRepository.findByIdAndOrganizationId(id, currentUser.organizationId())
+        EInvoiceSubmission submission = submissionRepository.findByIdAndOrganizationId(id, currentUser.organizationId())
                 .orElseThrow(EInvoiceResourceNotFoundException::new);
+        if (submission.getSaleId() != null && !accountRepository.belongsToSaleCompany(
+                submission.getAccount().getId(), submission.getSaleId(), currentUser.organizationId())) {
+            throw new EInvoiceInvalidRequestException("Gönderici hesabı satışın şirketine ait değil.");
+        }
+        return submission;
     }
 
     private EInvoiceProviderAuthentication authentication(EInvoiceAccount account) {
+        boolean mock = provider instanceof com.halerp.backend.einvoice.integration.mock.MockEInvoiceAdapter;
+        if (mock != "DEMO".equals(account.getEnvironmentProfile())) {
+            throw new EInvoiceInvalidRequestException("Gönderici hesabı seçili sağlayıcıyla uyumlu değil.");
+        }
         return EInvoiceProviderAuthentication.forAccount(account, vault.open(account.encryptedCredentials()));
     }
 }

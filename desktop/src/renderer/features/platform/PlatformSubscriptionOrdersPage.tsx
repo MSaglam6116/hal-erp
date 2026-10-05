@@ -27,11 +27,13 @@ export function PlatformSubscriptionOrdersPage(): React.JSX.Element {
   const [selectedContext, setSelectedContext] = useState('')
   const [reason, setReason] = useState('')
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
+  const [mutations, setMutations] = useState<ReadonlyMap<string, symbol>>(new Map())
+  const mutationOwners = useRef(new Map<string, symbol>())
   const [error, setError] = useState<string | null>(null)
   const identity = useRef(new RouteIdentityGuard())
   const contextKey = identityKey(status, String(pageNumber))
   identity.current.routeTo(contextKey)
+  const busy = !!selected && mutations.has(selected.id)
 
   const load = useCallback(async () => {
     if (!platformUser) return
@@ -58,9 +60,10 @@ export function PlatformSubscriptionOrdersPage(): React.JSX.Element {
   }
 
   async function approve(): Promise<void> {
-    if (!selected || selectedContext !== contextKey || busy) return
+    if (!selected || selectedContext !== contextKey || mutationOwners.current.has(selected.id)) return
     const targetId = selected.id, request = identity.current.request(contextKey)
-    setBusy(true); setError(null)
+    const owner = Symbol()
+    mutationOwners.current.set(targetId, owner); setMutations(new Map(mutationOwners.current)); setError(null)
     try {
       await platformApi.approveSubscriptionOrder(targetId)
       if (!request.isCurrent()) return
@@ -69,14 +72,17 @@ export function PlatformSubscriptionOrdersPage(): React.JSX.Element {
     } catch (caught) {
       if (request.isCurrent()) setError(platformError(caught, 'Sipariş onaylanamadı.'))
     } finally {
-      if (request.isCurrent()) setBusy(false)
+      if (mutationOwners.current.get(targetId) === owner) {
+        mutationOwners.current.delete(targetId); setMutations(new Map(mutationOwners.current))
+      }
     }
   }
 
   async function reject(): Promise<void> {
-    if (!selected || selectedContext !== contextKey || !reason.trim() || busy) return
+    if (!selected || selectedContext !== contextKey || !reason.trim() || mutationOwners.current.has(selected.id)) return
     const targetId = selected.id, rejectionReason = reason.trim(), request = identity.current.request(contextKey)
-    setBusy(true); setError(null)
+    const owner = Symbol()
+    mutationOwners.current.set(targetId, owner); setMutations(new Map(mutationOwners.current)); setError(null)
     try {
       await platformApi.rejectSubscriptionOrder(targetId, rejectionReason)
       if (!request.isCurrent()) return
@@ -85,7 +91,9 @@ export function PlatformSubscriptionOrdersPage(): React.JSX.Element {
     } catch (caught) {
       if (request.isCurrent()) setError(platformError(caught, 'Sipariş reddedilemedi.'))
     } finally {
-      if (request.isCurrent()) setBusy(false)
+      if (mutationOwners.current.get(targetId) === owner) {
+        mutationOwners.current.delete(targetId); setMutations(new Map(mutationOwners.current))
+      }
     }
   }
 

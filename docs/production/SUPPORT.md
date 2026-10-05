@@ -23,7 +23,7 @@ The collection script writes only under `SUPPORT_BUNDLE_DIRECTORY` (default `.\s
 
 - Backups: `BACKUP_DIRECTORY`; daily, 14-day default retention, separate failure-domain copy required.
 - Manual backup/validation: `scripts\Backup-HalErp.ps1`.
-- Restore: stop backend/writes, verify archive/hash, run `Restore-HalErp.ps1` with exact confirmation and `ExpectedSchemaVersion` matching the selected compatible packaged release (currently 59), validate that schema, start backend, check readiness and representative business data. Retain the existing PowerShell runtime gate; source checks alone do not prove a production restore drill.
+- Restore: stop backend/writes, verify archive/hash, run `Restore-HalErp.ps1` with exact confirmation and `ExpectedSchemaVersion` matching the selected compatible packaged release (currently 61), validate that schema, start backend, check readiness and representative business data. Retain the existing PowerShell runtime gate; source checks alone do not prove a production restore drill.
 - Migration failure: stop; preserve DB/logs; do not clean or repair automatically; escalate with exact version, migration, PostgreSQL version, timestamps, and support bundle.
 - Logs: `SUPPORT_LOG_DIRECTORY`, bounded by the production rolling policy.
 - Collect: desktop/backend versions, environment name, health, Flyway version, PostgreSQL 17 client/server versions, exact failure time, relevant bounded logs, and steps to reproduce. Never send secrets or a database dump unless explicitly approved through a secure data-handling process.
@@ -31,7 +31,7 @@ The collection script writes only under `SUPPORT_BUNDLE_DIRECTORY` (default `.\s
 ## P31-PILOT-001 manual acceptance
 
 1. Configure a production-like environment with unique non-customer data.
-2. Start only disposable PostgreSQL 17 and the isolated backend; verify the candidate's packaged schema version (currently V59), Hibernate validation, Spring context, liveness, readiness, and build info.
+2. Start only disposable PostgreSQL 17 and the isolated backend; verify the candidate's packaged schema version (currently V61), Hibernate validation, Spring context, liveness, readiness, and build info.
 3. Install/launch the packaged desktop, confirm configured HTTPS target, log in, and create disposable record A.
 4. Run and validate a backup; record archive hash and representative counts.
 5. Create disposable record B after the backup.

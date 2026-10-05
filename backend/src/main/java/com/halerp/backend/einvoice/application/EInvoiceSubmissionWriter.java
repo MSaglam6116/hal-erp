@@ -10,6 +10,7 @@ import com.halerp.backend.einvoice.domain.EInvoiceSubmission;
 import com.halerp.backend.einvoice.domain.EInvoiceSubmissionStatus;
 import com.halerp.backend.einvoice.persistence.EInvoiceSaleIssuanceReservationRepository;
 import com.halerp.backend.einvoice.persistence.EInvoiceSubmissionRepository;
+import com.halerp.backend.einvoice.persistence.EInvoiceAccountRepository;
 import com.halerp.backend.sale.domain.Sale;
 import com.halerp.backend.sale.domain.SaleStatus;
 import com.halerp.backend.sale.persistence.SaleRepository;
@@ -34,15 +35,23 @@ public class EInvoiceSubmissionWriter {
     private final SaleRepository saleRepository;
     private final CurrentUser currentUser;
     private final AuditService auditService;
+    private final SaleInvoicePreviewService previewService;
+    private final EInvoiceAccountRepository accounts;
+    private final com.halerp.backend.organization.persistence.CompanyRepository companies;
     public EInvoiceSubmissionWriter(EInvoiceSubmissionRepository repository,
                                     EInvoiceSaleIssuanceReservationRepository reservationRepository,
                                     SaleRepository saleRepository, CurrentUser currentUser,
-                                    AuditService auditService) {
+                                    AuditService auditService, SaleInvoicePreviewService previewService,
+                                    EInvoiceAccountRepository accounts,
+                                    com.halerp.backend.organization.persistence.CompanyRepository companies) {
         this.repository = repository;
         this.reservationRepository = reservationRepository;
         this.saleRepository = saleRepository;
         this.currentUser = currentUser;
         this.auditService = auditService;
+        this.previewService = previewService;
+        this.accounts = accounts;
+        this.companies = companies;
     }
 
     @Transactional
@@ -56,7 +65,7 @@ public class EInvoiceSubmissionWriter {
     @Transactional
     public EInvoiceSubmission createPendingReserved(EInvoiceAccount account, EInvoiceDocumentType documentType,
                                                     UUID saleId, UUID reservationToken, String invoiceNumber,
-                                                    String invoiceUuid, String receiverVkn, String receiverAlias) {
+                                                    String invoiceUuid, String receiverVkn, String receiverAlias, byte[] content) {
         UUID organizationId = currentUser.organizationId();
         requireAccountOrganization(account);
         Sale sale = saleRepository.findByIdForUpdate(saleId)
@@ -67,6 +76,18 @@ public class EInvoiceSubmissionWriter {
         if (sale.getStatus() != SaleStatus.COMPLETED) {
             throw new EInvoiceInvalidRequestException("Fatura yalnızca tamamlanmış bir satış için kesilebilir");
         }
+        var company = companies.findByIdForUpdate(sale.getCompany().getId()).orElseThrow(EInvoiceResourceNotFoundException::new);
+        account = accounts.findByIdForUpdate(account.getId(), organizationId).orElseThrow(EInvoiceResourceNotFoundException::new);
+        if (company.getTaxNumber() == null || !company.getTaxNumber().equals(account.getSenderVkn())) {
+            throw new EInvoiceInvalidRequestException("Gönderici hesabı satışın şirketine ait değil.");
+        }
+        var eligible = accounts.findEligibleForCompany(organizationId, sale.getCompany().getId(), previewService.isMockMode());
+        if (eligible.size() != 1 || !eligible.getFirst().getId().equals(account.getId())) {
+            throw new EInvoiceInvalidRequestException("Gönderici hesabının şirket sahipliği doğrulanamadı.");
+        }
+        new EInvoiceDocumentIdentityValidator().validate(content,
+                new EInvoiceDocumentIdentityValidator.ExpectedIdentity(documentType, account.getSenderVkn(),
+                        receiverVkn, receiverAlias, invoiceNumber, invoiceUuid));
         var reservation = reservationRepository.findBySaleIdAndOrganizationIdAndReservationToken(
                         saleId, organizationId, reservationToken)
                 .orElseThrow(() -> new EInvoiceConfigurationConflictException(
@@ -76,8 +97,11 @@ public class EInvoiceSubmissionWriter {
                 .ifPresent(existing -> { throw EInvoiceSaleIssuanceReservationService
                         .currentSubmissionConflict(existing.getInvoiceNumber()); });
 
+        var preview = previewService.capture(sale, documentType, invoiceNumber, invoiceUuid);
+        if (preview == null) throw new EInvoiceConfigurationConflictException("Fatura görüntüsü oluşturulamadı.");
+        if (!previewService.isMockMode()) preview = EInvoicePreviewDocumentReader.read(content, preview);
         EInvoiceSubmission submission = persistPending(account, documentType, saleId, invoiceNumber,
-                invoiceUuid, receiverVkn, receiverAlias);
+                invoiceUuid, receiverVkn, receiverAlias, preview);
         reservationRepository.delete(reservation);
         return submission;
     }
@@ -85,6 +109,13 @@ public class EInvoiceSubmissionWriter {
     private EInvoiceSubmission persistPending(EInvoiceAccount account, EInvoiceDocumentType documentType,
                                               UUID saleId, String invoiceNumber, String invoiceUuid,
                                               String receiverVkn, String receiverAlias) {
+        return persistPending(account, documentType, saleId, invoiceNumber, invoiceUuid, receiverVkn, receiverAlias, null);
+    }
+
+    private EInvoiceSubmission persistPending(EInvoiceAccount account, EInvoiceDocumentType documentType,
+                                              UUID saleId, String invoiceNumber, String invoiceUuid,
+                                              String receiverVkn, String receiverAlias,
+                                              com.halerp.backend.einvoice.api.dto.SaleInvoicePreviewResponse preview) {
         UUID organizationId = currentUser.organizationId();
         if (repository.existsByOrganizationIdAndInvoiceNumber(organizationId, invoiceNumber)) {
             throw new EInvoiceConfigurationConflictException(
@@ -92,6 +123,7 @@ public class EInvoiceSubmissionWriter {
         }
         EInvoiceSubmission submission = new EInvoiceSubmission(currentUser.organization(), account, documentType,
                 saleId, invoiceNumber, invoiceUuid, receiverVkn, receiverAlias);
+        if (preview != null) submission.capturePreviewIntent(preview);
         try { submission = repository.saveAndFlush(submission); }
         catch (DataIntegrityViolationException exception) {
             throw new EInvoiceConfigurationConflictException(
@@ -163,6 +195,9 @@ public class EInvoiceSubmissionWriter {
         }
         requireAccountOrganization(submission.getAccount());
         if (submission.getSaleId() != null) {
+            if (!accounts.belongsToSaleCompany(submission.getAccount().getId(), submission.getSaleId(), organizationId)) {
+                throw new EInvoiceInvalidRequestException("Gönderici hesabı satışın şirketine ait değil.");
+            }
             repository.findFirstByOrganizationIdAndSaleIdAndStatusNotInOrderByCreatedAtDesc(
                             organizationId, submission.getSaleId(),
                             EInvoiceSaleIssuanceReservationService.TERMINAL_STATUSES)

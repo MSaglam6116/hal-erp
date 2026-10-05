@@ -64,7 +64,7 @@ class EInvoiceArchiveCancellationPostgresTests {
         Organization organization = organizations.saveAndFlush(
                 new Organization("Archive cancellation organization", "EAC-" + suffix));
         Company company = companies.saveAndFlush(
-                new Company(organization, "Archive cancellation company", null, null, null, null, null));
+                new Company(organization, "Archive cancellation company", null, "1234567890", null, null, null));
         Branch branch = branches.saveAndFlush(
                 new Branch(company, "Archive cancellation branch", "EAC-" + suffix,
                         "Test city", null, null, null));

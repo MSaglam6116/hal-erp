@@ -35,6 +35,9 @@ class ControllerAuthorizationCoverageTests {
         int endpoints = 0;
         for (BeanDefinition definition : scanner.findCandidateComponents("com.halerp.backend")) {
             Class<?> type = Class.forName(definition.getBeanClassName());
+            // Production endpoints only: test fixtures live in a separate compiled output root.
+            if (!type.getProtectionDomain().getCodeSource().getLocation().equals(
+                    com.halerp.backend.BackendApplication.class.getProtectionDomain().getCodeSource().getLocation())) continue;
             boolean classLevel = AnnotatedElementUtils.hasAnnotation(type, PreAuthorize.class);
             for (Method method : type.getDeclaredMethods()) {
                 if (!Modifier.isPublic(method.getModifiers()) || method.isSynthetic()

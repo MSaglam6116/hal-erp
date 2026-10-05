@@ -7,7 +7,7 @@ HAL ERP pilot updates use a versioned installer and backend JAR. No auto-update 
 1. Set the same release version in `backend/pom.xml` and `desktop/package.json`.
 2. Run the explicit backend unit/isolation and disposable PostgreSQL selections in `.github/workflows/critical-verification.yml`; never substitute an unrestricted Maven suite or external database. Require the focused gates to pass, then package from the same reviewed checkout.
 3. Run `npm ci`, `npm run typecheck`, and `npm run build` in `desktop`.
-4. Verify disposable PostgreSQL 17 migration/runtime gates, then smoke-test the candidate against only an explicitly isolated disposable database. Confirm the schema version packaged with the candidate (currently V59), Hibernate validation, Spring context, liveness, readiness, and `/actuator/info` version.
+4. Verify disposable PostgreSQL 17 migration/runtime gates, then smoke-test the candidate against only an explicitly isolated disposable database. Confirm the schema version packaged with the candidate (currently V61), Hibernate validation, Spring context, liveness, readiness, and `/actuator/info` version.
 5. Run and validate `Backup-HalErp.ps1`, then complete a disposable restore drill.
 6. Run `npm run package:win`; install/uninstall the resulting `HAL ERP Setup <version>.exe` on a clean pilot-like Windows account and verify shortcuts/app-data separation.
 7. Smoke-test login, Diagnostics versions, one representative read/write flow, and support export.

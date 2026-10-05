@@ -29,6 +29,10 @@ public class EInvoiceConnectionTestService {
     public EInvoiceConnectionTestResponse check(UUID accountId) {
         EInvoiceAccount account = repository.findByIdAndOrganizationId(accountId, currentUser.organizationId())
                 .orElseThrow(EInvoiceResourceNotFoundException::new);
+        if ((provider instanceof com.halerp.backend.einvoice.integration.mock.MockEInvoiceAdapter)
+                != "DEMO".equals(account.getEnvironmentProfile())) {
+            throw new EInvoiceInvalidRequestException("Gönderici hesabı seçili sağlayıcıyla uyumlu değil.");
+        }
         long started = System.nanoTime();
         try {
             provider.login(EInvoiceProviderAuthentication.forAccount(account,
